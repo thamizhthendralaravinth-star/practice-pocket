@@ -1,9 +1,9 @@
 <!doctype html><html lang="en" data-pwa="practice-pocket"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><link rel="manifest" href="desk.webmanifest"><link rel="apple-touch-icon" href="icons/apple-touch-icon.png"><link rel="icon" href="icons/icon-192.png">
-<title>Practice Pocket</title>
+<title>My Life</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Practice Pocket">
+<meta name="apple-mobile-web-app-title" content="My Life">
 <meta name="theme-color" content="#E3E9D6">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap">
@@ -1395,7 +1395,7 @@ function pDocs(){
   let f = S.sub.docs || null;
   if (f === 'ids' && !(S.idsOpen > Date.now())) { f = null; S.sub.docs = null; }
   const docs = D().docs;
-  const note = `<div class="card row" style="gap:12px">${il('il-folder',70,56)}<div class="small muted grow">In the full version, each photo is also saved in your Google Drive, in a "Practice Pocket" folder. ID documents go in their own folder. Bank papers are not kept here.</div></div>`;
+  const note = `<div class="card row" style="gap:12px">${il('il-folder',70,56)}<div class="small muted grow">In the full version, each photo is also saved in your Google Drive, in a "My Life" folder. ID documents go in their own folder. Bank papers are not kept here.</div></div>`;
   if (!f) {
     const grid = `<div class="grid2">${DOC_FOLDERS.map(([k,l,sub]) => { const n = docs.filter(d => d.folder===k).length; return `<button class="folder" data-act="doc-folder" data-v="${k}">${k==='ids'?ic('lock'):ic('folder')}<b>${l}</b><span class="small muted">${n} saved · ${sub}</span></button>`; }).join('')}<button class="folder" data-act="doc-new" style="background:var(--ink);color:#fff">${ic('camera')}<b>Add a document</b><span class="small" style="color:#c9d1c2">Take a photo or pick one</span></button></div>`;
     if (MODE === 'laptop') return `${header('Documents','Bills, warranties and ID papers, all locked')}<div class="cols two"><div class="stack">${grid}</div><div class="stack">${note}</div></div>`;
@@ -1431,7 +1431,7 @@ function lockScreen(){
   let title, sub, pad;
   if (L.mode === 'setup-choose') {
     return `<div class="lock"><div class="lockbox">${il(L.profile==='me'?'il-doctor':'il-lock')}
-      <h2 style="font-size:22px">${L.profile==='me'?'Welcome to Practice Pocket':'Set a lock for '+esc(pr.name)}</h2>
+      <h2 style="font-size:22px">${L.profile==='me'?'Welcome to My Life':'Set a lock for '+esc(pr.name)}</h2>
       <p class="muted" style="margin:0">The ${esc(pr.name)} profile opens with a pattern lock. Your entries are encrypted with it, so pick one only you know.</p>
       ${L.profile!=='together'?`<div class="field" style="width:100%;text-align:left"><label for="lk-name">Name shown for this profile</label><input class="input" id="lk-name" maxlength="30" value="${esc(PROFILES[L.profile].name.startsWith('Profile ')?'':PROFILES[L.profile].name)}" placeholder="For example: Dr. Name" autocomplete="off"></div>`:''}
       <button class="btn block" data-act="lk-type" data-t="pattern">Draw my pattern</button>
@@ -1486,7 +1486,7 @@ function render(){
   const content = (pages[page] || pToday)();
   const sheetHtml = S.sheet ? `<div class="scrim" data-act="scrim"><div class="sheet" role="dialog" aria-modal="true" aria-label="${esc(S.sheet.title)}"><div class="grab"></div><div class="row between"><h2 style="font-size:18px">${esc(S.sheet.title)}</h2><button class="iconbtn" data-act="close" aria-label="Close">${ic('x')}</button></div>${S.sheet.inner}</div></div>` : '';
   if (MODE === 'laptop') {
-    root.innerHTML = `<div class="app"><aside class="side"><div class="brand"><svg viewBox="0 0 40 40"><use href="#il-logo"/></svg>Practice Pocket</div>
+    root.innerHTML = `<div class="app"><aside class="side"><div class="brand"><svg viewBox="0 0 40 40"><use href="#il-logo"/></svg>My Life</div>
       ${NAV_LAPTOP.map(([g, items]) => `<div class="grp">${g}</div>${items.map(([k,l,i]) => `<button class="nav ${page===k?'on':''}" data-act="go" data-p="${k}">${ic(i)}${l}</button>`).join('')}`).join('')}
       <div class="grp">Capture</div><div class="row" style="gap:6px;padding:0 6px"><button class="btn sm grow" data-act="cap-mode" data-v="voice">${ic('mic')} Voice</button><button class="btn sm ghost grow" data-act="cap-mode" data-v="camera">${ic('camera')} Photo</button></div>
       <div style="flex:1"></div><div class="side-note">${ic('shield')}<span>Locked with a pattern. Data is encrypted on this computer.</span></div><button class="nav" data-act="lock-now">${ic('lock')}Lock</button></aside><main class="main">${content}</main></div>${sheetHtml}`;

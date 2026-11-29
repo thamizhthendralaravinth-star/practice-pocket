@@ -1,4 +1,4 @@
-# Practice Pocket
+# My Life
 
 A private practice and money organiser for two doctors, as one installable web app.
 

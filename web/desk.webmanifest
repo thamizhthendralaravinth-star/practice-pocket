@@ -1,6 +1,6 @@
 {
-  "name": "Practice Pocket Desk",
-  "short_name": "Pocket Desk",
+  "name": "My Life Desk",
+  "short_name": "My Life Desk",
   "start_url": "./desk.html",
   "scope": "./",
   "display": "standalone",

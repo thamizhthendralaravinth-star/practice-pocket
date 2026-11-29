@@ -1,6 +1,6 @@
 {
-  "name": "Practice Pocket",
-  "short_name": "Pocket",
+  "name": "My Life",
+  "short_name": "My Life",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
