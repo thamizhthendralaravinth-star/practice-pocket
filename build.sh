@@ -7,7 +7,7 @@ PUB='{}'
 sed "s/__MODE__/phone/; s#<title>My Life</title>#<title>My Life Phone</title>#; s#__CFG__#$PRIV#" src/app.html > build/phone.html
 sed "s/__MODE__/laptop/; s#<title>My Life</title>#<title>My Life Desk</title>#; s#__CFG__#$PRIV#" src/app.html > build/laptop.html
 mkdir -p web
-HEAD='<!doctype html><html lang="en" data-pwa="practice-pocket"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=3"><link rel="icon" href="icons/icon-192.png?v=3">'
+HEAD='<!doctype html><html lang="en" data-pwa="practice-pocket"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=5"><link rel="icon" href="icons/icon-192.png?v=5">'
 for m in phone laptop; do
   out=web/index.html; [ $m = laptop ] && out=web/desk.html
   H="$HEAD"; [ $m = laptop ] && H=$(echo "$HEAD" | sed 's/manifest.webmanifest/desk.webmanifest/')
