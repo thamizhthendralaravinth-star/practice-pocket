@@ -10,5 +10,6 @@ mkdir -p web
 HEAD='<!doctype html><html lang="en" data-pwa="practice-pocket"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icons/apple-touch-icon.png"><link rel="icon" href="icons/icon-192.png">'
 for m in phone laptop; do
   out=web/index.html; [ $m = laptop ] && out=web/desk.html
-  { echo "$HEAD"; sed "s/__MODE__/$m/; s#__CFG__#$PUB#; s#</style>#</style></head><body>#" src/app.html; echo '</body></html>'; } > $out
+  H="$HEAD"; [ $m = laptop ] && H=$(echo "$HEAD" | sed 's/manifest.webmanifest/desk.webmanifest/')
+  { echo "$H"; sed "s/__MODE__/$m/; s#__CFG__#$PUB#; s#</style>#</style></head><body>#" src/app.html; echo '</body></html>'; } > $out
 done
