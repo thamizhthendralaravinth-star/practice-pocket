@@ -158,6 +158,7 @@ textarea.input{height:auto;min-height:90px;padding:12px 14px;resize:vertical}
 .secure-li .s.todo{background:var(--soft-warn);color:var(--warn)}
 .secure-li svg{width:13px;height:13px;stroke-width:2.4}
 [hidden]{display:none!important}
+#ct-fields .pill{border:1px solid #C9D3BA}
 .mev.span{background:var(--sage)}
 .toggle{width:46px;height:28px;border-radius:999px;background:var(--bg2);position:relative;flex:none;transition:background .15s}
 .toggle::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:left .15s}
@@ -513,6 +514,10 @@ const PAY_MODES = ['GPay','BHIM UPI','Card','Cash','Cheque','Bank transfer'];
 const CATS = ['Groceries','Fuel','School fees','Staff salary','Rent','Utilities','Medical supplies','EMI','Insurance','Food and dining','Shopping','Travel','Others'];
 const EVENT_TYPES = ['Case','OP clinic','Ward visit','Meeting','Home','Personal'];
 const EV_KINDS = [['event','General event'],['case','Surgery or case'],['op','OP clinic'],['duty','Duty or on-call'],['task','To-do or reminder']];
+const CT_FIELDS = [['end','Ends on (several days)'],['place','Place'],['person','Person or contact'],['amount','Amount (₹)'],['notes','Notes'],['remind','Reminder'],['repeat','Repeat']];
+const CT_DEFAULT = ['place','remind'];
+const evTypes = () => (S.data.evTypes = S.data.evTypes || []);
+const ctPill = t => `<button type="button" class="pill" data-act="ev-kind" data-k="event" data-ct="${t.id}">${esc(t.name)}</button>`;
 const EV_CATS = ['Meeting','Family','Personal','Travel','Conference','Kids','Other'];
 const EV_PH = {event:'For example: family function, school meeting', case:'For example: LSCS, TLH, ACL repair', op:'For example: Morning OP', duty:'Leave empty to call it "24-hour duty"', task:'For example: call the lab about reports'};
 const fmt12 = t => { if (!t) return ''; const [h,m] = t.split(':').map(Number); return `${h%12||12}${m?':'+String(m).padStart(2,'0'):''} ${h>=12?'pm':'am'}`; };
@@ -525,7 +530,7 @@ function evTime(e, d){
   if (multi) { if (d === e.date) return 'From ' + fmt12(e.time); if (d === evEnd(e)) return 'Until ' + fmt12(e.endTime); return 'All day'; }
   return e.time ? fmt12(e.time) + (e.endTime ? '–' + fmt12(e.endTime) : '') : '';
 }
-const evSpan = e => evEnd(e) !== e.date ? ` · till ${fmtDay(evEnd(e))}${e.endTime&&!e.allDay?' '+fmt12(e.endTime):''}` : '';
+const evSpan = e => (evEnd(e) !== e.date ? ` · till ${fmtDay(evEnd(e))}${e.endTime&&!e.allDay?' '+fmt12(e.endTime):''}` : '') + (e.person ? ' · ' + esc(e.person) : '') + (e.amount ? ' · ' + inr(e.amount) : '') + (e.repeat ? ' · repeats ' + {weekly:'weekly',monthly:'monthly',yearly:'yearly'}[e.repeat] : '') + (e.notes ? `<div class="small muted">${esc(e.notes)}</div>` : '');
 const DUE_TYPES = ['EMI','Insurance','Bill','Rent','Subscription','Other'];
 const INV_TYPES = ['Fixed deposit','Mutual fund','Stocks','Gold','PPF / EPF','Insurance plan','Property','Other'];
 const CFG = window.APP_CFG || {};
@@ -1327,7 +1332,16 @@ function eventSheet(prefill){
   const owner = S.profile==='husband'?'husband':S.profile==='together'?'both':'me';
   sheet('Add to calendar', `<form class="stack" data-form="event">
     <input type="hidden" name="kind" value="${kind}"><input type="hidden" name="allday" value="">
-    <div class="field"><label>What would you like to add?</label><div class="pills" style="flex-wrap:wrap">${EV_KINDS.map(([k,l]) => `<button type="button" class="pill ${k===kind?'on':''}" data-act="ev-kind" data-k="${k}">${l}</button>`).join('')}</div></div>
+    <input type="hidden" name="ctype" value="">
+    <div class="field"><label>What would you like to add?</label><div class="pills" id="ev-kinds" style="flex-wrap:wrap">${EV_KINDS.map(([k,l]) => `<button type="button" class="pill ${k===kind?'on':''}" data-act="ev-kind" data-k="${k}">${l}</button>`).join('')}${evTypes().map(ctPill).join('')}<button type="button" class="pill" data-act="ct-new" style="border:1px dashed var(--ink);background:transparent">${ic('plus')} Add type</button></div>
+    <div class="card stack" id="ct-box" hidden style="padding:12px;margin-top:8px;border:1px solid #D2DAC4">
+      <input type="hidden" id="ct-id" value="">
+      <div class="field"><label for="ct-name" id="ct-h">New type name</label><input class="input" id="ct-name" maxlength="30" placeholder="For example: Kids school, Temple, Gym"></div>
+      <div class="row between"><span class="small">Whole day by default</span><button type="button" class="toggle" id="ct-ad" data-act="ct-ad" aria-pressed="false" aria-label="Whole day by default"></button></div>
+      <div class="field"><label>Which details does it need? <span class="muted">(tap to choose)</span></label><div class="pills" id="ct-fields" style="flex-wrap:wrap;gap:6px">${CT_FIELDS.map(([k,l]) => `<button type="button" class="pill" data-act="ct-f" data-f="${k}" aria-pressed="false">${l}</button>`).join('')}</div><p class="small muted" style="margin:4px 0 0">Title, date and For are always there. Only the details you pick show up for this type.</p></div>
+      <div class="row wrap" style="gap:8px"><button type="button" class="btn sm" data-act="ct-save">Save type</button><button type="button" class="btn ghost sm" data-act="ct-cancel">Cancel</button><button type="button" class="link small" id="ct-del" data-act="ct-del" hidden style="margin-left:auto">Delete this type</button></div>
+    </div>
+    <div class="row" id="ct-edit-row" hidden style="gap:12px;margin-top:6px"><span class="small muted">Your own type.</span><button type="button" class="link small" data-act="ct-edit">Rename or delete</button></div></div>
     ${fld('ev-title','Title',`<input class="input" id="ev-title" name="title" maxlength="80" placeholder="${esc(EV_PH[kind])}" value="${esc(prefill.title||'')}">`)}
     <div class="row wrap">${fld('ev-owner','For',sel('ev-owner',[['me',NM.me],['husband',NM.husband],['both','Together']], owner))}
       <div class="field" data-show="event">${'<label for="ev-cat">Kind of event</label>'+sel('ev-cat',EV_CATS)}</div>
@@ -1335,13 +1349,17 @@ function eventSheet(prefill){
     <div class="row between" data-show="event case op"><span><b style="font-weight:500">Whole day</b><div class="small muted">No start or end time. Can run over several days.</div></span><button type="button" class="toggle" data-act="ev-allday" aria-pressed="false" aria-label="Whole day"></button></div>
     <div class="field" data-show="duty"><label for="ev-dlen">How long?</label>${sel('ev-dlen',[['24','24 hours (for example 8 am to 8 am next day)'],['12','12 hours'],['night','Night duty (8 pm to 8 am)'],['custom','Choose start and end myself']], dlen)}</div>
     <div class="row wrap">${fld('ev-date','<span data-lbl>Starts</span>',`<input class="input" type="date" id="ev-date" name="date" required value="${prefill.date||S.sel}">`)}<div class="field" data-timed><label for="ev-time">Start time</label><input class="input" type="time" id="ev-time" name="time" value="${prefill.time||''}"></div></div>
-    <div class="row wrap" data-end>${fld('ev-enddate','Ends on <span class="muted">(optional)</span>',`<input class="input" type="date" id="ev-enddate" name="enddate">`)}<div class="field" data-timed><label for="ev-endtime">End time</label><input class="input" type="time" id="ev-endtime" name="endtime"></div></div>
-    <p class="small muted" style="margin:-4px 0 0" data-end>Leave the end date empty if it finishes the same day. If the end time is earlier than the start, it is saved as overnight.</p>
+    <div class="row wrap" data-end data-f="end">${fld('ev-enddate','Ends on <span class="muted">(optional)</span>',`<input class="input" type="date" id="ev-enddate" name="enddate">`)}<div class="field" data-timed><label for="ev-endtime">End time</label><input class="input" type="time" id="ev-endtime" name="endtime"></div></div>
+    <p class="small muted" style="margin:-4px 0 0" data-end data-f="end">Leave the end date empty if it finishes the same day. If the end time is earlier than the start, it is saved as overnight.</p>
     <div data-show="case op duty">${fld('ev-hosp','Hospital or clinic',`<select class="input" id="ev-hosp" name="hosp" data-act="hosp-pick">${hospPickOpts(prefill.hosp)}</select>`)}
     <div class="field" id="ev-newhosp-wrap" hidden><label for="ev-newhosp">New hospital name</label><input class="input" id="ev-newhosp" name="newhosp" maxlength="60" placeholder="For example: Kauvery Hospital"></div></div>
-    <div data-show="event">${fld('ev-place','Where <span class="muted">(optional)</span>',`<input class="input" id="ev-place" name="place" maxlength="60" placeholder="For example: home, school, Chennai">`)}</div>
+    <div data-show="event" data-f="place">${fld('ev-place','Where <span class="muted">(optional)</span>',`<input class="input" id="ev-place" name="place" maxlength="60" placeholder="For example: home, school, Chennai">`)}</div>
     <div data-show="case">${fld('ev-patient','Patient name (optional)',`<input class="input" id="ev-patient" name="patient" placeholder="Shown as initials when names are hidden" autocomplete="off">`)}</div>
-    ${fld('ev-remind','Remind me',sel('ev-remind',[['','No reminder'],['15m','15 minutes before'],['1h','1 hour before'],['1d','The day before'],['morning','On the morning of the day']]))}
+    <div data-f="person" data-ctonly>${fld('ev-person','Person or contact',`<input class="input" id="ev-person" name="person" maxlength="60" placeholder="Name or phone number">`)}</div>
+    <div data-f="amount" data-ctonly>${fld('ev-amount','Amount (₹)',`<input class="input" id="ev-amount" name="amount" inputmode="decimal" placeholder="For example: 500">`)}</div>
+    <div data-f="notes" data-ctonly>${fld('ev-notes','Notes',`<textarea class="input" id="ev-notes" name="notes" rows="2" maxlength="300" style="height:auto;padding-top:10px"></textarea>`)}</div>
+    <div data-f="repeat" data-ctonly>${fld('ev-repeat','Repeat',sel('ev-repeat',[['','Does not repeat'],['weekly','Every week'],['monthly','Every month'],['yearly','Every year']]))}</div>
+    <div data-f="remind">${fld('ev-remind','Remind me',sel('ev-remind',[['','No reminder'],['15m','15 minutes before'],['1h','1 hour before'],['1d','The day before'],['morning','On the morning of the day']]))}</div>
     <button class="btn block" type="submit">Save</button></form>`);
   evApply(document.querySelector('form[data-form=event]'));
 }
@@ -1349,6 +1367,9 @@ function evApply(f){
   if (!f) return;
   const k = f.elements.kind.value, allDay = f.elements.allday.value === '1', dl = f.elements.dlen.value;
   f.querySelectorAll('[data-show]').forEach(x => x.hidden = !x.dataset.show.split(' ').includes(k));
+  const ct = f.elements.ctype.value;
+  if (ct) { const c = f.querySelector('#ev-cat'); if (c) c.closest('.field').hidden = true; }
+  f.querySelector('#ct-edit-row').hidden = !ct;
   const timed = !(allDay && k !== 'duty' && k !== 'task');
   f.querySelectorAll('[data-timed]').forEach(x => x.hidden = !timed);
   const showEnd = k === 'task' ? false : k === 'duty' ? dl === 'custom' : true;
@@ -1358,6 +1379,9 @@ function evApply(f){
   f.querySelector('#ev-date').required = k !== 'task';
   const ti = f.querySelector('#ev-title'); ti.placeholder = EV_PH[k]; ti.required = k === 'task';
   f.querySelector('button[type=submit]').textContent = k === 'task' ? 'Add to my to-dos' : 'Save to calendar';
+  const ctT = ct && evTypes().find(x => x.id === ct);
+  f.querySelectorAll('[data-ctonly]').forEach(x => x.hidden = true);
+  if (ctT) { const fs = ctT.fields || CT_DEFAULT; f.querySelectorAll('[data-f]').forEach(x => x.hidden = !fs.includes(x.dataset.f)); }
 }
 function moneySheet(w, pre){
   const d = today(); pre = pre || {};
@@ -1602,7 +1626,24 @@ document.addEventListener('click', async ev => {
     case 'xp-edit': { const f = S.xp.f; S.sheet = null; moneySheet('expenses', f); break; }
     case 'xp-save': { const f = S.xp.f; d.payees = d.payees || {}; if (f.note) d.payees[f.note.toLowerCase()] = {category:f.category, bucket:f.bucket}; d.expenses.push({id:uid('ex'), date:f.date, amount:f.amount, note:f.note, category:f.category, bucket:f.bucket, mode:f.mode, acct:f.acct||'', photo:f.photo||'', src:S.xp.src}); S.xp = null; S.page = 'money'; S.sub.money = 'expenses'; persist(); closeSheet(); toast('Expense saved'); break; }
     case 'add-event': eventSheet(); break;
-    case 'ev-kind': { const f = el.closest('form'); f.elements.kind.value = el.dataset.k; f.querySelectorAll('[data-act=ev-kind]').forEach(b => b.classList.toggle('on', b === el)); evApply(f); break; }
+    case 'ev-kind': { const f = el.closest('form'); f.elements.kind.value = el.dataset.k; f.elements.ctype.value = el.dataset.ct || ''; f.querySelectorAll('[data-act=ev-kind]').forEach(b => b.classList.toggle('on', b === el));
+      const t = el.dataset.ct && evTypes().find(x => x.id === el.dataset.ct);
+      if (t) { const tg = f.querySelector('[data-act=ev-allday]'); f.elements.allday.value = t.allDay ? '1' : ''; tg.classList.toggle('on', !!t.allDay); tg.setAttribute('aria-pressed', !!t.allDay); const ti = f.querySelector('#ev-title'); if (!ti.value) ti.placeholder = t.name; }
+      f.querySelector('#ct-box').hidden = true; evApply(f); if (t) f.querySelector('#ev-title').placeholder = 'Leave empty to call it "' + t.name + '"'; break; }
+    case 'ct-new': case 'ct-edit': { const f = el.closest('form'), box = f.querySelector('#ct-box'); const t = a === 'ct-edit' && evTypes().find(x => x.id === f.elements.ctype.value);
+      box.hidden = false; f.querySelector('#ct-id').value = t ? t.id : ''; f.querySelector('#ct-name').value = t ? t.name : ''; f.querySelector('#ct-h').textContent = t ? 'Rename this type' : 'New type name';
+      const ad = f.querySelector('#ct-ad'); ad.classList.toggle('on', !!(t && t.allDay)); ad.setAttribute('aria-pressed', !!(t && t.allDay)); f.querySelector('#ct-del').hidden = !t; const fs = t ? (t.fields || CT_DEFAULT) : CT_DEFAULT; f.querySelectorAll('[data-act=ct-f]').forEach(b => { const on = fs.includes(b.dataset.f); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }); f.querySelector('#ct-name').focus(); break; }
+    case 'ct-f': { const on = !el.classList.contains('on'); el.classList.toggle('on', on); el.setAttribute('aria-pressed', on); break; }
+    case 'ct-ad': { const on = !el.classList.contains('on'); el.classList.toggle('on', on); el.setAttribute('aria-pressed', on); break; }
+    case 'ct-cancel': el.closest('form').querySelector('#ct-box').hidden = true; break;
+    case 'ct-save': { const f = el.closest('form'), name = f.querySelector('#ct-name').value.trim(); if (!name) { toast('Type a name for the new type'); return; }
+      const fields = [...f.querySelectorAll('[data-act=ct-f].on')].map(b => b.dataset.f), allDay = f.querySelector('#ct-ad').classList.contains('on'), id0 = f.querySelector('#ct-id').value, list = evTypes();
+      if (!id0 && (list.some(x => x.name.toLowerCase() === name.toLowerCase()) || EV_KINDS.some(([,l]) => l.toLowerCase() === name.toLowerCase()))) { toast('You already have that type'); return; }
+      let t; if (id0) { t = list.find(x => x.id === id0); t.name = name; t.allDay = allDay; t.fields = fields; d.events.forEach(e => { if (e.ctype === id0) e.type = name; }); const pb = f.querySelector(`[data-ct="${id0}"]`); if (pb) pb.textContent = name; }
+      else { t = {id:uid('et'), name, allDay, fields}; list.push(t); f.querySelector('[data-act=ct-new]').insertAdjacentHTML('beforebegin', ctPill(t)); }
+      persist(); f.querySelector('#ct-box').hidden = true; f.querySelector(`[data-ct="${t.id}"]`).click(); toast(id0 ? 'Type updated' : 'Type added. It stays in your list.'); break; }
+    case 'ct-del': { const f = el.closest('form'), id0 = f.querySelector('#ct-id').value; S.data.evTypes = evTypes().filter(x => x.id !== id0); persist();
+      const pb = f.querySelector(`[data-ct="${id0}"]`); if (pb) pb.remove(); f.querySelector('#ct-box').hidden = true; f.querySelector('[data-act=ev-kind][data-k=event]:not([data-ct])').click(); toast('Type deleted. Past entries keep their name.'); break; }
     case 'ev-allday': { const f = el.closest('form'); const on = f.elements.allday.value !== '1'; f.elements.allday.value = on ? '1' : ''; el.classList.toggle('on', on); el.setAttribute('aria-pressed', on); evApply(f); break; }
     case 'event-del': d.events = d.events.filter(x => x.id !== el.dataset.id); persist(); render(); toast('Removed from calendar'); break;
     case 'todo-toggle': { const t = d.todos.find(x => x.id === el.dataset.id); if (t) { t.done = !t.done; t.doneOn = t.done ? today() : null; persist(); render(); } break; }
@@ -1672,9 +1713,11 @@ document.addEventListener('submit', ev => {
     if (endDate && endDate < date) { toast('The end date is before the start date'); return; }
     if (endDate === date) endDate = '';
     const dutyName = {'24':'24-hour duty','12':'12-hour duty','night':'Night duty'}[dl] || 'Duty';
-    const title = v('title') || {case:'Case', op:'OP clinic', duty:dutyName, event:v('cat')||'Event'}[kind];
-    const type = {case:'Case', op:'OP clinic', duty:'Duty', event:v('cat')||'Event'}[kind];
-    d.events.push({id:uid('ev'), kind, title, date, time, endDate, endTime, allDay, type, owner:v('owner'), hosp:atHosp?resolveHosp(v('hosp'), v('newhosp')):'', place:kind==='event'?v('place'):'', patient:kind==='case'?v('patient'):'', remind:v('remind')});
+    const ctT = v('ctype') && evTypes().find(x => x.id === v('ctype'));
+    const evName = ctT ? ctT.name : (v('cat') || 'Event');
+    const title = v('title') || {case:'Case', op:'OP clinic', duty:dutyName, event:evName}[kind];
+    const type = {case:'Case', op:'OP clinic', duty:'Duty', event:evName}[kind];
+    d.events.push({id:uid('ev'), kind, title, date, time, endDate, endTime, allDay, type, owner:v('owner'), hosp:atHosp?resolveHosp(v('hosp'), v('newhosp')):'', place:kind==='event'?v('place'):'', patient:kind==='case'?v('patient'):'', remind:v('remind'), ctype:ctT?ctT.id:'', person:ctT?v('person'):'', amount:ctT?(Number(v('amount'))||0):0, notes:ctT?v('notes'):'', repeat:ctT?v('repeat'):''});
     S.sel = date; persist(); closeSheet(); toast('Added to calendar');
   }
   else if (name === 'voice') {
