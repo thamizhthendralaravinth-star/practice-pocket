@@ -1,0 +1,1672 @@
+<!doctype html><html lang="en" data-pwa="practice-pocket"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icons/apple-touch-icon.png"><link rel="icon" href="icons/icon-192.png">
+<title>Practice Pocket</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Practice Pocket">
+<meta name="theme-color" content="#E3E9D6">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap">
+<script>window.APP_MODE='laptop';window.APP_CFG={};</script>
+<style>
+/* Layout: sage ground, white rounded cards, black pill buttons. Phone = one column + bottom bar. Laptop = sidebar + multi-column grid. */
+:root{
+  --bg:#E3E9D6; --bg2:#D6DFC6; --card:#FFFFFF; --ink:#151515; --muted:#687060; --line:#E5E9DD;
+  --sage:#A9BE95; --sage-d:#5E7A4E; --sage-l:#EEF2E6; --peach:#F2C9AC; --butter:#F3DF93;
+  --ok:#4C7A37; --warn:#B9811A; --bad:#BE5038; --soft-ok:#E6F0DC; --soft-warn:#FBF0D6; --soft-bad:#F8E1DA;
+  --font:'Outfit',ui-sans-serif,system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+  --r:18px; --r-s:12px;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font);font-size:15px;line-height:1.4;-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;padding:0}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+h1,h2,h3{margin:0;font-weight:600;text-wrap:balance}
+.num{font-variant-numeric:tabular-nums}
+.muted{color:var(--muted)}
+.small{font-size:12.5px}
+.tiny{font-size:11px;letter-spacing:.02em}
+.row{display:flex;align-items:center;gap:10px}
+.between{justify-content:space-between}
+.wrap{flex-wrap:wrap}
+.grow{flex:1;min-width:0}
+.stack{display:flex;flex-direction:column;gap:12px}
+.card{background:var(--card);border-radius:var(--r);padding:16px;min-width:0}
+.card.flat{background:transparent;padding:0}
+.sec-h{display:flex;justify-content:space-between;align-items:center;margin:6px 2px 8px}
+.sec-h h2{font-size:16px}
+.link{font-size:13px;color:var(--ink);text-decoration:underline;text-underline-offset:3px}
+.pill{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 14px;border-radius:999px;background:var(--card);color:var(--ink);font-size:13.5px;font-weight:500;white-space:nowrap;border:1px solid transparent}
+.pill.on,.btn{background:var(--ink);color:#fff}
+.card[style*="--ink"] .pill.on{background:var(--sage);color:var(--ink)}
+.pills{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+.pills::-webkit-scrollbar{display:none}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:44px;padding:0 20px;border-radius:999px;font-weight:500}
+.btn.ghost{background:var(--card);color:var(--ink);border:1px solid var(--line)}
+.btn.block{width:100%}
+.btn.sm{height:34px;padding:0 14px;font-size:13.5px}
+.btn.danger{background:var(--bad)}
+.btn[disabled]{opacity:.45;cursor:not-allowed}
+.iconbtn{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;background:var(--card)}
+.iconbtn.dark{background:var(--ink);color:#fff}
+.chip{display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:999px;font-size:11.5px;font-weight:500;background:var(--sage-l);color:var(--ink)}
+.chip.ok{background:var(--soft-ok);color:var(--ok)}
+.chip.warn{background:var(--soft-warn);color:var(--warn)}
+.chip.bad{background:var(--soft-bad);color:var(--bad)}
+.chip.dark{background:var(--ink);color:#fff}
+svg.i{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.field{display:flex;flex-direction:column;gap:6px}
+.field label{font-size:12.5px;color:var(--muted)}
+.input{height:44px;border-radius:var(--r-s);border:1px solid var(--line);background:#fff;padding:0 14px;width:100%;min-width:0}
+textarea.input{height:auto;min-height:90px;padding:12px 14px;resize:vertical}
+.search{height:42px;border-radius:999px;background:var(--card);display:flex;align-items:center;gap:8px;padding:0 14px;color:var(--muted)}
+.search input{border:0;outline:0;background:transparent;flex:1;min-width:0;color:var(--ink)}
+.empty{display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px;padding:18px 10px}
+.empty svg.il{width:120px;height:96px}
+.empty h3{font-size:15px}
+.empty p{margin:0;color:var(--muted);font-size:13px;max-width:30ch}
+.list{display:flex;flex-direction:column}
+.item{display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--line);min-width:0}
+.item:first-child{border-top:0}
+.item .t{font-weight:500;overflow-wrap:anywhere}
+.check{width:22px;height:22px;border-radius:50%;border:1.8px solid var(--ink);flex:none;display:grid;place-items:center}
+.check.done{background:var(--ink);color:#fff}
+.done-t{text-decoration:line-through;color:var(--muted)}
+.amt{font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.bar{height:8px;border-radius:999px;background:var(--sage-l);overflow:hidden}
+.bar>i{display:block;height:100%;background:var(--ink);border-radius:999px}
+.bar>i.over{background:var(--bad)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+.kpi{background:var(--card);border-radius:var(--r);padding:14px}
+.kpis>.kpi:last-child:nth-child(odd){grid-column:auto}
+@media (max-width:480px){.kpis>.kpi:last-child:nth-child(odd){grid-column:1/-1}}
+.kpi .k{font-size:12px;color:var(--muted)}
+.kpi .v{font-size:22px;font-weight:600;font-variant-numeric:tabular-nums;margin-top:4px}
+.areas{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.area{background:var(--card);border-radius:var(--r);padding:12px 6px;display:flex;flex-direction:column;align-items:center;gap:6px;font-size:12.5px;border:1.5px solid transparent}
+.area.on{border-color:var(--ink)}
+.area .dot{width:40px;height:40px;border-radius:14px;background:var(--sage-l);display:grid;place-items:center}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.folder{background:var(--card);border-radius:var(--r);padding:14px;display:flex;flex-direction:column;gap:6px;text-align:left;min-width:0}
+.folder b{font-weight:500;overflow-wrap:anywhere}
+.hero{display:flex;gap:12px;align-items:center;justify-content:space-between}
+.hero svg.il{width:96px;height:80px;flex:none}
+.hidden-names .pname{filter:blur(0)}
+/* ---------- phone shell ---------- */
+.app{min-height:100%;max-width:480px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:14px 110px;display:flex;flex-direction:column;gap:16px}
+.top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.top .date{font-size:12.5px;color:var(--muted)}
+.top h1{font-size:23px;margin-top:2px}
+.avatar{width:40px;height:40px;border-radius:50%;background:var(--card);display:grid;place-items:center;font-weight:600;position:relative;flex:none}
+.avatar .lk{position:absolute;right:-2px;bottom:-2px;width:16px;height:16px;border-radius:50%;background:var(--ink);color:#fff;display:grid;place-items:center}
+.avatar .lk svg{width:9px;height:9px;stroke-width:2.4}
+.tabbar{position:fixed;left:0;right:0;bottom:0;padding:0 max(16px,env(safe-area-inset-left,0px)) calc(12px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-right,0px));z-index:20;pointer-events:none}
+.tabbar nav{pointer-events:auto;max-width:448px;margin:0 auto;background:var(--ink);border-radius:999px;height:62px;display:flex;align-items:center;justify-content:space-around;padding:0 8px}
+.tabbar button{color:#9aa394;width:52px;height:46px;display:grid;place-items:center;border-radius:999px}
+.tabbar button.on{color:#fff}
+.tabbar button.on::after{content:"";position:absolute;width:4px;height:4px;border-radius:50%;background:#fff;margin-top:34px}
+.tabbar .mic{width:56px;height:56px;border-radius:50%;background:var(--sage);color:var(--ink);margin-top:-22px;box-shadow:0 0 0 5px var(--bg)}
+.tabbar .mic svg{width:24px;height:24px}
+/* week strip */
+.week{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+.day{background:var(--card);border-radius:14px;padding:8px 0;display:flex;flex-direction:column;align-items:center;font-size:11px;color:var(--muted);gap:1px}
+.day b{font-size:16px;color:var(--ink);font-weight:600}
+.day.on{background:var(--ink);color:#c9d1c2}
+.day.on b{color:#fff}
+.day .ev{width:4px;height:4px;border-radius:50%;background:currentColor;margin-top:2px;opacity:0}
+.day .ev.has{opacity:1}
+.slot{display:grid;grid-template-columns:56px 1fr;gap:10px;align-items:start}
+.slot .tm{background:var(--card);border-radius:10px;padding:6px 0;text-align:center;font-weight:600;font-size:13px}
+.slot .tm.now{background:var(--ink);color:#fff}
+/* month grid */
+.month{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.month .h{font-size:11px;color:var(--muted);text-align:center;padding:4px 0}
+.mcell{aspect-ratio:1/1;max-width:100%;border-radius:10px;background:var(--card);display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:13px;gap:2px;position:relative}
+.mcell.out{opacity:.35}
+.mcell.today{outline:1.5px solid var(--ink)}
+.mcell.on{background:var(--ink);color:#fff}
+.mcell i{width:5px;height:5px;border-radius:50%;background:var(--sage-d)}
+/* sheets */
+.scrim{position:fixed;inset:0;background:rgba(21,21,21,.35);z-index:50;display:flex;align-items:flex-end;justify-content:center}
+.sheet{background:var(--bg);width:100%;max-width:520px;max-height:92vh;overflow:auto;border-radius:24px 24px 0 0;padding:10px max(18px,env(safe-area-inset-left,0px)) calc(22px + env(safe-area-inset-bottom,0px)) max(18px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:14px;animation:up .22s ease-out}
+.sheet .grab{width:44px;height:5px;border-radius:9px;background:var(--bg2);margin:0 auto 2px}
+@keyframes up{from{transform:translateY(30px);opacity:.6}to{transform:none;opacity:1}}
+@media (prefers-reduced-motion:reduce){.sheet{animation:none}}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(92px + env(safe-area-inset-bottom,0px));background:var(--ink);color:#fff;padding:10px 16px;border-radius:999px;font-size:13.5px;z-index:70;max-width:90vw}
+/* lock */
+.lock{position:fixed;inset:0;background:var(--bg);z-index:60;display:flex;align-items:center;justify-content:center;padding:24px max(16px,env(safe-area-inset-left,0px)) 24px max(16px,env(safe-area-inset-right,0px));overflow:auto}
+.lockbox{width:100%;max-width:360px;display:flex;flex-direction:column;align-items:center;gap:14px;text-align:center}
+.lockbox svg.il{width:150px;height:120px}
+.dots{display:flex;gap:12px;height:16px}
+.dots i{width:14px;height:14px;border-radius:50%;border:1.8px solid var(--ink)}
+.dots i.f{background:var(--ink)}
+.keys{display:grid;grid-template-columns:repeat(3,72px);gap:12px;justify-content:center}
+.keys button{height:62px;border-radius:50%;background:var(--card);font-size:22px;font-weight:500;width:72px}
+.keys button.txt{background:transparent;font-size:13px}
+.pattern{display:grid;grid-template-columns:repeat(3,64px);gap:22px;justify-content:center;padding:10px;touch-action:none;position:relative}
+.pattern button{width:64px;height:64px;border-radius:50%;background:var(--card);display:grid;place-items:center;font-size:12px;color:var(--muted)}
+.pattern button.sel{background:var(--ink);color:#fff}
+.shake{animation:shake .35s}
+@keyframes shake{25%{transform:translateX(-8px)}50%{transform:translateX(8px)}75%{transform:translateX(-4px)}}
+.banner{background:var(--butter);border-radius:var(--r-s);padding:10px 12px;font-size:12.5px}
+.secure-li{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--line)}
+.secure-li:first-child{border-top:0}
+.secure-li .s{width:22px;height:22px;border-radius:50%;flex:none;display:grid;place-items:center}
+.secure-li .s.ok{background:var(--soft-ok);color:var(--ok)}
+.secure-li .s.todo{background:var(--soft-warn);color:var(--warn)}
+.secure-li svg{width:13px;height:13px;stroke-width:2.4}
+.toggle{width:46px;height:28px;border-radius:999px;background:var(--bg2);position:relative;flex:none;transition:background .15s}
+.toggle::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:left .15s}
+.toggle.on{background:var(--ink)}
+.toggle.on::after{left:21px}
+.menu-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.menu-grid button{background:var(--card);border-radius:var(--r);padding:14px;display:flex;flex-direction:column;align-items:flex-start;gap:8px;text-align:left}
+.menu-grid button:last-child:nth-child(odd){grid-column:1/-1}
+.menu-grid svg.il{width:64px;height:52px}
+.chart{width:100%;height:auto;display:block}
+.chart text{fill:var(--muted);font-size:11px;font-family:var(--font)}
+/* ---------- laptop shell ---------- */
+body.laptop .app{max-width:none;margin:0;padding:0;display:grid;grid-template-columns:232px minmax(0,1fr);gap:0;min-height:100%}
+body.laptop .side{position:sticky;top:0;height:100vh;background:var(--bg2);padding:20px 14px;display:flex;flex-direction:column;gap:4px;overflow:auto}
+body.laptop .side .brand{display:flex;align-items:center;gap:10px;padding:4px 8px 16px;font-weight:600;font-size:17px}
+body.laptop .side .brand svg{width:34px;height:34px}
+body.laptop .side button.nav{display:flex;align-items:center;gap:10px;height:40px;padding:0 12px;border-radius:999px;font-size:14px;color:var(--ink);text-align:left}
+body.laptop .side button.nav:hover{background:rgba(255,255,255,.55)}
+body.laptop .side button.nav.on{background:var(--ink);color:#fff}
+body.laptop .side .grp{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:14px 12px 4px}
+body.laptop .main{padding:22px max(16px,env(safe-area-inset-right,0px)) 40px 28px;display:flex;flex-direction:column;gap:18px;min-width:0}
+body.laptop .cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:start}
+body.laptop .cols.two{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)}
+body.laptop .cols.four{grid-template-columns:repeat(4,minmax(0,1fr))}
+body.laptop .top h1{font-size:26px}
+body.laptop .mcell{aspect-ratio:auto;height:78px;align-items:flex-start;justify-content:flex-start;padding:8px;font-size:13px}
+body.laptop .mcell .evs{font-size:10.5px;width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:var(--muted)}
+body.laptop .mcell.on .evs{color:#d6ddd0}
+body.laptop .toast{bottom:28px}
+body.laptop .scrim{align-items:center}
+body.laptop .sheet{border-radius:24px;max-width:540px;padding:18px 22px 22px}
+body.laptop .sheet .grab{display:none}
+.cols{display:flex;flex-direction:column;gap:16px}
+@media (max-width:900px){
+  body.laptop .app{grid-template-columns:1fr}
+  body.laptop .side{position:static;height:auto;flex-direction:row;flex-wrap:wrap;padding:12px max(16px,env(safe-area-inset-left,0px))}
+  body.laptop .side .grp{display:none}
+  body.laptop .side .brand{width:100%;padding-bottom:6px}
+  body.laptop .main{padding:18px max(16px,env(safe-area-inset-right,0px)) 40px max(16px,env(safe-area-inset-left,0px))}
+  body.laptop .cols,body.laptop .cols.two,body.laptop .cols.four{grid-template-columns:1fr}
+}
+
+/* ---------- desktop look (laptop) ---------- */
+body.laptop{font-size:14px}
+body.laptop .side{background:#D3DCC2;border-right:1px solid #C6D1B3;width:auto}
+body.laptop .side button.nav{border-radius:10px;height:38px}
+body.laptop .side button.nav.on{background:var(--ink);color:#fff}
+body.laptop .side .side-note{display:flex;gap:8px;font-size:12px;color:var(--muted);padding:10px 12px;background:rgba(255,255,255,.5);border-radius:10px;margin:8px 0}
+body.laptop .main{padding:24px 28px 48px 28px;gap:16px;max-width:1560px}
+body.laptop .lp-top{display:flex;gap:16px;align-items:flex-end;justify-content:space-between;flex-wrap:wrap}
+body.laptop .eyebrow{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:500}
+body.laptop .lp-top h1{font-size:30px;margin-top:4px}
+body.laptop .lp-sum{margin:4px 0 0;color:var(--muted)}
+body.laptop .lp-search{border:1px solid #D2DAC4;height:40px;border-radius:10px}
+.seg{display:inline-flex;background:#fff;border:1px solid #D2DAC4;border-radius:10px;padding:3px;gap:2px;flex-wrap:wrap}
+.seg button{height:30px;padding:0 12px;border-radius:7px;font-size:13px;font-weight:500;display:inline-flex;align-items:center;gap:6px;color:var(--ink)}
+.seg button.on{background:var(--ink);color:#fff}
+.seg.sm button{height:26px;padding:0 10px;font-size:12.5px}
+.seg .ini{width:20px;height:20px;border-radius:50%;background:var(--sage-l);color:var(--ink);font-size:10.5px;display:grid;place-items:center;font-weight:600}
+.seg button.on .ini{background:var(--sage)}
+.tbtn{height:36px;padding:0 12px;border-radius:10px;border:1px solid #D2DAC4;background:#fff;display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:500}
+.iconbtn.sm{width:28px;height:28px;background:transparent}
+.panel{background:#fff;border:1px solid #D7DECB;border-radius:14px;min-width:0;overflow:hidden}
+.panel .ph{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:14px 18px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.panel .ph h2{font-size:15.5px}
+.panel .pb{padding:14px 18px}
+.plink{display:inline-flex;align-items:center;gap:2px;font-size:13px;font-weight:500;color:var(--sage-d)}
+.plink svg{width:14px;height:14px}
+.sub-h{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:14px 0 6px;display:flex;justify-content:space-between}
+.ev-line{display:grid;grid-template-columns:70px 3px minmax(0,1fr) auto;gap:12px;align-items:start;padding:10px 0;border-top:1px solid var(--line)}
+.ev-line:first-child{border-top:0}
+.ev-time{font-size:13px;font-weight:500;display:flex;flex-direction:column}
+.ev-bar{align-self:stretch;background:var(--sage-d);border-radius:3px}
+.fchip{height:28px;padding:0 10px;border-radius:8px;border:1px solid var(--line);font-size:12.5px;display:inline-flex;align-items:center;gap:5px;background:#fff}
+.fchip svg{width:14px;height:14px}
+.fchip.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.stat{padding:12px 0;border-top:1px solid var(--line)}
+.stat:first-child{border-top:0;padding-top:0}
+.stat .k{font-size:12.5px;color:var(--muted)}
+.stat .v{font-size:24px;font-weight:600;margin:2px 0}
+.empty.compact{padding:10px 6px}
+.empty.compact svg.il{width:100px;height:80px}
+.lp-grid{display:grid;gap:16px;align-items:start}
+.lp-grid.three{grid-template-columns:minmax(0,1.15fr) minmax(0,1.15fr) minmax(280px,.8fr)}
+.lp-grid.cal{grid-template-columns:minmax(0,1fr) 340px}
+.lp-grid.money{grid-template-columns:minmax(0,1fr) 320px}
+.lp-kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}
+.kpi.lp{border:1px solid #D7DECB;border-radius:14px}
+.mgrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border-top:1px solid var(--line);border-left:1px solid var(--line)}
+.mgrid .mh{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:8px;border-right:1px solid var(--line);border-bottom:1px solid var(--line);background:var(--sage-l)}
+.mc{min-height:96px;padding:6px 8px;border-right:1px solid var(--line);border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:3px;text-align:left;align-items:stretch;min-width:0}
+.mc:hover{background:#F7F9F3}
+.mc.out{background:#FAFBF7;color:#A7AE9F}
+.mc .dn{font-size:12.5px;font-weight:500;width:24px;height:24px;border-radius:50%;display:grid;place-items:center}
+.mc.today .dn{background:var(--ink);color:#fff}
+.mc.on{outline:2px solid var(--ink);outline-offset:-2px}
+.mev{font-size:11.5px;background:var(--sage-l);border-radius:5px;padding:2px 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mev.more{background:transparent;color:var(--muted)}
+.wgrid{display:grid;grid-template-columns:54px repeat(7,minmax(0,1fr));border-left:1px solid var(--line);border-top:1px solid var(--line)}
+.wgrid>*{border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
+.wh{padding:8px;font-size:12px;color:var(--muted);background:var(--sage-l);text-align:left}
+.wh b{color:var(--ink);font-size:14px;margin-left:4px}
+.wh.today b{background:var(--ink);color:#fff;border-radius:50%;padding:1px 6px}
+.wh.on{outline:2px solid var(--ink);outline-offset:-2px}
+.hr{font-size:11px;color:var(--muted);padding:4px 6px;text-align:right}
+.wc{min-height:40px;padding:3px;display:flex;flex-direction:column;gap:2px;min-width:0}
+.wev{font-size:11.5px;background:var(--ink);color:#fff;border-radius:6px;padding:3px 6px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.tbl-wrap{overflow-x:auto;margin:-14px -18px}
+.tbl{width:100%;border-collapse:collapse;font-size:13.5px}
+.tbl th{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:500;text-align:left;padding:10px 14px;background:var(--sage-l);border-bottom:1px solid var(--line);white-space:nowrap}
+.tbl td{padding:10px 14px;border-bottom:1px solid var(--line);vertical-align:middle}
+.tbl tr:last-child td{border-bottom:0}
+.tbl .r{text-align:right}
+.tbl .thumb{width:28px;height:28px;border-radius:6px;object-fit:cover;vertical-align:middle;margin-right:8px}
+body.laptop .card{border:1px solid #D7DECB;border-radius:14px}
+body.laptop .kpi{border:1px solid #D7DECB;border-radius:14px}
+body.laptop .pill{height:30px;border-radius:9px;border:1px solid #D2DAC4;font-size:13px}
+body.laptop .pill.on{border-color:var(--ink)}
+body.laptop .kpis.rani{grid-template-columns:1fr!important;gap:6px}
+body.laptop .kpis.rani .kpi{display:flex;justify-content:space-between;align-items:center;padding:10px 14px}
+body.laptop .kpis.rani .v{margin:0;font-size:18px}
+body.laptop .empty svg.il{width:110px;height:88px}
+body.laptop .lp-top>.grow{min-width:min(100%,380px)}
+@media (max-width:1200px){.lp-grid.three{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.lp-grid.three>.stack{grid-column:1/-1}.panel.money .pb{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));column-gap:24px}.panel.money .stat:nth-child(-n+3){border-top:0;padding-top:0}.lp-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:900px){.lp-grid.three,.lp-grid.cal,.lp-grid.money{grid-template-columns:1fr}.lp-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.mc{min-height:64px}}
+</style></head><body>
+
+<!-- Original illustrations: small, friendly, sage/black/peach -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<defs>
+<symbol id="il-doctor" viewBox="0 0 150 120">
+  <ellipse cx="75" cy="112" rx="52" ry="6" fill="#C9D4B7"/>
+  <path d="M38 112c2-26 16-40 37-40s35 14 37 40z" fill="#fff" stroke="#151515" stroke-width="2.2"/>
+  <path d="M68 74l7 14 7-14" fill="#A9BE95" stroke="#151515" stroke-width="2"/>
+  <path d="M58 80c-4 10-4 18 2 22 5 3 11 0 11-6" fill="none" stroke="#151515" stroke-width="2.2" stroke-linecap="round"/>
+  <circle cx="71" cy="96" r="4" fill="#A9BE95" stroke="#151515" stroke-width="2"/>
+  <circle cx="75" cy="46" r="24" fill="#F2C9AC" stroke="#151515" stroke-width="2.2"/>
+  <path d="M51 46c-1-17 10-28 24-28s26 10 24 28c-6-9-14-13-24-13s-18 4-24 13z" fill="#151515"/>
+  <circle cx="75" cy="15" r="9" fill="#151515"/>
+  <circle cx="66" cy="49" r="2.4" fill="#151515"/><circle cx="84" cy="49" r="2.4" fill="#151515"/>
+  <path d="M69 57c4 4 8 4 12 0" fill="none" stroke="#151515" stroke-width="2.2" stroke-linecap="round"/>
+  <circle cx="61" cy="56" r="3.5" fill="#EFA58C" opacity=".7"/><circle cx="89" cy="56" r="3.5" fill="#EFA58C" opacity=".7"/>
+  <path d="M118 28l3 7 7 3-7 3-3 7-3-7-7-3 7-3z" fill="#F3DF93" stroke="#151515" stroke-width="1.6"/>
+  <path d="M26 48l2 4 4 2-4 2-2 4-2-4-4-2 4-2z" fill="#A9BE95"/>
+</symbol>
+<symbol id="il-plant" viewBox="0 0 120 96">
+  <ellipse cx="60" cy="90" rx="34" ry="5" fill="#C9D4B7"/>
+  <path d="M40 60h40l-5 28H45z" fill="#151515"/>
+  <path d="M60 60V30" stroke="#151515" stroke-width="2.2"/>
+  <path d="M60 42c-14 0-22-8-22-20 12 0 22 8 22 20z" fill="#A9BE95" stroke="#151515" stroke-width="2"/>
+  <path d="M60 34c12 0 20-8 20-20-12 0-20 8-20 20z" fill="#5E7A4E" stroke="#151515" stroke-width="2"/>
+  <path d="M60 52c10 0 17-5 18-14-10 0-17 5-18 14z" fill="#A9BE95" stroke="#151515" stroke-width="2"/>
+  <circle cx="54" cy="73" r="1.8" fill="#fff"/><circle cx="66" cy="73" r="1.8" fill="#fff"/>
+  <path d="M56 79c2.5 2 5.5 2 8 0" stroke="#fff" stroke-width="1.8" fill="none" stroke-linecap="round"/>
+  <path d="M96 22l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" fill="#F3DF93" stroke="#151515" stroke-width="1.4"/>
+</symbol>
+<symbol id="il-calendar" viewBox="0 0 120 96">
+  <ellipse cx="60" cy="90" rx="38" ry="5" fill="#C9D4B7"/>
+  <rect x="24" y="18" width="72" height="66" rx="12" fill="#fff" stroke="#151515" stroke-width="2.2"/>
+  <path d="M24 30a12 12 0 0 1 12-12h48a12 12 0 0 1 12 12v8H24z" fill="#151515"/>
+  <rect x="40" y="10" width="6" height="16" rx="3" fill="#A9BE95" stroke="#151515" stroke-width="2"/>
+  <rect x="74" y="10" width="6" height="16" rx="3" fill="#A9BE95" stroke="#151515" stroke-width="2"/>
+  <circle cx="50" cy="56" r="2.6" fill="#151515"/><circle cx="70" cy="56" r="2.6" fill="#151515"/>
+  <path d="M53 66c4 4 10 4 14 0" stroke="#151515" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+  <circle cx="44" cy="64" r="3.4" fill="#F2C9AC"/><circle cx="76" cy="64" r="3.4" fill="#F2C9AC"/>
+  <path d="M104 40l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" fill="#F3DF93" stroke="#151515" stroke-width="1.4"/>
+</symbol>
+<symbol id="il-piggy" viewBox="0 0 120 96">
+  <ellipse cx="60" cy="90" rx="38" ry="5" fill="#C9D4B7"/>
+  <circle cx="62" cy="14" r="9" fill="#F3DF93" stroke="#151515" stroke-width="2"/><path d="M62 10v8" stroke="#151515" stroke-width="2"/>
+  <ellipse cx="58" cy="56" rx="34" ry="26" fill="#A9BE95" stroke="#151515" stroke-width="2.2"/>
+  <path d="M40 34l-4-10 12 6" fill="#A9BE95" stroke="#151515" stroke-width="2.2" stroke-linejoin="round"/>
+  <rect x="86" y="48" width="12" height="14" rx="6" fill="#F2C9AC" stroke="#151515" stroke-width="2"/>
+  <circle cx="90" cy="55" r="1.3" fill="#151515"/><circle cx="94" cy="55" r="1.3" fill="#151515"/>
+  <circle cx="74" cy="48" r="2.6" fill="#151515"/>
+  <path d="M50 32h16" stroke="#151515" stroke-width="3" stroke-linecap="round"/>
+  <path d="M38 78v8M74 78v8" stroke="#151515" stroke-width="5" stroke-linecap="round"/>
+  <path d="M24 56c-6 0-8-6-4-8" stroke="#151515" stroke-width="2" fill="none" stroke-linecap="round"/>
+</symbol>
+<symbol id="il-clipboard" viewBox="0 0 120 96">
+  <ellipse cx="60" cy="90" rx="34" ry="5" fill="#C9D4B7"/>
+  <rect x="30" y="14" width="60" height="72" rx="10" fill="#fff" stroke="#151515" stroke-width="2.2"/>
+  <rect x="46" y="8" width="28" height="14" rx="6" fill="#151515"/>
+  <path d="M42 40l5 5 9-9M42 60l5 5 9-9" stroke="#5E7A4E" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M62 42h16M62 62h12" stroke="#151515" stroke-width="2.2" stroke-linecap="round"/>
+  <path d="M96 30c0-5 7-5 7 0 0-5 7-5 7 0 0 6-7 10-7 10s-7-4-7-10z" fill="#F2C9AC" stroke="#151515" stroke-width="1.8"/>
+</symbol>
+<symbol id="il-mic" viewBox="0 0 120 96">
+  <ellipse cx="60" cy="90" rx="30" ry="5" fill="#C9D4B7"/>
+  <rect x="44" y="10" width="32" height="50" rx="16" fill="#A9BE95" stroke="#151515" stroke-width="2.2"/>
+  <circle cx="54" cy="32" r="2.4" fill="#151515"/><circle cx="66" cy="32" r="2.4" fill="#151515"/>
+  <path d="M55 41c3 3 7 3 10 0" stroke="#151515" stroke-width="2" fill="none" stroke-linecap="round"/>
+  <path d="M36 46c0 14 11 24 24 24s24-10 24-24M60 70v14M48 86h24" stroke="#151515" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+  <path d="M22 30c-4 6-4 14 0 20M14 24c-7 10-7 22 0 32M98 30c4 6 4 14 0 20M106 24c7 10 7 22 0 32" stroke="#5E7A4E" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+</symbol>
+<symbol id="il-lock" viewBox="0 0 150 120">
+  <ellipse cx="75" cy="112" rx="44" ry="6" fill="#C9D4B7"/>
+  <path d="M52 52V38a23 23 0 0 1 46 0v14" fill="none" stroke="#151515" stroke-width="7" stroke-linecap="round"/>
+  <rect x="38" y="50" width="74" height="56" rx="16" fill="#A9BE95" stroke="#151515" stroke-width="2.4"/>
+  <circle cx="64" cy="74" r="3" fill="#151515"/><circle cx="86" cy="74" r="3" fill="#151515"/>
+  <path d="M68 85c4 4 10 4 14 0" stroke="#151515" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+  <circle cx="57" cy="83" r="4" fill="#F2C9AC"/><circle cx="93" cy="83" r="4" fill="#F2C9AC"/>
+  <path d="M122 36l3 7 7 3-7 3-3 7-3-7-7-3 7-3z" fill="#F3DF93" stroke="#151515" stroke-width="1.6"/>
+  <path d="M24 60l2 4 4 2-4 2-2 4-2-4-4-2 4-2z" fill="#5E7A4E"/>
+</symbol>
+<symbol id="il-hospital" viewBox="0 0 120 96">
+  <ellipse cx="60" cy="90" rx="44" ry="5" fill="#C9D4B7"/>
+  <circle cx="96" cy="20" r="10" fill="#F3DF93" stroke="#151515" stroke-width="1.8"/>
+  <rect x="26" y="30" width="62" height="56" rx="8" fill="#fff" stroke="#151515" stroke-width="2.2"/>
+  <rect x="48" y="40" width="18" height="18" rx="4" fill="#151515"/>
+  <path d="M57 43v12M51 49h12" stroke="#fff" stroke-width="3" stroke-linecap="round"/>
+  <rect x="34" y="64" width="10" height="10" rx="2" fill="#A9BE95"/><rect x="70" y="64" width="10" height="10" rx="2" fill="#A9BE95"/>
+  <path d="M50 86V70h14v16" fill="#5E7A4E" stroke="#151515" stroke-width="2"/>
+  <path d="M14 86c0-10 6-16 12-16" stroke="#5E7A4E" stroke-width="2.4" fill="none" stroke-linecap="round"/><circle cx="16" cy="68" r="7" fill="#A9BE95" stroke="#151515" stroke-width="1.8"/>
+</symbol>
+<symbol id="il-chart" viewBox="0 0 120 96">
+  <ellipse cx="60" cy="90" rx="40" ry="5" fill="#C9D4B7"/>
+  <rect x="26" y="56" width="16" height="30" rx="5" fill="#A9BE95" stroke="#151515" stroke-width="2"/>
+  <rect x="52" y="38" width="16" height="48" rx="5" fill="#151515"/>
+  <rect x="78" y="22" width="16" height="64" rx="5" fill="#5E7A4E" stroke="#151515" stroke-width="2"/>
+  <path d="M86 4l3 6 6 3-6 3-3 6-3-6-6-3 6-3z" fill="#F3DF93" stroke="#151515" stroke-width="1.5"/>
+  <circle cx="60" cy="52" r="1.8" fill="#fff"/>
+</symbol>
+<symbol id="il-pills" viewBox="0 0 120 96">
+  <ellipse cx="60" cy="90" rx="38" ry="5" fill="#C9D4B7"/>
+  <rect x="30" y="30" width="40" height="56" rx="10" fill="#fff" stroke="#151515" stroke-width="2.2"/>
+  <rect x="28" y="20" width="44" height="14" rx="5" fill="#151515"/>
+  <rect x="38" y="48" width="24" height="20" rx="4" fill="#A9BE95"/>
+  <path d="M50 52v12M44 58h12" stroke="#151515" stroke-width="2.4" stroke-linecap="round"/>
+  <g transform="rotate(-35 92 66)"><rect x="78" y="58" width="30" height="15" rx="7.5" fill="#F2C9AC" stroke="#151515" stroke-width="2"/><path d="M93 58v15" stroke="#151515" stroke-width="2"/></g>
+  <circle cx="98" cy="30" r="5" fill="#F3DF93" stroke="#151515" stroke-width="1.6"/>
+</symbol>
+<symbol id="il-chat" viewBox="0 0 120 96">
+  <ellipse cx="60" cy="90" rx="38" ry="5" fill="#C9D4B7"/>
+  <path d="M18 22h56a10 10 0 0 1 10 10v22a10 10 0 0 1-10 10H40l-14 12V64h-8a10 10 0 0 1-10-10V32a10 10 0 0 1 10-10z" fill="#fff" stroke="#151515" stroke-width="2.2"/>
+  <circle cx="32" cy="43" r="3" fill="#151515"/><circle cx="46" cy="43" r="3" fill="#151515"/><circle cx="60" cy="43" r="3" fill="#151515"/>
+  <path d="M74 50h28a8 8 0 0 1 8 8v14a8 8 0 0 1-8 8h-4v10l-12-10H74a8 8 0 0 1-8-8V58a8 8 0 0 1 8-8z" fill="#A9BE95" stroke="#151515" stroke-width="2.2"/>
+  <path d="M100 8l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" fill="#F3DF93" stroke="#151515" stroke-width="1.4"/>
+</symbol>
+<symbol id="il-sun" viewBox="0 0 120 96">
+  <circle cx="60" cy="48" r="22" fill="#F3DF93" stroke="#151515" stroke-width="2.2"/>
+  <g stroke="#151515" stroke-width="2.4" stroke-linecap="round"><path d="M60 12v8M60 76v8M24 48h8M88 48h8M35 23l6 6M79 67l6 6M85 23l-6 6M41 67l-6 6"/></g>
+  <circle cx="52" cy="46" r="2.4" fill="#151515"/><circle cx="68" cy="46" r="2.4" fill="#151515"/>
+  <path d="M54 55c3.5 3 8.5 3 12 0" stroke="#151515" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+</symbol>
+<symbol id="il-folder" viewBox="0 0 120 96">
+  <ellipse cx="60" cy="90" rx="38" ry="5" fill="#C9D4B7"/>
+  <path d="M20 26a8 8 0 0 1 8-8h20l8 8h36a8 8 0 0 1 8 8v44a8 8 0 0 1-8 8H28a8 8 0 0 1-8-8z" fill="#A9BE95" stroke="#151515" stroke-width="2.2"/>
+  <rect x="20" y="36" width="80" height="50" rx="8" fill="#fff" stroke="#151515" stroke-width="2.2"/>
+  <circle cx="50" cy="58" r="2.4" fill="#151515"/><circle cx="70" cy="58" r="2.4" fill="#151515"/>
+  <path d="M54 66c3.5 3 8.5 3 12 0" stroke="#151515" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+</symbol>
+<symbol id="il-family" viewBox="0 0 150 120">
+  <ellipse cx="75" cy="112" rx="56" ry="6" fill="#C9D4B7"/>
+  <path d="M22 112c2-20 12-30 26-30s24 10 26 30z" fill="#fff" stroke="#151515" stroke-width="2.2"/>
+  <circle cx="48" cy="60" r="18" fill="#F2C9AC" stroke="#151515" stroke-width="2.2"/>
+  <path d="M30 60c-1-13 8-21 18-21s19 8 18 21c-5-7-11-10-18-10s-13 3-18 10z" fill="#151515"/><circle cx="48" cy="36" r="7" fill="#151515"/>
+  <circle cx="42" cy="62" r="2" fill="#151515"/><circle cx="54" cy="62" r="2" fill="#151515"/><path d="M44 69c3 3 5 3 8 0" stroke="#151515" stroke-width="2" fill="none" stroke-linecap="round"/>
+  <path d="M76 112c2-20 12-30 26-30s24 10 26 30z" fill="#151515"/>
+  <circle cx="102" cy="60" r="18" fill="#E7B997" stroke="#151515" stroke-width="2.2"/>
+  <path d="M84 56c0-10 8-16 18-16s18 6 18 16c-4-4-10-6-18-6s-14 2-18 6z" fill="#151515"/>
+  <circle cx="96" cy="62" r="2" fill="#151515"/><circle cx="108" cy="62" r="2" fill="#151515"/><path d="M98 69c3 3 5 3 8 0" stroke="#151515" stroke-width="2" fill="none" stroke-linecap="round"/>
+  <path d="M75 24c0-6 8-6 8 0 0-6 8-6 8 0 0 7-8 12-8 12s-8-5-8-12z" transform="translate(-8 0)" fill="#A9BE95" stroke="#151515" stroke-width="1.8"/>
+</symbol>
+<symbol id="il-camera" viewBox="0 0 150 120">
+  <ellipse cx="75" cy="112" rx="50" ry="6" fill="#C9D4B7"/>
+  <rect x="96" y="20" width="34" height="44" rx="5" fill="#fff" stroke="#151515" stroke-width="2" transform="rotate(12 113 42)"/>
+  <path d="M104 34h16M104 42h12M104 50h14" stroke="#A9BE95" stroke-width="2.4" stroke-linecap="round" transform="rotate(12 113 42)"/>
+  <path d="M24 46a10 10 0 0 1 10-10h14l7-10h30l7 10h4a10 10 0 0 1 10 10v44a10 10 0 0 1-10 10H34a10 10 0 0 1-10-10z" fill="#151515"/>
+  <circle cx="70" cy="66" r="22" fill="#A9BE95" stroke="#fff" stroke-width="3"/>
+  <circle cx="63" cy="63" r="2.6" fill="#151515"/><circle cx="77" cy="63" r="2.6" fill="#151515"/>
+  <path d="M64 72c3.5 3 8.5 3 12 0" stroke="#151515" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+  <circle cx="98" cy="48" r="4" fill="#F3DF93"/>
+  <path d="M22 22l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" fill="#F3DF93" stroke="#151515" stroke-width="1.4"/>
+</symbol>
+<symbol id="il-logo" viewBox="0 0 40 40">
+  <rect width="40" height="40" rx="12" fill="#151515"/>
+  <path d="M20 9c-5 0-8 4-8 9 0 6 8 13 8 13s8-7 8-13c0-5-3-9-8-9z" fill="#A9BE95"/>
+  <circle cx="20" cy="18" r="3.2" fill="#151515"/>
+</symbol>
+</defs>
+</svg>
+
+<div id="root"></div>
+
+<script>
+(()=>{
+'use strict';
+const MODE = window.APP_MODE === 'laptop' ? 'laptop' : 'phone';
+if (MODE === 'laptop') document.body.classList.add('laptop');
+
+/* ================= icons ================= */
+const P = {
+  home:'<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>',
+  cal:'<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 10h18"/>',
+  mic:'<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
+  todo:'<path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2"/>',
+  menu:'<circle cx="6" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="18" cy="12" r="1.3"/>',
+  clinic:'<rect x="4" y="4" width="16" height="17" rx="2"/><path d="M12 8v6M9 11h6M9 21v-3h6v3"/>',
+  money:'<rect x="3" y="6" width="18" height="13" rx="3"/><circle cx="12" cy="12.5" r="2.5"/><path d="M7 9.5h.01M17 15.5h.01"/>',
+  report:'<path d="M7 3h7l5 5v12a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M14 3v5h5M9 13h6M9 17h4"/>',
+  insight:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+  chat:'<path d="M4 5h16v11H9l-5 4z"/>',
+  pill:'<rect x="3" y="9" width="18" height="7" rx="3.5" transform="rotate(-35 12 12.5)"/><path d="M9.5 8l5 8"/>',
+  shield:'<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/>',
+  lock:'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+  search:'<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4-4"/>',
+  plus:'<path d="M12 5v14M5 12h14"/>',
+  back:'<path d="M15 5l-7 7 7 7"/>',
+  next:'<path d="M9 5l7 7-7 7"/>',
+  check:'<path d="M5 12l4 4 10-10"/>',
+  x:'<path d="M6 6l12 12M18 6L6 18"/>',
+  eye:'<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+  eyeoff:'<path d="M3 3l18 18M10.6 5.1A10 10 0 0 1 12 5c6 0 10 7 10 7a17 17 0 0 1-3.2 3.9M6.6 6.6C3.8 8.4 2 12 2 12s4 7 10 7a9.6 9.6 0 0 0 4.2-1"/>',
+  folder:'<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+  pro:'<path d="M5 8h14v11H5zM9 8V5h6v3"/><path d="M12 12v4M10 14h4"/>',
+  user:'<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/>',
+  heart:'<path d="M12 20s-8-5-8-11a4 4 0 0 1 8-1 4 4 0 0 1 8 1c0 6-8 11-8 11z"/>',
+  edit:'<path d="M4 20h4L19 9l-4-4L4 16z"/>',
+  trash:'<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
+  link:'<path d="M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1"/>',
+  bell:'<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/>',
+  bank:'<path d="M3 10l9-6 9 6M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 21h18"/>',
+  grow:'<path d="M3 17l6-6 4 4 8-8M15 7h6v6"/>',
+  out:'<path d="M12 4v12M6 10l6 6 6-6M4 20h16"/>',
+  in:'<path d="M12 20V8M6 14l6-6 6 6M4 4h16"/>',
+  send:'<path d="M4 12l16-8-6 16-2-6z"/>',
+  camera:'<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>'
+};
+const ic = (n, cls='') => `<svg class="i ${cls}" viewBox="0 0 24 24" aria-hidden="true">${P[n]||''}</svg>`;
+const il = (n, w, h) => `<svg class="il" viewBox="${n==='il-doctor'||n==='il-lock'||n==='il-family'||n==='il-camera'?'0 0 150 120':'0 0 120 96'}" ${w?`style="width:${w}px;height:${h}px"`:''} aria-hidden="true"><use href="#${n}"/></svg>`;
+
+/* ================= helpers ================= */
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid = p => p + '-' + Date.now().toString(36) + Math.random().toString(36).slice(2,6);
+const pad = n => String(n).padStart(2,'0');
+const ymd = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const today = () => ymd(new Date());
+const parseD = s => { const [y,m,d] = s.split('-').map(Number); return new Date(y, m-1, d); };
+const addDays = (s, n) => { const d = parseD(s); d.setDate(d.getDate()+n); return ymd(d); };
+const DOW = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+const MON = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+const fmtDay = s => { const d = parseD(s); return `${DOW[d.getDay()]}, ${d.getDate()} ${MON[d.getMonth()].slice(0,3)}`; };
+const inr = n => '₹' + Math.round(Number(n)||0).toLocaleString('en-IN');
+const initials = name => String(name||'').trim().split(/\s+/).map(w => w[0] ? w[0].toUpperCase() + '.' : '').join('');
+const AREAS = [
+  {k:'professional', label:'Professional', icon:'pro'},
+  {k:'clinics', label:'Clinics', icon:'clinic'},
+  {k:'home', label:'Home', icon:'home'},
+  {k:'personal', label:'Personal', icon:'user'}
+];
+const BUCKETS = ['Home','Personal','Clinic','Rani Polyclinic','Rani Bone & Women Clinic'];
+const PAY_MODES = ['GPay','BHIM UPI','Card','Cash','Cheque','Bank transfer'];
+const CATS = ['Groceries','Fuel','School fees','Staff salary','Rent','Utilities','Medical supplies','EMI','Insurance','Food and dining','Shopping','Travel','Others'];
+const EVENT_TYPES = ['Case','OP clinic','Ward visit','Meeting','Home','Personal'];
+const DUE_TYPES = ['EMI','Insurance','Bill','Rent','Subscription','Other'];
+const INV_TYPES = ['Fixed deposit','Mutual fund','Stocks','Gold','PPF / EPF','Insurance plan','Property','Other'];
+const CFG = window.APP_CFG || {};
+const SUGGEST_HOSP = CFG.hospitals || [];
+const SUGGEST_FOLDERS = ['OT list','Reports awaited','Follow-ups','Billing'];
+const PROFILES = {
+  me: { get label(){ return NM.me; }, get name(){ return NAME.me; }, get short(){ return (NAME.me.replace(/^dr\.?\s*/i,'')[0]||'1').toUpperCase(); }, get who(){ return NAME.me; } },
+  husband: { get label(){ return NM.husband; }, get name(){ return NAME.husband; }, get short(){ return (NAME.husband.replace(/^dr\.?\s*/i,'')[0]||'2').toUpperCase(); }, get who(){ return NAME.husband; } },
+  together: {name:'Together', label:'Together', short:'T+A', who:'Both of us'}
+};
+
+/* ================= storage (encrypted) ================= */
+const mem = {};
+const store = {
+  ok: (() => { try { const k='__pp_t'; localStorage.setItem(k,'1'); localStorage.removeItem(k); return true; } catch(e) { return false; } })(),
+  get(k){ try { return this.ok ? localStorage.getItem(k) : (mem[k] ?? null); } catch(e){ return mem[k] ?? null; } },
+  set(k,v){ try { if (this.ok) localStorage.setItem(k,v); else mem[k]=v; } catch(e){ mem[k]=v; } },
+  del(k){ try { if (this.ok) localStorage.removeItem(k); delete mem[k]; } catch(e){ delete mem[k]; } }
+};
+const CRYPTO_OK = !!(window.crypto && crypto.subtle && window.isSecureContext !== false);
+const te = new TextEncoder(), td = new TextDecoder();
+const b64 = u8 => btoa(String.fromCharCode(...u8));
+const unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+async function deriveKey(secret, salt){
+  const base = await crypto.subtle.importKey('raw', te.encode(secret), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey({name:'PBKDF2', salt, iterations:250000, hash:'SHA-256'}, base, {name:'AES-GCM', length:256}, false, ['encrypt','decrypt']);
+}
+async function seal(key, obj){
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM', iv}, key, te.encode(JSON.stringify(obj))));
+  return b64(iv) + '.' + b64(ct);
+}
+async function unseal(key, blob){
+  const [iv, ct] = blob.split('.');
+  const pt = await crypto.subtle.decrypt({name:'AES-GCM', iv:unb64(iv)}, key, unb64(ct));
+  return JSON.parse(td.decode(pt));
+}
+const META_K = 'pp1.meta';
+const dataK = p => 'pp1.data.' + p;
+function loadMeta(){ try { return JSON.parse(store.get(META_K)) || {profiles:{}}; } catch(e){ return {profiles:{}}; } }
+function saveMeta(){ store.set(META_K, JSON.stringify(meta)); }
+let meta = loadMeta();
+const NAME = { get me(){ return (meta.names&&meta.names.me) || (CFG.names&&CFG.names.me) || 'Profile 1'; }, get husband(){ return (meta.names&&meta.names.husband) || (CFG.names&&CFG.names.husband) || 'Profile 2'; } };
+// Labels are relative to whoever is looking: in her profile she is "Me" and he is "My husband"; in his, he is "Me" and she is "My wife". Together shows both names.
+function rel(k){ const v = (typeof S !== 'undefined' && S.profile) || 'me'; if (v === 'together') return NAME[k]; if (k === v) return 'Me'; return k === 'husband' ? 'My husband' : 'My wife'; }
+const NM = { get me(){ return rel('me'); }, get husband(){ return rel('husband'); } };
+const poss = k => { const l = rel(k); return l === 'Me' ? 'your' : l.startsWith('My ') ? 'your ' + l.slice(3) + "'s" : l + "'s"; };
+
+const blank = () => ({
+  todos:[], events:[], hospitals:[], folders:{}, notes:[], docs:[], emails:[], emailDrafts:[],
+  income:[], expenses:[], budget:{}, dues:[], investments:[], accounts:[],
+  settings:{ hideNames:false, autoLock:3, raniLink:'', share:{money:true, appointments:true, counts:true, pharmacy:true}, gcal:false }
+});
+
+/* ================= app state ================= */
+const S = {
+  profile: meta.last || 'me',
+  key: null, data: null, unlocked: false,
+  page: 'today', sub: {}, sel: today(), calView: 'week', ownerFilter: 'all', areaFilter: null, query: '',
+  sheet: null, lock: null
+};
+
+let saveTimer = null;
+function persist(){
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(async () => {
+    if (!S.key || !S.data) return;
+    try { store.set(dataK(S.profile), await seal(S.key, S.data)); } catch(e){ toast('Could not save. Try again.'); }
+  }, 120);
+}
+
+/* ================= lock / unlock ================= */
+function lockNow(reason){
+  S.key = null; S.data = null; S.unlocked = false; S.idsOpen = 0; S.idsShow = 0; if (S.sub.docs === 'ids') S.sub.docs = null; S.cap = null; S.docDraft = null; S.xp = null;
+  openLock(S.profile, reason);
+}
+function openLock(profile, reason){
+  const p = meta.profiles[profile];
+  S.lock = { profile, mode: p ? 'unlock' : 'setup-choose', type: 'pattern', entry: '', first: '', msg: reason || '', err: '' };
+  render();
+}
+async function finishSetup(profile, type, secret){
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  meta.profiles[profile] = { type, salt: b64(salt), fails: 0, until: 0 };
+  meta.last = profile; saveMeta();
+  const key = await deriveKey(profile + ':' + secret, salt);
+  const data = blank();
+  store.set(dataK(profile), await seal(key, data));
+  enter(profile, key, data);
+}
+async function tryUnlock(profile, secret){
+  const p = meta.profiles[profile];
+  const now = Date.now();
+  if (p.until && p.until > now) { S.lock.err = `Too many tries. Wait ${Math.ceil((p.until-now)/1000)} seconds.`; S.lock.entry=''; render(); return; }
+  try {
+    const key = await deriveKey(profile + ':' + secret, unb64(p.salt));
+    const data = await unseal(key, store.get(dataK(profile)));
+    p.fails = 0; p.until = 0; meta.last = profile; saveMeta();
+    if (S.lock && S.lock.verify) { const cb = S.lock.onOk; S.lock = null; cb && cb(); render(); return; }
+    enter(profile, key, Object.assign(blank(), data, { settings: Object.assign(blank().settings, data.settings||{}) }));
+  } catch(e){
+    p.fails = (p.fails||0) + 1;
+    if (p.fails >= 5) { p.until = now + Math.min(300, 30 * Math.pow(2, p.fails-5)) * 1000; }
+    saveMeta();
+    S.lock.err = p.fails >= 5 ? `Wrong ${p.type==='pin'?'PIN':'pattern'}. Locked for a short while to keep your data safe.` : `Wrong ${p.type==='pin'?'PIN':'pattern'}. ${5-p.fails} tries left before a pause.`;
+    S.lock.entry = ''; S.lock.shake = true; render();
+  }
+}
+function enter(profile, key, data){
+  S.profile = profile; S.key = key; S.data = data; S.unlocked = true; S.lock = null; S.sheet = null;
+  document.body.classList.toggle('names-hidden', !!data.settings.hideNames);
+  bumpActivity(); render();
+}
+
+/* auto-lock */
+let lastAct = Date.now(), hiddenAt = 0;
+function bumpActivity(){ lastAct = Date.now(); }
+['pointerdown','keydown','touchstart','wheel'].forEach(e => addEventListener(e, bumpActivity, {passive:true}));
+setInterval(() => {
+  if (!S.unlocked) return;
+  const mins = (S.data && S.data.settings.autoLock) || 3;
+  if (Date.now() - lastAct > mins * 60000) lockNow('Locked after ' + mins + ' minutes of no use.');
+}, 5000);
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) hiddenAt = Date.now();
+  else if (S.unlocked && hiddenAt && Date.now() - hiddenAt > 60000) lockNow('Locked while the app was in the background.');
+});
+
+/* ================= UI bits ================= */
+let toastT;
+function toast(msg){
+  let t = document.querySelector('.toast');
+  if (!t) { t = document.createElement('div'); t.className = 'toast'; t.setAttribute('role','status'); document.body.appendChild(t); }
+  t.textContent = msg; t.hidden = false;
+  clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, 2200);
+}
+const empty = (ill, title, text, act) => `<div class="empty">${il(ill)}<h3>${esc(title)}</h3><p>${esc(text)}</p>${act||''}</div>`;
+const pname = (name) => !name ? '' : (S.data.settings.hideNames ? initials(name) : esc(name));
+const D = () => S.data;
+const hospName = id => (D().hospitals.find(h => h.id === id) || {}).name || '';
+
+function header(title, sub){
+  if (MODE === 'laptop') return lpHeader(title, sub);
+  const d = new Date();
+  const hr = d.getHours();
+  const greet = hr < 12 ? 'Good morning' : hr < 17 ? 'Good afternoon' : 'Good evening';
+  const pr = PROFILES[S.profile];
+  return `<div class="top">
+    <div class="grow">
+      <div class="date">${DOW[d.getDay()]}day, ${d.getDate()} ${MON[d.getMonth()]}`.replace('Satday','Saturday').replace('Wedday','Wednesday').replace('Thuday','Thursday').replace('Tueday','Tuesday') + ` · ${esc(pr.name)}</div>
+      <h1>${esc(title || greet + ', Doctor')}</h1>${sub ? `<div class="muted small" style="margin-top:2px">${esc(sub)}</div>` : ''}
+    </div>
+    <div class="row" style="gap:8px">
+      <button class="iconbtn" data-act="names" aria-label="${D().settings.hideNames?'Show':'Hide'} patient names" title="${D().settings.hideNames?'Show':'Hide'} patient names">${ic(D().settings.hideNames?'eyeoff':'eye')}</button>
+      <button class="avatar" data-act="profiles" aria-label="Switch profile">${esc(pr.short.length>2?'TA':pr.short)}<span class="lk">${ic('lock')}</span></button>
+    </div>
+  </div>`;
+}
+
+/* ================= pages ================= */
+const upcomingDue = (days) => {
+  const t = today(), lim = addDays(t, days);
+  return D().dues.map(d => ({...d, next: nextDue(d)})).filter(d => d.next && d.next <= lim).sort((a,b) => a.next.localeCompare(b.next));
+};
+function nextDue(d){
+  const t = parseD(today());
+  if (d.repeat === 'Monthly') {
+    const day = Math.min(28, Number(d.day)||1);
+    let n = new Date(t.getFullYear(), t.getMonth(), Math.min(Number(d.day)||1, 31));
+    if (n.getMonth() !== t.getMonth()) n = new Date(t.getFullYear(), t.getMonth()+1, 0);
+    if (n < t) n = new Date(t.getFullYear(), t.getMonth()+1, day);
+    return ymd(n);
+  }
+  if (!d.date) return null;
+  if (d.repeat === 'Yearly') { let n = parseD(d.date); n.setFullYear(t.getFullYear()); if (n < t) n.setFullYear(t.getFullYear()+1); return ymd(n); }
+  return d.date;
+}
+const monthKey = s => s.slice(0,7);
+const sum = (arr, f) => arr.reduce((a,x) => a + (Number(f ? f(x) : x.amount)||0), 0);
+
+function todoRow(t){
+  return `<div class="item">
+    <button class="check ${t.done?'done':''}" data-act="todo-toggle" data-id="${t.id}" aria-label="${t.done?'Mark not done':'Mark done'}">${t.done?ic('check'):''}</button>
+    <div class="grow"><div class="t ${t.done?'done-t':''}">${esc(t.title)}</div>
+      <div class="small muted">${t.date ? (t.date===today()?'Today':fmtDay(t.date)) : 'No date'}${t.area?' · '+esc(AREAS.find(a=>a.k===t.area)?.label||''):''}${t.from?' · '+esc(t.from):''}</div></div>
+    ${t.date && t.date < today() && !t.done ? '<span class="chip bad">Overdue</span>' : ''}
+    <button class="iconbtn" style="width:30px;height:30px;background:transparent" data-act="todo-del" data-id="${t.id}" aria-label="Delete">${ic('x')}</button>
+  </div>`;
+}
+function eventRow(e, withDate){
+  return `<div class="slot"><div class="tm ${e.date===today()?'now':''} num">${esc(e.time||'—')}</div>
+    <div class="card" style="padding:12px 14px"><div class="row between"><div class="t" style="font-weight:600">${esc(e.title)}</div>${e.type?`<span class="chip">${esc(e.type)}</span>`:''}</div>
+    <div class="small muted">${withDate?fmtDay(e.date)+' · ':''}${e.hosp?esc(hospName(e.hosp))+' · ':''}${e.patient?`<span class="pname">${pname(e.patient)}</span> · `:''}${esc(e.owner==='husband'?NM.husband:e.owner==='both'?'Together':NM.me)}</div>
+    <div class="row" style="justify-content:flex-end;margin-top:4px"><button class="link small" data-act="event-del" data-id="${e.id}">Remove</button></div></div></div>`;
+}
+
+function pToday(){
+  if (MODE === 'laptop') return lpToday();
+  const t = today();
+  const evs = D().events.filter(e => e.date === t).sort((a,b) => (a.time||'').localeCompare(b.time||''));
+  const nowHM = new Date().toTimeString().slice(0,5);
+  const next = evs.find(e => (e.time||'99') >= nowHM) || null;
+  const tab = S.sub.today || 'today';
+  let todos = D().todos.filter(x => !x.done);
+  if (S.areaFilter) todos = todos.filter(x => x.area === S.areaFilter);
+  const list = tab === 'today' ? todos.filter(x => !x.date || x.date <= t) : tab === 'upcoming' ? todos.filter(x => x.date && x.date > t) : [];
+  const inbox = D().notes;
+  const mIn = sum(D().income.filter(i => monthKey(i.date) === monthKey(t) && i.status === 'Paid'));
+  const mOut = sum(D().expenses.filter(i => monthKey(i.date) === monthKey(t)));
+  const dues = upcomingDue(7);
+
+  const nextCard = next ? `<div class="card"><div class="row between"><span class="chip dark">Next · ${esc(next.time||'')}</span><span class="small muted">${esc(next.type||'')}</span></div>
+      <div class="small muted" style="margin-top:10px">${esc(hospName(next.hosp)||'')}</div><h2 style="font-size:18px">${esc(next.title)}</h2>
+      ${next.patient?`<div class="small" style="margin-top:4px">Patient: <span class="pname">${pname(next.patient)}</span></div>`:''}</div>`
+    : `<div class="card"><div class="hero"><div><h3 style="font-size:16px">Nothing booked for today</h3><p class="small muted" style="margin:4px 0 12px">Add a case or OP clinic from the Calendar, or tap the mic and say it.</p><button class="btn sm" data-act="add-event">${ic('plus')} Add to calendar</button></div>${il('il-doctor')}</div></div>`;
+
+  const todoBlock = `<div><div class="sec-h"><h2>${tab==='upcoming'?'Coming up':tab==='inbox'?'Notes':"Today's to-dos"}</h2><span class="small muted">${tab==='inbox'?inbox.length:list.length} open</span></div>
+    <div class="card">${quickAdd()}
+    ${tab==='inbox' ? (inbox.length ? `<div class="list">${inbox.map(n => `<div class="item">${n.photo?`<img src="${n.photo}" alt="" style="width:40px;height:40px;border-radius:8px;object-fit:cover">`:''}<div class="grow"><div class="t">${esc(n.text)}</div><div class="small muted">${fmtDay(n.date)} · ${n.photo?'photo':'voice'} note</div></div><button class="btn sm ghost" data-act="note-todo" data-id="${n.id}">Make to-do</button><button class="iconbtn" style="width:30px;height:30px;background:transparent" data-act="note-del" data-id="${n.id}" aria-label="Delete">${ic('x')}</button></div>`).join('')}</div>` : empty('il-mic','No voice notes yet','Tap the mic button and say what you need to remember.'))
+    : list.length ? `<div class="list">${list.map(todoRow).join('')}</div>` : empty('il-clipboard', tab==='upcoming'?'Nothing planned ahead':'All clear for today', 'Type a to-do above, or say it with the mic.')}
+    </div></div>`;
+
+  const areas = `<div><div class="sec-h"><h2>Areas</h2>${S.areaFilter?'<button class="link" data-act="area" data-k="">Show all</button>':''}</div><div class="areas">${AREAS.map(a => `<button class="area ${S.areaFilter===a.k?'on':''}" data-act="area" data-k="${a.k}"><span class="dot">${ic(a.icon)}</span>${a.label}</button>`).join('')}</div></div>`;
+
+  const moneyMini = `<div><div class="sec-h"><h2>Money this month</h2><button class="link" data-act="go" data-p="money">Open</button></div>
+    <div class="kpis"><div class="kpi"><div class="k">Received</div><div class="v">${inr(mIn)}</div></div><div class="kpi"><div class="k">Spent</div><div class="v">${inr(mOut)}</div></div></div>
+    <div style="margin-top:10px">${emailInboxCard()}</div><div class="card" style="margin-top:10px"><div class="sec-h" style="margin-top:0"><h2 style="font-size:14px">Due in the next 7 days</h2></div>
+    ${dues.length ? `<div class="list">${dues.map(d => `<div class="item"><span class="dot">${ic('bell')}</span><div class="grow"><div class="t">${esc(d.name)}</div><div class="small muted">${esc(d.type)} · ${fmtDay(d.next)}</div></div><span class="amt">${inr(d.amount)}</span></div>`).join('')}</div>` : `<p class="small muted" style="margin:0">No EMIs, bills or insurance due this week.</p>`}</div></div>`;
+
+  const sched = `<div><div class="sec-h"><h2>Today's plan</h2><button class="link" data-act="go" data-p="calendar">Calendar</button></div>
+    ${evs.length ? `<div class="stack">${evs.map(e => eventRow(e)).join('')}</div>` : `<div class="card"><p class="small muted" style="margin:0">No cases or clinics on the calendar today.</p></div>`}</div>`;
+
+  const pills = `<div class="pills">${[['today','Today'],['upcoming','Upcoming'],['inbox','Notes · '+inbox.length]].map(([k,l]) => `<button class="pill ${tab===k?'on':''}" data-act="sub" data-s="today" data-v="${k}">${l}</button>`).join('')}</div>`;
+
+  if (MODE === 'laptop') return `${header()}${searchBox()}${searchResults()}
+    <div class="cols"><div class="stack">${nextCard}${sched}</div><div class="stack">${pills}${todoBlock}</div><div class="stack">${areas}${raniDaily()}${moneyMini}</div></div>`;
+  return `${header()}${searchBox()}${searchResults()}${pills}${nextCard}${areas}${todoBlock}${raniDaily()}${moneyMini}`;
+}
+
+function quickAdd(){
+  return `<form class="row" data-form="quick-todo" style="margin-bottom:6px">
+    <input class="input" id="qa-text" name="title" placeholder="Add a to-do…" autocomplete="off" style="height:40px;border-radius:999px" aria-label="New to-do">
+    <button class="iconbtn dark" type="submit" aria-label="Add">${ic('plus')}</button></form>`;
+}
+function searchBox(){
+  return `<label class="search">${ic('search')}<input id="q" data-act="search" placeholder="Search tasks, cases, clinics" value="${esc(S.query)}" autocomplete="off"></label>`;
+}
+function searchResults(){
+  const q = S.query.trim().toLowerCase();
+  if (!q) return '';
+  const hits = [];
+  D().todos.forEach(t => t.title.toLowerCase().includes(q) && hits.push(['To-do', t.title, t.date]));
+  D().events.forEach(e => (e.title+' '+(e.patient||'')).toLowerCase().includes(q) && hits.push(['Calendar', e.title, e.date]));
+  D().hospitals.forEach(h => h.name.toLowerCase().includes(q) && hits.push(['Clinic', h.name, '']));
+  D().notes.forEach(n => n.text.toLowerCase().includes(q) && hits.push(['Voice note', n.text, n.date]));
+  return `<div class="card"><div class="sec-h" style="margin-top:0"><h2 style="font-size:14px">Search results</h2><button class="link" data-act="clear-search">Clear</button></div>
+    ${hits.length ? `<div class="list">${hits.slice(0,20).map(h => `<div class="item"><span class="chip">${h[0]}</span><div class="grow t">${esc(h[1])}</div><span class="small muted">${h[2]?fmtDay(h[2]):''}</span></div>`).join('')}</div>` : '<p class="small muted" style="margin:0">Nothing matches yet.</p>'}</div>`;
+}
+
+function pTodos(){
+  const t = today(), wk = addDays(t, 7);
+  const f = S.sub.todos || 'all';
+  const all = D().todos;
+  const groups = {
+    'Today': all.filter(x => !x.done && (!x.date || x.date <= t)),
+    'Next 7 days': all.filter(x => !x.done && x.date && x.date > t && x.date <= wk),
+    'Later': all.filter(x => !x.done && x.date && x.date > wk),
+    'Done': all.filter(x => x.done)
+  };
+  const add = `<div class="card"><form class="stack" data-form="todo">
+    <div class="field"><label for="td-title">What needs doing?</label><input class="input" id="td-title" name="title" required placeholder="For example: call the lab about reports"></div>
+    <div class="row wrap"><div class="field grow"><label for="td-date">Date</label><input class="input" type="date" id="td-date" name="date"></div>
+    <div class="field grow"><label for="td-area">Area</label><select class="input" id="td-area" name="area">${AREAS.map(a=>`<option value="${a.k}">${a.label}</option>`).join('')}</select></div></div>
+    <button class="btn block" type="submit">${ic('plus')} Add to-do</button></form></div>`;
+  if (MODE === 'laptop') {
+    return `${header('To-dos', 'Everything you need to remember, in one place')}${add}
+      <div class="cols four">${Object.entries(groups).map(([g, l]) => `<div class="card"><div class="sec-h" style="margin-top:0"><h2>${g}</h2><span class="chip">${l.length}</span></div>${l.length?`<div class="list">${l.map(todoRow).join('')}</div>`:`<p class="small muted" style="margin:0">${g==='Done'?'Finished to-dos land here.':'Nothing here yet.'}</p>`}</div>`).join('')}</div>`;
+  }
+  const keys = ['all','Today','Next 7 days','Later','Done'];
+  const shown = f === 'all' ? all.filter(x => !x.done) : groups[f];
+  return `${header('To-dos')}${add}<div class="pills">${keys.map(k => `<button class="pill ${f===k?'on':''}" data-act="sub" data-s="todos" data-v="${k}">${k==='all'?'All open':k}</button>`).join('')}</div>
+    <div class="card">${shown.length?`<div class="list">${shown.map(todoRow).join('')}</div>`:empty('il-clipboard','Your list is empty','Add your first to-do above. It stays locked on this device.')}</div>`;
+}
+
+function pCalendar(){
+  if (MODE === 'laptop') return lpCalendar();
+  const sel = S.sel, sd = parseD(sel);
+  const evOn = d => D().events.filter(e => e.date === d && (S.ownerFilter==='all' || e.owner===S.ownerFilter || e.owner==='both'));
+  const dayEvs = evOn(sel).sort((a,b) => (a.time||'').localeCompare(b.time||''));
+  const start = addDays(sel, -((sd.getDay()+6)%7));
+  const week = Array.from({length:7}, (_, i) => addDays(start, i));
+  const owner = `<div class="pills">${[['all','All'],['me',NM.me],['husband',NM.husband],['both','Together']].map(([k,l]) => `<button class="pill ${S.ownerFilter===k?'on':''}" data-act="owner" data-v="${k}">${l}</button>`).join('')}</div>`;
+  const head = `<div class="row between"><button class="iconbtn" data-act="cal-move" data-n="${S.calView==='month'?-30:-7}" aria-label="Previous">${ic('back')}</button>
+      <h2 style="font-size:17px">${MON[sd.getMonth()]} ${sd.getFullYear()}</h2>
+      <div class="row" style="gap:6px"><button class="pill" data-act="cal-today">Today</button>${MODE==='phone'?`<button class="pill ${S.calView==='month'?'on':''}" data-act="cal-view">Month</button>`:''}<button class="iconbtn" data-act="cal-move" data-n="${S.calView==='month'?30:7}" aria-label="Next">${ic('next')}</button></div></div>`;
+  const weekStrip = `<div class="week">${week.map(d => { const dd = parseD(d); return `<button class="day ${d===sel?'on':''}" data-act="pick" data-d="${d}"><span>${DOW[dd.getDay()]}</span><b class="num">${dd.getDate()}</b><span class="ev ${evOn(d).length?'has':''}"></span></button>`; }).join('')}</div>`;
+  const first = new Date(sd.getFullYear(), sd.getMonth(), 1);
+  const gridStart = addDays(ymd(first), -((first.getDay()+6)%7));
+  const cells = Array.from({length:42}, (_, i) => addDays(gridStart, i));
+  const monthGrid = `<div class="month">${['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(h => `<div class="h">${h}</div>`).join('')}${cells.map(d => { const dd = parseD(d); const ev = evOn(d); return `<button class="mcell ${dd.getMonth()!==sd.getMonth()?'out':''} ${d===today()?'today':''} ${d===sel?'on':''}" data-act="pick" data-d="${d}"><span class="num">${dd.getDate()}</span>${MODE==='laptop'?ev.slice(0,2).map(e=>`<span class="evs">${esc(e.time||'')} ${esc(e.title)}</span>`).join(''):(ev.length?'<i></i>':'')}</button>`; }).join('')}</div>`;
+  const plan = `<div><div class="sec-h"><h2>${sel===today()?"Today's plan":fmtDay(sel)}</h2><button class="link" data-act="add-event">Add</button></div>
+    ${dayEvs.length ? `<div class="stack">${dayEvs.map(e => eventRow(e)).join('')}</div>` : `<div class="card">${empty('il-calendar','A free day','Nothing on the calendar yet. Add a case, OP clinic or school pick-up.')}</div>`}</div>`;
+  const gcal = `<div class="card row between"><div class="grow"><b style="font-weight:500">Copy to Google Calendar</b><div class="small muted">Turns on in the full version, after you approve this design.</div></div><span class="toggle" aria-hidden="true"></span></div>`;
+  const voiceBtn = `<button class="btn block" data-act="voice">${ic('mic')} Add event by voice</button>`;
+  if (MODE === 'laptop') return `${header('Calendar','Cases, clinics and family plans')}<div class="cols two"><div class="card stack">${head}${owner}${monthGrid}</div><div class="stack">${plan}<button class="btn block" data-act="add-event">${ic('plus')} Add to calendar</button>${gcal}</div></div>`;
+  return `${header('Calendar')}${head}${S.calView==='month'?monthGrid:weekStrip}${owner}${plan}${voiceBtn}<button class="btn block ghost" data-act="add-event">${ic('plus')} Type an event</button>${gcal}`;
+}
+
+function pClinics(){
+  const hs = D().hospitals;
+  const selId = S.sub.hosp && hs.find(h => h.id === S.sub.hosp) ? S.sub.hosp : (hs[0]||{}).id;
+  const h = hs.find(x => x.id === selId);
+  const folders = h ? (D().folders[h.id] || []) : [];
+  const chips = `<div class="pills">${hs.map(x => `<button class="pill ${x.id===selId?'on':''}" data-act="sub" data-s="hosp" data-v="${x.id}">${esc(x.name)}</button>`).join('')}<button class="pill" data-act="hosp-add">${ic('plus')} Add</button></div>`;
+  const evCount = h ? D().events.filter(e => e.hosp === h.id && e.date >= today()).length : 0;
+  const dueAmt = h ? sum(D().income.filter(i => i.hosp === h.id && i.status !== 'Paid')) : 0;
+  const hCard = h ? `<div class="card"><div class="row between"><span class="chip">${esc(h.kind||'Hospital')}</span><span class="small muted">${esc(h.place||'')}</span></div>
+      <h2 style="font-size:19px;margin-top:10px">${esc(h.name)}</h2>
+      <div class="row wrap" style="margin-top:12px;gap:8px"><span class="pill" style="height:30px;border:1px solid var(--line)">${ic('cal')} ${evCount} coming up</span><span class="pill" style="height:30px;border:1px solid var(--line)">${ic('money')} ${inr(dueAmt)} pending</span></div>
+      <div class="row" style="margin-top:12px;gap:8px"><button class="btn sm ghost" data-act="hosp-edit" data-id="${h.id}">${ic('edit')} Rename</button><button class="btn sm ghost" data-act="hosp-del" data-id="${h.id}">${ic('trash')} Remove</button></div></div>` : '';
+  const none = `<div class="card">${empty('il-hospital','Add the places you work','Your hospitals and clinics show up here, each with its own folders.', `<button class="btn sm" data-act="hosp-add">${ic('plus')} Add a hospital</button>`)}
+     <div class="small muted" style="text-align:center;margin-top:6px">Quick add your usual places:</div>
+     <div class="row wrap" style="justify-content:center;margin-top:8px">${SUGGEST_HOSP.map(n => `<button class="chip" style="padding:6px 10px" data-act="hosp-quick" data-n="${esc(n)}">${ic('plus')} ${esc(n)}</button>`).join('')}</div></div>`;
+  const fold = h ? `<div><div class="sec-h"><h2>Folders</h2><button class="link" data-act="folder-add">+ New folder</button></div>
+      ${folders.length ? `<div class="grid2">${folders.map(f => `<button class="folder" data-act="folder-open" data-id="${f.id}">${ic('folder')}<b>${esc(f.name)}</b><span class="small muted">${f.items.length} item${f.items.length===1?'':'s'}</span></button>`).join('')}</div>`
+      : `<div class="card">${empty('il-folder','No folders yet','Make folders for OT lists, reports, follow-ups or billing.')}<div class="row wrap" style="justify-content:center">${SUGGEST_FOLDERS.map(n => `<button class="chip" style="padding:6px 10px" data-act="folder-quick" data-n="${n}">${ic('plus')} ${n}</button>`).join('')}</div></div>`}</div>` : '';
+  const rani = raniCard();
+  if (MODE === 'laptop') return `${header('Clinics','Your hospitals, folders and the Rani Clinic link')}${chips}<div class="cols two"><div class="stack">${hs.length?hCard:none}${fold}</div><div class="stack">${rani}</div></div>`;
+  return `${header('Clinics')}${chips}${hs.length?hCard:none}${fold}${rani}`;
+}
+function raniCard(){
+  const s = D().settings;
+  const linked = !!s.raniLink;
+  return `<div class="card stack"><div class="row between"><div class="row">${ic('link')}<b style="font-weight:600">Rani Clinic app</b></div><span class="chip ${linked?'ok':'warn'}">${linked?'Link saved':'Not linked yet'}</span></div>
+    <p class="small muted" style="margin:0">When the Rani Clinic app is ready, it will share totals with this app. Patient details stay in the clinic app. Only numbers come here.</p>
+    ${[['money','Money (income and expenses)'],['appointments','Appointments'],['counts','Patient counts (numbers only)'],['pharmacy','Pharmacy income']].map(([k,l]) => `<div class="row between"><span class="small">${l}</span><button class="toggle ${s.share[k]?'on':''}" data-act="share" data-k="${k}" aria-label="Share ${l}" aria-pressed="${!!s.share[k]}"></button></div>`).join('')}
+    <form class="row" data-form="rani"><input class="input" id="rani-link" name="link" placeholder="Rani Clinic app address (https://…)" value="${esc(s.raniLink)}" style="height:40px"><button class="btn sm" type="submit">Save</button></form></div>`;
+}
+
+const MONEY_TABS = [['expenses','Expenses'],['income','Income'],['dues','EMIs & bills'],['investments','Investments'],['accounts','Accounts']];
+function pMoney(){
+  if (MODE === 'laptop') return lpMoney();
+  const tab = S.sub.money || 'expenses';
+  const t = today(), mk = monthKey(t);
+  const inc = D().income, exp = D().expenses;
+  const mIn = sum(inc.filter(i => monthKey(i.date)===mk && i.status==='Paid'));
+  const pend = sum(inc.filter(i => i.status!=='Paid'));
+  const mOut = sum(exp.filter(i => monthKey(i.date)===mk));
+  const kpis = `<div class="kpis"><div class="kpi"><div class="k">Received this month</div><div class="v">${inr(mIn)}</div></div><div class="kpi"><div class="k">Still to come</div><div class="v">${inr(pend)}</div></div><div class="kpi"><div class="k">Spent this month</div><div class="v">${inr(mOut)}</div></div><div class="kpi"><div class="k">Income minus spending</div><div class="v" style="color:${mIn-mOut<0?'var(--bad)':'var(--ink)'}">${mIn-mOut<0?'−':''}${inr(Math.abs(mIn-mOut))}</div></div><div class="kpi"><div class="k">Due in 7 days</div><div class="v">${inr(sum(upcomingDue(7)))}</div></div></div>`;
+  const tabs = emailInboxCard() + `<div class="pills">${MONEY_TABS.map(([k,l]) => `<button class="pill ${tab===k?'on':''}" data-act="sub" data-s="money" data-v="${k}">${l}</button>`).join('')}</div>`;
+  let body = '';
+  const addBtn = (what, label) => `<button class="btn sm" data-act="money-add" data-w="${what}">${ic('plus')} ${label}</button>`;
+  const del = (w, id) => `<button class="iconbtn" style="width:30px;height:30px;background:transparent" data-act="money-del" data-w="${w}" data-id="${id}" aria-label="Delete">${ic('x')}</button>`;
+  if (tab === 'income') {
+    const l = [...inc].sort((a,b) => b.date.localeCompare(a.date));
+    body = `<div class="card"><div class="sec-h" style="margin-top:0"><h2>Payments</h2>${addBtn('income','Add payment')}</div>${l.length?`<div class="list">${l.map(i => `<div class="item"><span class="dot">${ic('in')}</span><div class="grow"><div class="t">${esc(hospName(i.hosp)||i.source||'Payment')}</div><div class="small muted">${fmtDay(i.date)} · ${esc(i.mode)}${i.acct?' · '+esc(acctLabel(i.acct)):''}</div></div><span class="chip ${i.status==='Paid'?'ok':i.status==='Overdue'?'bad':'warn'}">${esc(i.status)}</span><span class="amt">${inr(i.amount)}</span>${del('income',i.id)}</div>`).join('')}</div>`:empty('il-piggy','No payments yet','Add what each hospital pays you. Mark it Expected until it reaches the bank.')}</div>`;
+  } else if (tab === 'expenses') {
+    body = expensesBody();
+  } else if (tab === 'dues') {
+    const l = D().dues.map(d => ({...d, next: nextDue(d)})).sort((a,b) => (a.next||'9').localeCompare(b.next||'9'));
+    body = `<div class="card"><div class="sec-h" style="margin-top:0"><h2>EMIs, insurance and bills</h2>${addBtn('dues','Add a due')}</div>${l.length?`<div class="list">${l.map(d => `<div class="item"><span class="dot">${ic('bell')}</span><div class="grow"><div class="t">${esc(d.name)}</div><div class="small muted">${esc(d.type)} · ${esc(d.repeat)}${d.next?' · next '+fmtDay(d.next):''}</div></div><span class="amt">${inr(d.amount)}</span>${del('dues',d.id)}</div>`).join('')}</div>`:empty('il-calendar','No dues added','Add EMIs, insurance premiums and bills so they show up a week before they are due.')}</div>`;
+  } else if (tab === 'investments') {
+    const l = D().investments; const inv = sum(l), cur = sum(l, x => x.current || x.amount);
+    body = `<div class="card"><div class="sec-h" style="margin-top:0"><h2>Investments</h2>${addBtn('investments','Add investment')}</div>${l.length?`<div class="row between small" style="margin-bottom:8px"><span class="muted">Put in ${inr(inv)}</span><span>Worth now <b>${inr(cur)}</b></span></div><div class="list">${l.map(i => `<div class="item"><span class="dot">${ic('grow')}</span><div class="grow"><div class="t">${esc(i.name)}</div><div class="small muted">${esc(i.type)}</div></div><span class="amt">${inr(i.current||i.amount)}</span>${del('investments',i.id)}</div>`).join('')}</div>`:empty('il-plant','No investments yet','Add fixed deposits, mutual funds, gold or PPF to watch them grow.')}</div>`;
+  } else {
+    const l = D().accounts;
+    body = `<div class="stack">${emailAccountsCard()}<div class="card"><div class="sec-h" style="margin-top:0"><h2>Banks found in your emails</h2><span class="chip">${(D().detectedBanks||[]).length}</span></div>${empty('il-piggy','None found yet','After Gmail is connected, each bank that sends you alerts shows up here as its name and last 4 digits, for example Canara ••5678.')}</div><div class="card"><div class="sec-h" style="margin-top:0"><h2>Bank accounts you added</h2>${addBtn('accounts','Add bank')}</div>
+      <div class="banner" style="margin-bottom:10px">${ic('shield')} For safety, this app keeps only the bank name and the last 4 digits. Never type a full account number, card number or password here.</div>
+      ${l.length?`<div class="list">${l.map(a => `<div class="item"><span class="dot">${ic('bank')}</span><div class="grow"><div class="t">${esc(acctLabel(a.id))}</div><div class="small muted">${esc(a.use||'')}</div></div>${del('accounts',a.id)}</div>`).join('')}</div>`:empty('il-piggy','No accounts added','Add each bank as a name and its last 4 digits, for example HDFC ••4321.')}</div></div>`;
+  }
+  if (MODE === 'laptop') return `${header('Money','Spending, income, bills and investments')}${kpis}${tabs}<div class="cols two"><div>${body}</div><div class="stack">${moneySide()}</div></div>`;
+  return `${header('Money')}${kpis}${tabs}${body}`;
+}
+function expensesBody(){
+  const mk = monthKey(today()), exp = D().expenses;
+  const mon = exp.filter(e => monthKey(e.date) === mk), tot = sum(mon);
+  const by = key => { const m = {}; mon.forEach(e => { const k = e[key] || 'Not set'; m[k] = (m[k]||0) + Number(e.amount); }); return Object.entries(m).sort((a,b) => b[1]-a[1]); };
+  const bars = rows => `<div class="stack" style="gap:10px">${rows.map(([n,v]) => `<div><div class="row between small"><span>${esc(n)}</span><span class="num">${inr(v)}</span></div><div class="bar" style="margin-top:5px"><i style="width:${tot?Math.max(3,v/tot*100):0}%"></i></div></div>`).join('')}</div>`;
+  const l = [...exp].sort((a,b) => b.date.localeCompare(a.date)).slice(0, 60);
+  const add = `<div class="card"><div class="hero"><div class="grow"><h3 style="font-size:16px">Tell me what you spent</h3><p class="small muted" style="margin:4px 0 12px">Say it the way you would tell a friend: "Spent 2,400 on groceries by GPay". I fill in the rest and ask you about anything missing.</p>
+      <div class="row wrap"><button class="btn sm" data-act="xp-start" data-v="1">${ic('mic')} Speak an expense</button><button class="btn sm ghost" data-act="xp-start">Type it</button></div></div>${il('il-mic')}</div></div>`;
+  const month = mon.length ? `<div class="card stack"><div class="row between"><h2 style="font-size:15px">This month</h2><span class="amt">${inr(tot)}</span></div>
+      <div class="small muted">By bucket</div>${bars(by('bucket'))}<div class="small muted" style="margin-top:6px">By category</div>${bars(by('category'))}</div>` : '';
+  const list = `<div class="card"><div class="sec-h" style="margin-top:0"><h2>Recent expenses</h2><button class="link" data-act="money-add" data-w="expenses">Full form</button></div>${l.length?`<div class="list">${l.map(e => `<div class="item">${e.photo?`<img src="${e.photo}" alt="Bill photo" style="width:34px;height:34px;border-radius:8px;object-fit:cover">`:`<span class="dot">${ic('out')}</span>`}<div class="grow"><div class="t">${esc(e.note||e.category)}</div><div class="small muted">${fmtDay(e.date)} · ${esc(e.category||'')} · ${esc(e.bucket||'')} · ${esc(e.mode||'')}${e.acct?' · '+esc(acctLabel(e.acct)):''}</div></div><span class="amt">${inr(e.amount)}</span><button class="iconbtn" style="width:30px;height:30px;background:transparent" data-act="money-del" data-w="expenses" data-id="${e.id}" aria-label="Delete">${ic('x')}</button></div>`).join('')}</div>`:empty('il-piggy','No expenses yet','Speak your first one above. It takes about ten seconds.')}</div>`;
+  const email = `<div class="card"><div class="sec-h" style="margin-top:0"><h2>From email, to confirm</h2><span class="chip warn">Full version</span></div>
+      ${empty('il-chat','Nothing to confirm yet', S.profile==='husband' ? 'Claude will read bank debit, UPI and receipt emails from your own Gmail and list each one here for you to confirm.' : 'Claude will read bank debit, UPI and receipt emails from your Gmail and list each one here. ' + (S.profile==='me' ? 'Your husband connects his' : S.profile==='husband' ? 'Your wife connects her' : 'Each of you connects your') + ' own Gmail in ' + (S.profile==='me' ? 'his' : S.profile==='husband' ? 'her' : 'your own') + ' profile.')}
+      <button class="btn sm ghost" data-act="em-goto">${ic('link')} Manage email accounts</button>
+      <p class="small muted" style="margin:0">Each email becomes a draft. You tap Confirm, or answer one short question such as which bucket. If you already said the same expense by voice, it is marked as a possible repeat so it is not counted twice. When the bank email carries the UPI note you typed in GPay, Claude uses it as the purpose. Once you tag a shop or person with a bucket and category, the app remembers and fills it in next time.</p></div>`;
+  const tog = S.profile==='together' ? `<div class="banner">The Together view adds up both profiles' spending in the full version. Here it keeps shared household spending.</div>` : '';
+  return `<div class="stack">${tog}${add}${month}${list}${email}</div>`;
+}
+
+function gmailBox(){ return emailAccountsCard(); }
+function emailAccountsCard(){
+  const em = D().emails || [];
+  const whoL = o => o==='husband'?NM.husband:o==='together'?'Together':NM.me;
+  const rows = em.map(e => `<div class="item" style="flex-wrap:wrap"><span class="dot">${ic('chat')}</span><div class="grow" style="min-width:160px"><div class="t">${esc(e.addr)}</div><div class="small muted">${whoL(e.owner)} · ${e.lastTry?'Last tried '+esc(e.lastTry):'Not synced yet'} · waiting for Google sign-in (full version)</div></div>
+      <div class="row" style="gap:6px;margin-left:auto"><span class="small muted">Auto-sync</span><button class="toggle ${e.auto?'on':''}" data-act="em-auto" data-id="${e.id}" aria-label="Auto-sync ${esc(e.addr)}" aria-pressed="${!!e.auto}"></button></div>
+      <button class="btn sm ghost" data-act="em-sync" data-id="${e.id}">Sync now</button><button class="iconbtn" style="width:30px;height:30px;background:transparent" data-act="em-del" data-id="${e.id}" aria-label="Remove">${ic('x')}</button></div>`).join('');
+  return `<div class="card"><div class="sec-h" style="margin-top:0"><h2>Email accounts</h2><button class="btn sm" data-act="em-add">${ic('plus')} Add account</button></div>
+    ${em.length ? `<div class="list">${rows}</div>` : `<div class="hero"><div class="grow"><b style="font-weight:500">Connect Gmail for automatic tracking</b><p class="small muted" style="margin:4px 0 0">Add ${S.profile==='together'?esc(NAME.me)+"'s and "+esc(NAME.husband)+"'s":S.profile==='me'?"your Gmail and your husband's":"your Gmail and your wife's"} Gmail, and up to 3 more later. Claude then reads debit, UPI and credit alerts and receipts by itself, and adds expenses and income for you to confirm.</p></div>${il('il-chat',90,72)}</div>`}
+    <p class="small muted" style="margin:10px 0 0">You sign in with Google and allow read-only access. No passwords or bank details are typed into or stored in this app. Password-protected statement PDFs are skipped.</p></div>`;
+}
+function emailInboxCard(){
+  const n = (D().emailDrafts||[]).length, em = (D().emails||[]).length;
+  return `<div class="card row" style="gap:12px;flex-wrap:wrap"><span class="dot" style="width:40px;height:40px;border-radius:14px;background:var(--sage-l);display:grid;place-items:center">${ic('chat')}</span>
+    <div class="grow" style="min-width:150px"><b style="font-weight:600">From email: ${n} to confirm</b><div class="small muted">${em ? em + ' email account' + (em===1?'':'s') + ' added · auto-sync on' : 'No email connected yet'}</div></div>
+    <div class="row" style="gap:8px">${em?`<button class="btn sm ghost" data-act="em-sync-all">Sync now</button>`:''}<button class="btn sm" data-act="${em?'em-review':'em-goto'}">${em?'Review':'Connect Gmail'}</button></div></div>`;
+}
+function emailSheet(){
+  sheet('Add an email account', `<div class="row" style="justify-content:center">${il('il-chat',120,96)}</div>
+    <form class="stack" data-form="email">
+      ${fld('em-addr','Email address',`<input class="input" type="email" id="em-addr" name="addr" required placeholder="name@gmail.com" autocomplete="off">`)}
+      ${fld('em-owner','Whose email is it?',sel('em-owner',[['me',NM.me],['husband',NM.husband],['together','Together']], S.profile))}
+      <div class="banner">${ic('shield')} The next step is Google's own sign-in page, where you allow read-only access. This app never sees or keeps the password. That step turns on in the full version.</div>
+      <button class="btn block" type="submit">Add account</button></form>`);
+}
+/* ---------- smart expense fill (rule based in the mock-up, Claude in the full version) ---------- */
+const CAT_RX = [['Groceries',/grocer|vegetable|veggies|supermarket|provision|milk|fruit|basket|zepto|blinkit|dmart|kirana/],['Fuel',/fuel|petrol|diesel|bunk/],['School fees',/school|tuition|\bfees?\b/],['Staff salary',/salary|staff|maid|driver|nurse|wage/],['Rent',/\brent\b/],['Utilities',/electric|eb bill|current bill|water bill|internet|wifi|broadband|phone bill|recharge|cylinder|lpg/],['Medical supplies',/medical|medicine|surgical|gloves|suture|drug|pharma|supplies|consumable/],['EMI',/\bemi\b|loan/],['Insurance',/insurance|premium|\blic\b/],['Food and dining',/restaurant|hotel|food|swiggy|zomato|lunch|dinner|coffee|snack/],['Shopping',/amazon|flipkart|cloth|dress|saree|shopping|myntra/],['Travel',/uber|ola|taxi|\bauto\b|train|flight|\bbus\b|travel|toll|parking/]];
+const BUCKET_RX = [['Rani Polyclinic',/poly ?clinic/],['Rani Bone & Women Clinic',/bone|women'?s? clinic/],['Clinic',/clinic|hospital|\bot\b|practice/],['Home',/\bhome\b|house|kids|household/],['Personal',/personal|myself|for me\b/]];
+const MODE_RX = [['GPay',/g ?pay|google pay/],['BHIM UPI',/bhim|beam|\bupi\b|phone ?pe|paytm/],['Card',/card|swipe|credit|debit/],['Cash',/cash/],['Cheque',/cheque|check/],['Bank transfer',/neft|imps|rtgs|transfer|net ?banking/]];
+const CAT_BUCKET = {'Groceries':'Home','School fees':'Home','Rent':'Home','Utilities':'Home','Medical supplies':'Clinic','Staff salary':'Clinic','Food and dining':'Personal','Shopping':'Personal'};
+function parseExpense(text, f){
+  f = Object.assign({}, f || {}); const t = ' ' + text.toLowerCase() + ' ';
+  if (!f.amount) {
+    const m = t.match(/(?:₹|rs\.?|rupees?|inr)\s*(\d[\d,]*(?:\.\d+)?)\s*(k|thousand|lakh)?/) || t.match(/(\d[\d,]*(?:\.\d+)?)\s*(k|thousand|lakh|rupees?|rs)?(?![a-z]*(?:st|nd|rd|th)\b)/);
+    if (m) { let v = parseFloat(m[1].replace(/,/g,'')); if (/^k|thousand/.test(m[2]||'')) v *= 1000; if (/lakh/.test(m[2]||'')) v *= 100000; if (v > 0) f.amount = Math.round(v); }
+  }
+  if (!f.category) { const c = CAT_RX.find(([,r]) => r.test(t)); if (c) f.category = c[0]; }
+  if (!f.bucket) { const b = BUCKET_RX.find(([,r]) => r.test(t)); if (b) f.bucket = b[0]; }
+  if (!f.mode) { const m = MODE_RX.find(([,r]) => r.test(t)); if (m) f.mode = m[0]; }
+  if (!f.acct) { const a = D().accounts.find(a => t.includes(a.bank.toLowerCase()) || t.includes(a.last4)); if (a) f.acct = a.id; }
+  if (!f.date) f.date = /day before yesterday/.test(t) ? addDays(today(),-2) : /yesterday/.test(t) ? addDays(today(),-1) : today();
+  if (!f.note) { let n = text.replace(/(?:₹|rs\.?|rupees?|inr)?\s*\d[\d,]*(?:\.\d+)?\s*(?:k|thousand|lakh|rupees?|rs)?/gi,' ').replace(/\b(i|spent|paid|gave|bought|on|for|by|via|using|through|with|today|yesterday|from|account)\b/gi,' ');
+    MODE_RX.forEach(([,r]) => n = n.replace(new RegExp(r.source,'gi'),' ')); D().accounts.forEach(a => n = n.replace(new RegExp(a.bank,'gi'),' '));
+    n = n.replace(/\s+/g,' ').trim(); f.note = (n ? n[0].toUpperCase() + n.slice(1) : (f.category || 'Expense')).slice(0,80); }
+  const learned = (D().payees || {})[String(f.note||'').toLowerCase()];
+  if (learned) { f.category = f.category || learned.category; f.bucket = f.bucket || learned.bucket; f.learned = true; }
+  return f;
+}
+const XP_ORDER = ['amount','category','bucket','mode','acct'];
+function xpNext(f){ return XP_ORDER.find(k => k === 'acct' ? (!f.acct && !f.acctSkip && D().accounts.length && f.mode !== 'Cash') : !f[k]) || null; }
+function expenseSheet(){
+  const X = S.xp, f = X.f, SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const listenBtn = target => SR ? `<button class="btn sm ghost" type="button" data-act="listen" data-t="${target}">${ic('mic')} Listen</button>` : '';
+  if (!X.started) {
+    return sheet('Add an expense', `<div class="row" style="justify-content:center">${il('il-mic',130,104)}</div>
+      <form class="stack" data-form="xp-text"><textarea class="input" id="xp-text" name="text" required placeholder="${SR?'Tap Listen and speak, or type':'Tap here, then the mic key on your keyboard'}: Spent 2,400 on groceries by GPay"></textarea>
+      <div class="row">${listenBtn('xp-text')}<button class="btn sm grow" type="submit">Fill it in</button></div>
+      ${SR?'':'<p class="small muted" style="margin:0">On iPhone, the mic key on the keyboard turns speech into text.</p>'}</form>`);
+  }
+  const ask = xpNext(f);
+  const row = (k, l, v) => `<div class="item" style="padding:8px 0"><span class="small muted" style="width:86px">${l}</span><div class="grow" style="font-weight:500">${v ? esc(v) : '<span class="muted">…</span>'}</div>${v?`<span class="chip ok">${ic('check')}</span>`:''}</div>`;
+  const table = `<div class="card" style="padding:6px 14px"><div class="list">${row('date','Date',fmtDay(f.date))}${row('amount','Amount',f.amount?inr(f.amount):'')}${row('note','What',f.note)}${row('category','Category',f.category)}${row('bucket','Bucket',f.bucket)}${row('mode','Paid by',f.mode)}${D().accounts.length?row('acct','Account',f.acct?acctLabel(f.acct):(f.acctSkip||f.mode==='Cash'?'Not needed':'')):''}</div></div>`;
+  let q = '';
+  if (ask) {
+    const Q = {amount:'How much was it?', category:'What was it for?', bucket:'Which bucket is this?', mode:'How did you pay?', acct:'From which account?'}[ask];
+    let chips = '';
+    if (ask === 'category') chips = CATS.map(c => `<button class="pill" data-act="xp-pick" data-k="category" data-v="${esc(c)}">${esc(c)}</button>`).join('');
+    if (ask === 'bucket') { const sug = CAT_BUCKET[f.category]; chips = [...(sug?[sug]:[]), ...BUCKETS.filter(b => b !== sug)].map((b,i) => `<button class="pill ${sug&&i===0?'on':''}" data-act="xp-pick" data-k="bucket" data-v="${esc(b)}">${esc(b)}${sug&&i===0?' · suggested':''}</button>`).join(''); }
+    if (ask === 'mode') chips = PAY_MODES.map(m => `<button class="pill" data-act="xp-pick" data-k="mode" data-v="${esc(m)}">${esc(m)}</button>`).join('');
+    if (ask === 'acct') chips = D().accounts.map(a => `<button class="pill" data-act="xp-pick" data-k="acct" data-v="${a.id}">${esc(acctLabel(a.id))}</button>`).join('') + `<button class="pill" data-act="xp-pick" data-k="acctSkip" data-v="1">Skip</button>`;
+    if (ask === 'amount') chips = [100,200,500,1000,2000,5000].map(n => `<button class="pill" data-act="xp-pick" data-k="amount" data-v="${n}">${inr(n)}</button>`).join('');
+    q = `<div class="card stack" style="background:var(--ink);color:#fff"><div class="row">${ic('chat')}<b style="font-weight:600">${Q}</b></div>
+      <div class="row wrap" style="gap:8px">${chips}</div>
+      <form class="row" data-form="xp-answer" data-k="${ask}"><input class="input" id="xp-ans" name="a" ${ask==='amount'?'inputmode="numeric"':''} placeholder="Or say or type the answer" autocomplete="off" style="height:40px;color:var(--ink)">${SR?`<button class="iconbtn" type="button" data-act="listen" data-t="xp-ans" aria-label="Speak answer" style="color:var(--ink)">${ic('mic')}</button>`:''}<button class="iconbtn" type="submit" aria-label="Answer" style="color:var(--ink)">${ic('send')}</button></form></div>`;
+  } else {
+    q = `<div class="card stack"><div class="row">${ic('check')}<b style="font-weight:600">All filled in. Shall I save it?</b></div>
+      <label class="btn sm ghost" style="align-self:flex-start">${ic('plus')} ${f.photo?'Change':'Add'} bill photo (optional)<input type="file" accept="image/*" capture="environment" id="xp-photo" hidden></label>
+      ${f.photo?`<img src="${f.photo}" alt="Bill photo" style="max-width:140px;border-radius:12px">`:''}
+      <div class="row"><button class="btn ghost grow" data-act="xp-edit">Change something</button><button class="btn grow" data-act="xp-save">Save expense</button></div></div>`;
+  }
+  sheet('Add an expense', (f.learned?`<div class="banner">Filled from last time you tagged "${esc(f.note)}".</div>`:'') + table + q + `<p class="small muted" style="margin:0">In this mock-up a simple helper fills the columns. In the full version, Claude does it and understands Tamil-English mixes too.</p>`);
+}
+async function shrinkPhoto(file, maxSide){
+  const url = URL.createObjectURL(file);
+  try { const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
+    const sc = Math.min(1, (maxSide||640) / Math.max(img.width, img.height)); const c = document.createElement('canvas'); c.width = Math.round(img.width*sc); c.height = Math.round(img.height*sc);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', 0.6);
+  } finally { URL.revokeObjectURL(url); }
+}
+
+function moneySide(){
+  const dues = upcomingDue(30);
+  return `<div class="card"><div class="sec-h" style="margin-top:0"><h2>Coming up in 30 days</h2></div>${dues.length?`<div class="list">${dues.map(d => `<div class="item"><div class="grow"><div class="t">${esc(d.name)}</div><div class="small muted">${fmtDay(d.next)}</div></div><span class="amt">${inr(d.amount)}</span></div>`).join('')}</div>`:'<p class="small muted" style="margin:0">Nothing due in the next month.</p>'}</div>
+  <div class="card row" style="gap:14px">${il('il-piggy',90,72)}<div class="grow"><b style="font-weight:500">Auto-fill from email</b><p class="small muted" style="margin:4px 0 8px">Claude reads payment emails and fills in expenses and income for you to check.</p><button class="btn sm" data-act="em-goto">${ic('plus')} Add email account</button></div></div>`;
+}
+const acctLabel = id => { const a = D().accounts.find(x => x.id === id); return a ? `${a.bank} ••${a.last4}` : ''; };
+
+function pReports(){
+  const tab = S.sub.reports || 'weekly';
+  const off = S.sub.roff || 0;
+  const t = parseD(today());
+  let html = '', title;
+  const moneyBlock = (from, to, label) => {
+    const inR = x => x.date >= from && x.date <= to;
+    const inc = D().income.filter(i => inR(i) && i.status==='Paid'), exp = D().expenses.filter(inR);
+    const byB = {}, byC = {}, byH = {};
+    exp.forEach(e => { byB[e.bucket||'Not set'] = (byB[e.bucket||'Not set']||0) + Number(e.amount); byC[e.category||'Others'] = (byC[e.category||'Others']||0) + Number(e.amount); });
+    inc.forEach(i => { const n = hospName(i.hosp)||i.source||'Other'; byH[n] = (byH[n]||0) + Number(i.amount); });
+    const tbl = (o, none) => Object.keys(o).length ? `<div class="list">${Object.entries(o).sort((a,b)=>b[1]-a[1]).map(([n,v]) => `<div class="item"><div class="grow">${esc(n)}</div><span class="amt">${inr(v)}</span></div>`).join('')}</div>` : `<p class="small muted" style="margin:0">${none}</p>`;
+    const net = sum(inc) - sum(exp);
+    return `<div class="card stack"><h2 style="font-size:15px">${label}</h2><div class="kpis"><div class="kpi" style="background:var(--sage-l)"><div class="k">Money in</div><div class="v">${inr(sum(inc))}</div></div><div class="kpi" style="background:var(--sage-l)"><div class="k">Spent</div><div class="v">${inr(sum(exp))}</div></div><div class="kpi" style="background:var(--sage-l)"><div class="k">In minus spent</div><div class="v">${net<0?'−':''}${inr(Math.abs(net))}</div></div></div>
+      <div class="small muted">Income by hospital</div>${tbl(byH,'No payments in this period.')}<div class="small muted">Spending by bucket</div>${tbl(byB,'No spending in this period.')}<div class="small muted">Spending by category</div>${tbl(byC,'No spending in this period.')}</div>`;
+  };
+  if (tab === 'weekly') {
+    // The weekly report is made on Sunday morning: it plans the coming week (Monday first) and looks back at money for the week just gone.
+    const sun = addDays(today(), -t.getDay() - 7*off);
+    const mon = addDays(sun, 1), nextSun = addDays(sun, 7);
+    title = `Sunday ${parseD(sun).getDate()} ${MON[parseD(sun).getMonth()].slice(0,3)} report`;
+    const evs = D().events.filter(e => e.date >= mon && e.date <= nextSun).sort((a,b) => (a.date+(a.time||'')).localeCompare(b.date+(b.time||'')));
+    const monEvs = evs.filter(e => e.date === mon), rest = evs.filter(e => e.date !== mon);
+    const dues = D().dues.map(d => ({...d, next: nextDue(d)})).filter(d => d.next && d.next >= mon && d.next <= nextSun);
+    const todos = D().todos.filter(x => !x.done && x.date && x.date >= mon && x.date <= nextSun);
+    html = `<div class="card stack"><div class="row between"><h2 style="font-size:15px">Monday first · ${fmtDay(mon)}</h2><span class="chip">${monEvs.length}</span></div>
+        ${monEvs.length ? `<div class="stack">${monEvs.map(e => eventRow(e)).join('')}</div>` : '<p class="small muted" style="margin:0">Nothing on the calendar for Monday yet.</p>'}</div>
+      <div class="card stack"><h2 style="font-size:15px">Rest of the week</h2>${rest.length ? `<div class="stack">${rest.map(e => eventRow(e, true)).join('')}</div>` : '<p class="small muted" style="margin:0">No other cases or clinics this week yet.</p>'}</div>
+      <div class="card stack"><h2 style="font-size:15px">Bills and EMIs due this week</h2>${dues.length ? `<div class="list">${dues.map(d => `<div class="item"><div class="grow"><div class="t">${esc(d.name)}</div><div class="small muted">${fmtDay(d.next)}</div></div><span class="amt">${inr(d.amount)}</span></div>`).join('')}</div>` : '<p class="small muted" style="margin:0">Nothing due this week.</p>'}
+        <h2 style="font-size:15px">To-dos dated this week</h2>${todos.length ? `<div class="list">${todos.map(todoRow).join('')}</div>` : '<p class="small muted" style="margin:0">No dated to-dos this week.</p>'}</div>
+      ${moneyBlock(addDays(sun,-6), sun, 'Money last week')}`;
+  } else {
+    const d = new Date(t.getFullYear(), t.getMonth() - (off+1), 1);
+    const from = ymd(d), to = ymd(new Date(d.getFullYear(), d.getMonth()+1, 0));
+    title = `${MON[d.getMonth()]} ${d.getFullYear()}`;
+    const evs = D().events.filter(e => e.date >= from && e.date <= to).length, done = D().todos.filter(x => x.done && x.doneOn && x.doneOn >= from && x.doneOn <= to).length;
+    html = `<div class="kpis"><div class="kpi"><div class="k">Cases and clinics</div><div class="v">${evs}</div></div><div class="kpi"><div class="k">To-dos done</div><div class="v">${done}</div></div></div>${moneyBlock(from, to, 'Money for the month')}`;
+  }
+  const head = `<div class="pills"><button class="pill ${tab==='weekly'?'on':''}" data-act="sub" data-s="reports" data-v="weekly">Weekly (Sunday morning)</button><button class="pill ${tab==='monthly'?'on':''}" data-act="sub" data-s="reports" data-v="monthly">Monthly (1st)</button></div>
+    <div class="row between"><button class="iconbtn" data-act="roff" data-n="1" aria-label="Earlier">${ic('back')}</button><b style="font-weight:600">${esc(title)}</b><button class="iconbtn" data-act="roff" data-n="-1" aria-label="Later" ${off<=0?'disabled style="opacity:.35"':''}>${ic('next')}</button></div>`;
+  const note = `<div class="card row" style="gap:12px">${il('il-chart',70,56)}<div class="small muted grow">${tab==='weekly'?'Arrives every Sunday morning so you can plan the week ahead, starting with Monday.':'Arrives on the 1st of each month.'} In the full version, each report is also saved as a PDF in your Google Drive.</div></div>`;
+  if (MODE === 'laptop') return `${header('Reports','Weekly on Sunday morning, monthly on the 1st')}${head}<div class="cols two"><div class="stack">${html}</div><div class="stack">${note}</div></div>`;
+  return `${header('Reports')}${head}${html}${note}`;
+}
+
+function raniDaily(){
+  const s = D().settings;
+  return `<div class="card stack"><div class="row between"><div class="row">${ic('clinic')}<b style="font-weight:600">Rani Clinic today</b></div><span class="chip ${s.raniLink?'ok':'warn'}">${s.raniLink?'Link saved':'Not linked yet'}</span></div>
+    <div class="kpis rani" style="grid-template-columns:repeat(3,minmax(0,1fr))"><div class="kpi" style="background:var(--sage-l)"><div class="k">Income</div><div class="v">—</div></div><div class="kpi" style="background:var(--sage-l)"><div class="k">Appointments</div><div class="v">—</div></div><div class="kpi" style="background:var(--sage-l)"><div class="k">Pharmacy sales</div><div class="v">—</div></div></div>
+    <div class="row between"><span class="small muted">Fills in each day once the Rani Clinic app is linked.</span>${s.raniLink?`<a class="link" href="${esc(s.raniLink)}" target="_blank" rel="noopener noreferrer">Open in Rani Clinic</a>`:''}</div></div>`;
+}
+
+function pInsights(){
+  const t = parseD(today());
+  const months = Array.from({length:6}, (_, i) => { const d = new Date(t.getFullYear(), t.getMonth()-5+i, 1); return ymd(d).slice(0,7); });
+  const inc = months.map(m => sum(D().income.filter(i => monthKey(i.date)===m && i.status==='Paid')));
+  const exp = months.map(m => sum(D().expenses.filter(i => monthKey(i.date)===m)));
+  const has = inc.some(Boolean) || exp.some(Boolean);
+  const max = Math.max(1, ...inc, ...exp);
+  const W = 560, H = 220, L = 54, B = 28, cw = (W - L - 10) / 6;
+  const nice = v => v >= 100000 ? '₹' + (v/100000).toFixed(1) + 'L' : v >= 1000 ? '₹' + Math.round(v/1000) + 'K' : '₹' + v;
+  const chart = has ? `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Money in and out for six months">
+    ${[0,.5,1].map(f => { const y = H - B - f*(H-B-14); return `<line x1="${L}" x2="${W-6}" y1="${y}" y2="${y}" stroke="#E5E9DD"/><text x="${L-8}" y="${y+4}" text-anchor="end">${nice(Math.round(max*f))}</text>`; }).join('')}
+    ${months.map((m, i) => { const x = L + i*cw + cw*.18; const bw = cw*.3; const h1 = inc[i]/max*(H-B-14), h2 = exp[i]/max*(H-B-14); return `<rect x="${x}" y="${H-B-h1}" width="${bw}" height="${h1}" rx="4" fill="#151515"/><rect x="${x+bw+4}" y="${H-B-h2}" width="${bw}" height="${h2}" rx="4" fill="#A9BE95"/><text x="${x+bw+2}" y="${H-8}" text-anchor="middle">${MON[Number(m.slice(5))-1].slice(0,3)}</text>`; }).join('')}
+  </svg><div class="row small" style="gap:14px;margin-top:6px"><span class="row" style="gap:6px"><i style="width:10px;height:10px;border-radius:3px;background:#151515;display:inline-block"></i>Money in</span><span class="row" style="gap:6px"><i style="width:10px;height:10px;border-radius:3px;background:#A9BE95;display:inline-block"></i>Money out</span></div>` : empty('il-chart','Charts appear as you add money','After a few weeks of entries you will see income, spending and the busiest hospitals here.');
+  const hs = D().hospitals.map(h => [h.name, sum(D().income.filter(i => i.hosp===h.id && i.status==='Paid')), D().events.filter(e => e.hosp===h.id).length]).filter(x => x[1] || x[2]);
+  return `${header('Insights','How the practice is doing')}
+    <div class="cols two"><div class="card"><h2 style="font-size:15px;margin-bottom:10px">Last 6 months</h2>${chart}</div>
+    <div class="card"><h2 style="font-size:15px;margin-bottom:10px">By hospital</h2>${hs.length?`<div class="list">${hs.map(([n,v,c]) => `<div class="item"><div class="grow"><div class="t">${esc(n)}</div><div class="small muted">${c} on calendar</div></div><span class="amt">${inr(v)}</span></div>`).join('')}</div>`:'<p class="small muted" style="margin:0">Add hospitals and payments to compare them here.</p>'}</div></div>`;
+}
+
+function pPharmacy(){
+  const s = D().settings;
+  return `${header('Pharmacy','Summary from the Rani Clinic app')}
+    ${raniDaily()}
+    <div class="cols two"><div class="card">${empty('il-pills','Waiting for the Rani Clinic link','Once the clinic app is linked, pharmacy totals appear here every day. No patient details come across.', s.raniLink ? `<a class="btn sm" href="${esc(s.raniLink)}" target="_blank" rel="noopener noreferrer">${ic('link')} Open in Rani Clinic</a>` : `<button class="btn sm" disabled>${ic('link')} Open in Rani Clinic</button>`)}</div>
+    <div class="stack">${raniCard()}</div></div>`;
+}
+
+function pAsk(){
+  const hist = S.sub.ask || [];
+  return `${header('Ask Claude','Ask about your money, cases and to-dos')}
+    <div class="cols two"><div class="card stack">
+      ${hist.length ? hist.map(m => `<div style="align-self:${m.me?'flex-end':'flex-start'};max-width:85%;background:${m.me?'var(--ink)':'var(--sage-l)'};color:${m.me?'#fff':'var(--ink)'};padding:10px 14px;border-radius:16px">${esc(m.t)}</div>`).join('') : empty('il-chat','Ask anything about your own records','For example: How much was paid to me this month? Which bills are due next week?')}
+      <form class="row" data-form="ask"><input class="input" id="ask-q" name="q" placeholder="Type your question…" autocomplete="off"><button class="iconbtn dark" type="submit" aria-label="Send">${ic('send')}</button></form>
+    </div><div class="card"><h2 style="font-size:15px">Good to know</h2><p class="small muted">In this mock-up, Ask Claude answers a few simple money questions from what you have entered. In the full version, it reads your backup Sheet and answers in plain words.</p></div></div>`;
+}
+function answer(q){
+  q = q.toLowerCase(); const mk = monthKey(today());
+  if (/(income|paid|receiv|earn)/.test(q)) { const v = sum(D().income.filter(i => monthKey(i.date)===mk && i.status==='Paid')); return v ? `You have received ${inr(v)} so far this month.` : 'No payments are marked as received this month yet.'; }
+  if (/(spend|spent|expense)/.test(q)) { const v = sum(D().expenses.filter(i => monthKey(i.date)===mk)); return v ? `You have spent ${inr(v)} this month.` : 'No expenses are entered for this month yet.'; }
+  if (/(due|emi|bill|insurance)/.test(q)) { const d = upcomingDue(7); return d.length ? 'Due this week: ' + d.map(x => `${x.name} ${inr(x.amount)} on ${fmtDay(x.next)}`).join('; ') + '.' : 'Nothing is due in the next 7 days.'; }
+  if (/(todo|to-do|task)/.test(q)) { const n = D().todos.filter(x => !x.done).length; return n ? `You have ${n} open to-do${n===1?'':'s'}.` : 'Your to-do list is empty.'; }
+  return 'This mock-up can answer questions about income, spending, dues and to-dos. The full version will answer anything about your records.';
+}
+
+function pSecurity(){
+  const s = D().settings, p = meta.profiles[S.profile];
+  const li = (ok, t, sub) => `<div class="secure-li"><span class="s ${ok?'ok':'todo'}">${ic(ok?'check':'bell')}</span><div><div style="font-weight:500">${t}</div><div class="small muted">${sub}</div></div></div>`;
+  const list = `<div class="card"><h2 style="font-size:15px;margin-bottom:6px">Security checklist</h2>
+    ${li(true,`Locked with a ${p.type==='pin'?'PIN':'pattern'}`, 'Each profile has its own pattern. Nobody can open a profile without its pattern.')}
+    ${li(true,`Locks itself after ${s.autoLock} minute${s.autoLock===1?'':'s'}`,'It also locks if the app sits in the background for more than a minute.')}
+    ${li(CRYPTO_OK,'Your data is scrambled on this device', CRYPTO_OK?'Everything is encrypted (AES-256). The key comes from your pattern and is never saved.':'This browser cannot encrypt. Use Safari or Chrome.')}
+    ${li(true,'Wrong tries are slowed down','After 5 wrong tries the app pauses before you can try again.')}
+    ${li(true,'Bank numbers are masked','Only the bank name and last 4 digits are kept.')}
+    ${li(true,'ID documents have an extra lock','PAN, Aadhaar and other IDs open only after you draw your pattern again, and stay blurred until you tap Show.')}
+    ${li(true,'No passwords or bank logins stored','Gmail is reached through Google sign-in with read-only permission. The app never asks for a bank or email password.')}
+    ${li(true,'Patient names can be hidden','Tap the eye at the top to show initials only.')}
+    ${li(location.protocol==='https:'||location.protocol==='file:','Secure connection only','The app opens only over HTTPS.')}
+    ${li(false,'Turn on Google 2-Step Verification','Do this before the full version connects to Google Sheets and Drive.')}
+    ${li(false,'Use a phone screen lock','Face ID, fingerprint or a phone passcode adds a second wall.')}
+    </div>`;
+  const ctl = `<div class="card stack"><h2 style="font-size:15px">Lock settings</h2>
+    <div class="field"><label for="al">Auto-lock after</label><select class="input" id="al" data-act="autolock">${[1,3,5,10].map(m => `<option value="${m}" ${s.autoLock===m?'selected':''}>${m} minute${m===1?'':'s'}</option>`).join('')}</select></div>
+    <div class="row between"><span>Hide patient names</span><button class="toggle ${s.hideNames?'on':''}" data-act="names" aria-pressed="${s.hideNames}" aria-label="Hide patient names"></button></div>
+    ${S.profile!=='together'?`<form class="row" data-form="pname"><input class="input" id="pn-v" name="v" maxlength="30" value="${esc(PROFILES[S.profile].name)}" aria-label="Profile name" style="height:40px"><button class="btn sm" type="submit">Rename</button></form>`:''}
+    <button class="btn block" data-act="lock-now">${ic('lock')} Lock now</button>
+    <button class="btn block ghost" data-act="change-lock">Change ${p.type==='pin'?'PIN':'pattern'}</button>
+    <button class="btn block ghost" data-act="wipe">${ic('trash')} Erase this profile from this device</button>
+    <p class="small muted" style="margin:0">If you forget your pattern, the data cannot be opened by anyone, including us. In the full version, your Google Drive backup will let you restore it.</p></div>`;
+  const banner = !store.ok ? `<div class="banner">This preview cannot save to the device, so entries disappear when you close it. The installed app saves them.</div>` : '';
+  if (MODE === 'laptop') return `${header('Security','How your data is protected')}${banner}<div class="cols two">${list}${ctl}</div>`;
+  return `${header('Security')}${banner}${list}${ctl}`;
+}
+
+function pMore(){
+  const items = [['todos','To-dos','il-clipboard','Your full list'],['docs','Documents','il-camera','Bills and IDs, locked'],['clinics','Clinics','il-hospital','Hospitals and folders'],['reports','Reports','il-chart','Weekly and monthly'],['security','Security','il-lock','Lock and privacy']];
+  return `${header('More')}<div class="menu-grid">${items.map(([p,l,i,s]) => `<button data-act="go" data-p="${p}">${il(i)}<b style="font-weight:600">${l}</b><span class="small muted">${s}</span></button>`).join('')}</div>
+    <div class="card row" style="gap:12px">${il('il-family',90,72)}<div class="grow"><b style="font-weight:500">Switch profile</b><p class="small muted" style="margin:2px 0 8px">${S.profile==='husband'?'Me, My wife':'Me, My husband'} or Together. Each one has its own lock.</p><button class="btn sm" data-act="profiles">Switch</button></div></div>`;
+}
+
+/* ================= desktop layout (laptop only) ================= */
+const panel = (eyebrow, title, right, body, cls) => `<section class="panel ${cls||''}"><header class="ph"><div class="row" style="gap:10px;min-width:0"><span class="eyebrow">${esc(eyebrow)}</span><h2>${esc(title)}</h2></div><div class="row" style="gap:8px">${right||''}</div></header><div class="pb">${body}</div></section>`;
+const plink = (act, label, extra) => `<button class="plink" data-act="${act}" ${extra||''}>${esc(label)} ${ic('next')}</button>`;
+
+function lpHeader(title, sub){
+  const d = new Date(), hr = d.getHours();
+  const greet = hr < 12 ? 'Good morning' : hr < 17 ? 'Good afternoon' : 'Good evening';
+  const dayName = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'][d.getDay()];
+  const t = today();
+  const cases = D().events.filter(e => e.date === t).length;
+  const todos = D().todos.filter(x => !x.done && (!x.date || x.date <= t)).length;
+  const dues = upcomingDue(7).length;
+  const summary = sub || `${cases} ${cases===1?'case':'cases'} today, ${todos} ${todos===1?'to-do':'to-dos'} due, and ${dues} ${dues===1?'bill':'bills'} due this week.`;
+  const seg = [['together','Together'],['me',NM.me],['husband',NM.husband]].map(([k,l]) => `<button class="${S.profile===k?'on':''}" data-act="switch" data-p="${k}"><span class="ini">${PROFILES[k].short.length>2?'TA':PROFILES[k].short}</span>${l}</button>`).join('');
+  return `<div class="lp-top">
+    <div class="grow"><div class="eyebrow">${dayName} · ${d.getDate()} ${MON[d.getMonth()]} ${d.getFullYear()}</div>
+      <h1>${esc(title || greet + ', Doctor')}</h1><p class="lp-sum">${esc(summary)}</p></div>
+    <div class="row wrap" style="gap:8px;justify-content:flex-end">
+      <div class="seg" role="group" aria-label="Profile">${seg}</div>
+      <button class="tbtn" data-act="names">${ic(D().settings.hideNames?'eyeoff':'eye')} ${D().settings.hideNames?'Show names':'Hide names'}</button>
+      <button class="tbtn" data-act="lock-now">${ic('lock')} Lock</button>
+    </div></div>
+    <label class="search lp-search">${ic('search')}<input id="q" data-act="search" placeholder="Search tasks, cases, clinics, notes" value="${esc(S.query)}" autocomplete="off"></label>${searchResults()}`;
+}
+
+function lpEventLine(e, showDate){
+  return `<div class="ev-line"><div class="ev-time num">${showDate?`<b>${DOW[parseD(e.date).getDay()]} ${parseD(e.date).getDate()}</b>`:''}${esc(e.time||'All day')}</div><div class="ev-bar"></div>
+    <div class="grow" style="min-width:0"><div class="row" style="gap:8px"><b style="font-weight:600">${esc(e.title)}</b>${e.type?`<span class="chip">${esc(e.type)}</span>`:''}</div>
+    <div class="small muted">${e.hosp?esc(hospName(e.hosp))+' · ':''}${e.patient?`<span class="pname">${pname(e.patient)}</span> · `:''}${esc(e.owner==='husband'?NM.husband:e.owner==='both'?'Together':NM.me)}</div></div>
+    <button class="iconbtn sm" data-act="event-del" data-id="${e.id}" aria-label="Remove">${ic('x')}</button></div>`;
+}
+
+function lpToday(){
+  const t = today(), mk = monthKey(t);
+  const evs = D().events.filter(e => e.date === t).sort((a,b) => (a.time||'').localeCompare(b.time||''));
+  const next3 = D().events.filter(e => e.date > t && e.date <= addDays(t,3)).sort((a,b) => (a.date+(a.time||'')).localeCompare(b.date+(b.time||'')));
+  const cal = panel('Calendar', "Today's cases", `<span class="small muted">${evs.length} today</span>${plink('add-event','Add')}`,
+    (evs.length ? evs.map(e => lpEventLine(e)).join('') : `<div class="empty compact">${il('il-doctor',110,88)}<h3>Nothing booked today</h3><p>Add a case or OP clinic, or press the mic in the sidebar and say it.</p></div>`)
+    + `<div class="sub-h">Next 3 days</div>` + (next3.length ? next3.map(e => lpEventLine(e, true)).join('') : `<p class="small muted" style="margin:0">Nothing planned for the next three days.</p>`));
+
+  let todos = D().todos.filter(x => !x.done);
+  if (S.areaFilter) todos = todos.filter(x => x.area === S.areaFilter);
+  const tToday = todos.filter(x => !x.date || x.date <= t), tWeek = todos.filter(x => x.date && x.date > t && x.date <= addDays(t,7));
+  const areaChips = `<div class="row wrap" style="gap:6px;margin-bottom:10px">${AREAS.map(a => `<button class="fchip ${S.areaFilter===a.k?'on':''}" data-act="area" data-k="${a.k}">${ic(a.icon)} ${a.label}</button>`).join('')}</div>`;
+  const notes = D().notes;
+  const todo = panel('To-dos', 'Today and this week', plink('go','All to-dos','data-p="todos"'),
+    areaChips + quickAdd() + `<div class="sub-h">Today <span>${tToday.length}</span></div>` + (tToday.length ? `<div class="list">${tToday.map(todoRow).join('')}</div>` : `<div class="empty compact">${il('il-clipboard',100,80)}<h3>All clear for today</h3><p>Type a to-do above or say it with the mic.</p></div>`)
+    + `<div class="sub-h">Next 7 days <span>${tWeek.length}</span></div>` + (tWeek.length ? `<div class="list">${tWeek.map(todoRow).join('')}</div>` : `<p class="small muted" style="margin:0">Nothing dated this week.</p>`)
+    + `<div class="sub-h">Notes <span>${notes.length}</span></div>` + (notes.length ? `<div class="list">${notes.slice(0,5).map(n => `<div class="item">${n.photo?`<img src="${n.photo}" alt="" style="width:36px;height:36px;border-radius:6px;object-fit:cover">`:''}<div class="grow t">${esc(n.text)}</div><button class="btn sm ghost" data-act="note-todo" data-id="${n.id}">Make to-do</button></div>`).join('')}</div>` : `<p class="small muted" style="margin:0">Voice and photo notes land here.</p>`));
+
+  const mIn = sum(D().income.filter(i => monthKey(i.date)===mk && i.status==='Paid'));
+  const pend = sum(D().income.filter(i => i.status!=='Paid'));
+  const mOut = sum(D().expenses.filter(i => monthKey(i.date)===mk));
+  const due7 = upcomingDue(7);
+  const drafts = (D().emailDrafts||[]).length;
+  const stat = (k, v, sub) => `<div class="stat"><div class="k">${k}</div><div class="v num">${v}</div>${sub?`<div class="small muted">${sub}</div>`:''}</div>`;
+  const money = panel('Money', MON[parseD(t).getMonth()], plink('go','Money','data-p="money"'),
+    stat('Money in', inr(mIn), 'Marked as received this month')
+    + stat('Spent', inr(mOut), 'All buckets')
+    + stat('In minus spent', (mIn-mOut<0?'−':'') + inr(Math.abs(mIn-mOut)))
+    + stat('Still to come', inr(pend), 'Expected from hospitals')
+    + stat('Due in the next 7 days', inr(sum(due7)), due7.length ? due7.map(d => esc(d.name)).slice(0,3).join(', ') : 'No EMIs or bills due')
+    + `<div class="stat"><div class="row between"><div class="k">From email to confirm</div><span class="chip ${drafts?'warn':''}">${drafts}</span></div><div class="small muted">${(D().emails||[]).length ? (D().emails||[]).length + ' email account(s) added' : 'No email connected yet'}</div><button class="plink" data-act="em-goto" style="margin-top:6px">${(D().emails||[]).length?'Manage email':'Connect Gmail'} ${ic('next')}</button></div>`, 'money');
+  return `${lpHeader()}<div class="lp-grid three">${cal}${todo}<div class="stack">${money}${raniDaily()}</div></div>`;
+}
+
+function lpCalendar(){
+  const sel = S.sel, sd = parseD(sel), view = S.calView === 'week' ? 'week' : 'month';
+  const evOn = d => D().events.filter(e => e.date === d && (S.ownerFilter==='all' || e.owner===S.ownerFilter || e.owner==='both'));
+  const owner = `<div class="seg sm">${[['all','All'],['me',NM.me],['husband',NM.husband],['both','Together']].map(([k,l]) => `<button class="${S.ownerFilter===k?'on':''}" data-act="owner" data-v="${k}">${l}</button>`).join('')}</div>`;
+  const views = `<div class="seg sm"><button class="${view==='month'?'on':''}" data-act="cal-set" data-v="month">Month</button><button class="${view==='week'?'on':''}" data-act="cal-set" data-v="week">Week</button></div>`;
+  const step = view === 'month' ? 30 : 7;
+  const nav = `<div class="row" style="gap:6px"><button class="iconbtn sm" data-act="cal-move" data-n="-${step}" aria-label="Previous">${ic('back')}</button><button class="tbtn" data-act="cal-today">Today</button><button class="iconbtn sm" data-act="cal-move" data-n="${step}" aria-label="Next">${ic('next')}</button></div>`;
+  let grid;
+  if (view === 'month') {
+    const first = new Date(sd.getFullYear(), sd.getMonth(), 1);
+    const start = addDays(ymd(first), -((first.getDay()+6)%7));
+    const cells = Array.from({length:42}, (_, i) => addDays(start, i));
+    grid = `<div class="mgrid"><div class="mh">Mon</div><div class="mh">Tue</div><div class="mh">Wed</div><div class="mh">Thu</div><div class="mh">Fri</div><div class="mh">Sat</div><div class="mh">Sun</div>${cells.map(d => { const dd = parseD(d), ev = evOn(d); return `<button class="mc ${dd.getMonth()!==sd.getMonth()?'out':''} ${d===today()?'today':''} ${d===sel?'on':''}" data-act="pick" data-d="${d}"><span class="dn num">${dd.getDate()}</span>${ev.slice(0,3).map(e => `<span class="mev">${esc(e.time||'')} ${esc(e.title)}</span>`).join('')}${ev.length>3?`<span class="mev more">+${ev.length-3} more</span>`:''}</button>`; }).join('')}</div>`;
+  } else {
+    const ws = addDays(sel, -((sd.getDay()+6)%7));
+    const days = Array.from({length:7}, (_, i) => addDays(ws, i));
+    const hours = Array.from({length:15}, (_, i) => 7 + i);
+    grid = `<div class="wgrid"><div></div>${days.map(d => `<button class="wh ${d===today()?'today':''} ${d===sel?'on':''}" data-act="pick" data-d="${d}">${DOW[parseD(d).getDay()]} <b class="num">${parseD(d).getDate()}</b></button>`).join('')}
+      ${hours.map(h => `<div class="hr num">${h>12?h-12:h} ${h>=12?'pm':'am'}</div>${days.map(d => { const ev = evOn(d).filter(e => e.time && Number(e.time.slice(0,2)) === h); return `<div class="wc">${ev.map(e => `<div class="wev"><b>${esc(e.time)}</b> ${esc(e.title)}</div>`).join('')}</div>`; }).join('')}`).join('')}</div>
+      ${days.some(d => evOn(d).some(e => !e.time)) ? `<div class="small muted" style="margin-top:8px">All-day items: ${days.flatMap(d => evOn(d).filter(e => !e.time).map(e => esc(e.title))).join(', ')}</div>` : ''}`;
+  }
+  const dayEvs = evOn(sel).sort((a,b) => (a.time||'').localeCompare(b.time||''));
+  const left = panel(view==='month'?'Month':'Week', `${MON[sd.getMonth()]} ${sd.getFullYear()}`, `${owner}${views}${nav}`, grid, 'wide');
+  const right = panel('Day', sel===today() ? 'Today' : fmtDay(sel), plink('add-event','Add'),
+    (dayEvs.length ? dayEvs.map(e => lpEventLine(e)).join('') : `<div class="empty compact">${il('il-calendar',100,80)}<h3>A free day</h3><p>Nothing on the calendar yet.</p></div>`)
+    + `<button class="btn block" data-act="add-event" style="margin-top:12px">${ic('plus')} Add to calendar</button>`
+    + `<div class="row between" style="margin-top:14px"><div><b style="font-weight:500">Copy to Google Calendar</b><div class="small muted">Turns on in the full version.</div></div><span class="toggle" aria-hidden="true"></span></div>`);
+  return `${lpHeader('Calendar', 'Cases, clinics and family plans for both profiles')}<div class="lp-grid cal">${left}${right}</div>`;
+}
+
+function lpTable(cols, rows, emptyHtml){
+  if (!rows.length) return emptyHtml;
+  return `<div class="tbl-wrap"><table class="tbl"><thead><tr>${cols.map(c => `<th class="${c.r?'r':''}">${esc(c.h)}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`;
+}
+function lpMoney(){
+  const tab = S.sub.money || 'expenses';
+  const t = today(), mk = monthKey(t);
+  const inc = D().income, exp = D().expenses;
+  const mIn = sum(inc.filter(i => monthKey(i.date)===mk && i.status==='Paid')), pend = sum(inc.filter(i => i.status!=='Paid')), mOut = sum(exp.filter(i => monthKey(i.date)===mk));
+  const kpi = (k, v, c) => `<div class="kpi lp"><div class="k">${k}</div><div class="v num" ${c?`style="color:${c}"`:''}>${v}</div></div>`;
+  const kpis = `<div class="lp-kpis">${kpi('Received this month', inr(mIn))}${kpi('Still to come', inr(pend))}${kpi('Spent this month', inr(mOut))}${kpi('Income minus spending', (mIn-mOut<0?'−':'')+inr(Math.abs(mIn-mOut)), mIn-mOut<0?'var(--bad)':'')}${kpi('Due in 7 days', inr(sum(upcomingDue(7))))}</div>`;
+  const tabs = `<div class="seg">${MONEY_TABS.map(([k,l]) => `<button class="${tab===k?'on':''}" data-act="sub" data-s="money" data-v="${k}">${l}</button>`).join('')}</div>`;
+  const delB = (w, id) => `<button class="iconbtn sm" data-act="money-del" data-w="${w}" data-id="${id}" aria-label="Delete">${ic('x')}</button>`;
+  const addB = (w, l) => `<button class="btn sm" data-act="money-add" data-w="${w}">${ic('plus')} ${l}</button>`;
+  let main = '', side = '';
+  if (tab === 'expenses') {
+    const l = [...exp].sort((a,b) => b.date.localeCompare(a.date));
+    main = panel('Expenses', 'All spending', `<button class="btn sm" data-act="xp-start" data-v="1">${ic('mic')} Speak an expense</button><button class="btn sm ghost" data-act="xp-start">Type it</button><button class="btn sm ghost" data-act="voice-cam">${ic('camera')} Bill photo</button>`,
+      lpTable([{h:'Date'},{h:'What'},{h:'Category'},{h:'Bucket'},{h:'Paid by'},{h:'Account'},{h:'Amount',r:1},{h:''}],
+        l.map(e => `<tr><td class="num">${fmtDay(e.date)}</td><td>${e.photo?`<img src="${e.photo}" alt="Bill" class="thumb">`:''}${esc(e.note||'')}</td><td>${esc(e.category||'')}</td><td>${esc(e.bucket||'')}</td><td>${esc(e.mode||'')}</td><td>${esc(acctLabel(e.acct)||'')}</td><td class="r amt">${inr(e.amount)}</td><td>${delB('expenses',e.id)}</td></tr>`),
+        `<div class="empty">${il('il-mic',120,96)}<h3>No expenses yet</h3><p>Press "Speak an expense" and say it the way you'd tell a friend: "Spent 2,400 on groceries by GPay". I fill in the columns and ask about anything missing.</p></div>`), 'wide');
+    const mon = exp.filter(e => monthKey(e.date)===mk), tot = sum(mon);
+    const by = key => { const m = {}; mon.forEach(e => { const k = e[key]||'Not set'; m[k] = (m[k]||0) + Number(e.amount); }); return Object.entries(m).sort((a,b) => b[1]-a[1]); };
+    const bars = rows => rows.length ? rows.map(([n,v]) => `<div style="margin-bottom:8px"><div class="row between small"><span>${esc(n)}</span><span class="num">${inr(v)}</span></div><div class="bar" style="margin-top:4px"><i style="width:${Math.max(3,v/tot*100)}%"></i></div></div>`).join('') : '<p class="small muted" style="margin:0">Fills in as you add expenses.</p>';
+    side = panel('This month', 'By bucket', `<span class="amt">${inr(tot)}</span>`, bars(by('bucket'))) + panel('This month', 'By category', '', bars(by('category')))
+      + panel('Email', `From email: ${(D().emailDrafts||[]).length} to confirm`, plink('em-goto','Accounts'), `<p class="small muted" style="margin:0 0 8px">Debit, UPI and receipt emails from ${S.profile==='together'?esc(NAME.me)+"'s and "+esc(NAME.husband)+"'s Gmail":S.profile==='me'?"your Gmail and your husband's":"your Gmail and your wife's"} appear here as drafts to confirm. Possible repeats of voice entries are marked. The UPI note is used as the purpose when the email has it.</p>${(D().emails||[]).length?'':`<button class="btn sm" data-act="em-goto">${ic('plus')} Connect Gmail</button>`}`);
+  } else if (tab === 'income') {
+    const l = [...inc].sort((a,b) => b.date.localeCompare(a.date));
+    main = panel('Income', 'Payments from hospitals and clinics', addB('income','Add payment'),
+      lpTable([{h:'Date'},{h:'From'},{h:'Paid by'},{h:'Into'},{h:'Status'},{h:'Amount',r:1},{h:''}],
+        l.map(i => `<tr><td class="num">${fmtDay(i.date)}</td><td>${esc(hospName(i.hosp)||i.source||'')}</td><td>${esc(i.mode||'')}</td><td>${esc(acctLabel(i.acct)||'')}</td><td><span class="chip ${i.status==='Paid'?'ok':i.status==='Overdue'?'bad':'warn'}">${esc(i.status)}</span></td><td class="r amt">${inr(i.amount)}</td><td>${delB('income',i.id)}</td></tr>`),
+        `<div class="empty">${il('il-piggy',120,96)}<h3>No payments yet</h3><p>Add what each hospital pays. Keep it as Expected until it reaches the bank.</p></div>`), 'wide');
+    const byH = {}; inc.filter(i => monthKey(i.date)===mk && i.status==='Paid').forEach(i => { const n = hospName(i.hosp)||i.source||'Other'; byH[n] = (byH[n]||0) + Number(i.amount); });
+    side = panel('This month', 'By hospital', '', Object.keys(byH).length ? `<div class="list">${Object.entries(byH).map(([n,v]) => `<div class="item"><div class="grow">${esc(n)}</div><span class="amt">${inr(v)}</span></div>`).join('')}</div>` : '<p class="small muted" style="margin:0">Fills in as payments arrive.</p>');
+  } else if (tab === 'dues') {
+    const l = D().dues.map(d => ({...d, next: nextDue(d)})).sort((a,b) => (a.next||'9').localeCompare(b.next||'9'));
+    main = panel('Reminders', 'EMIs, insurance and bills', addB('dues','Add a due'),
+      lpTable([{h:'Name'},{h:'Type'},{h:'Repeats'},{h:'Next due'},{h:'Amount',r:1},{h:''}],
+        l.map(d => `<tr><td>${esc(d.name)}</td><td>${esc(d.type)}</td><td>${esc(d.repeat)}</td><td class="num">${d.next?fmtDay(d.next):''}</td><td class="r amt">${inr(d.amount)}</td><td>${delB('dues',d.id)}</td></tr>`),
+        `<div class="empty">${il('il-calendar',120,96)}<h3>No dues added</h3><p>Add EMIs, premiums and bills. Each one shows on Today a week before it is due.</p></div>`), 'wide');
+    side = moneySide();
+  } else if (tab === 'investments') {
+    const l = D().investments;
+    main = panel('Investments', 'What you have put away', addB('investments','Add investment'),
+      lpTable([{h:'Name'},{h:'Type'},{h:'Put in',r:1},{h:'Worth now',r:1},{h:''}],
+        l.map(i => `<tr><td>${esc(i.name)}</td><td>${esc(i.type)}</td><td class="r amt">${inr(i.amount)}</td><td class="r amt">${inr(i.current||i.amount)}</td><td>${delB('investments',i.id)}</td></tr>`),
+        `<div class="empty">${il('il-plant',120,96)}<h3>No investments yet</h3><p>Add fixed deposits, mutual funds, gold or PPF.</p></div>`), 'wide');
+    side = panel('Total', 'Worth now', '', `<div class="v num" style="font-size:26px;font-weight:600">${inr(sum(l, x => x.current||x.amount))}</div><div class="small muted">Put in ${inr(sum(l))}</div>`);
+  } else {
+    const l = D().accounts;
+    main = emailAccountsCard().replace('<div class="card">','<section class="panel"><div class="pb">').replace(/<\/div>$/,'</div></section>')
+      + panel('Bank accounts', 'Added by you', addB('accounts','Add bank'), `<div class="banner" style="margin-bottom:10px">${ic('shield')} Only the bank name and the last 4 digits are kept. Never type a full account number, card number or password.</div>` +
+        lpTable([{h:'Bank'},{h:'Last 4'},{h:'Used for'},{h:''}], l.map(a => `<tr><td>${esc(a.bank)}</td><td class="num">••${esc(a.last4)}</td><td>${esc(a.use||'')}</td><td>${delB('accounts',a.id)}</td></tr>`), `<p class="small muted" style="margin:0">No bank accounts added yet.</p>`));
+    side = panel('From email', 'Banks found in your emails', `<span class="chip">0</span>`, `<div class="empty compact">${il('il-piggy',90,72)}<p>After Gmail is connected, each bank that sends you alerts shows here as its name and last 4 digits.</p></div>`);
+  }
+  return `${lpHeader('Money', 'Spending, income, bills and investments')}${kpis}${emailInboxCard()}<div class="row between">${tabs}</div><div class="lp-grid money"><div class="stack">${main}</div><div class="stack">${side}</div></div>`;
+}
+
+/* ================= sheets (forms) ================= */
+function sheet(title, inner){ S.sheet = {title, inner}; render(); setTimeout(() => { const f = document.querySelector('.sheet input, .sheet select'); f && f.focus(); }, 60); }
+function closeSheet(){ S.sheet = null; render(); }
+const fld = (id, label, input) => `<div class="field"><label for="${id}">${label}</label>${input}</div>`;
+const sel = (id, opts, val) => `<select class="input" id="${id}" name="${id.split('-').pop()}">${opts.map(o => { const [v,l] = Array.isArray(o)?o:[o,o]; return `<option value="${esc(v)}" ${v===val?'selected':''}>${esc(l)}</option>`; }).join('')}</select>`;
+function hospPickOpts(cur){
+  const hs = D().hospitals;
+  const mine = hs.map(h => `<option value="${h.id}" ${h.id===cur?'selected':''}>${esc(h.name)}</option>`).join('');
+  const sug = SUGGEST_HOSP.filter(n => !hs.some(h => h.name.toLowerCase() === n.toLowerCase())).map(n => `<option value="__sug:${esc(n)}">${esc(n)}</option>`).join('');
+  return `<option value="">No hospital (home or personal)</option>${hs.length?`<optgroup label="My hospitals">${mine}</optgroup>`:''}${sug?`<optgroup label="${hs.length?'Add one of my usual places':'My usual places'}">${sug}</optgroup>`:''}<option value="__new">+ Add hospital…</option>`;
+}
+function resolveHosp(val, newName){
+  const d = D();
+  if (val === '__new') { if (!newName) return ''; const id = uid('h'); d.hospitals.push({id, name:newName, kind:'Hospital', place:''}); return id; }
+  if (val && val.startsWith('__sug:')) { const n = val.slice(6); const id = uid('h'); d.hospitals.push({id, name:n, kind:/clinic/i.test(n)?'Clinic':/ivf/i.test(n)?'IVF centre':'Hospital', place:''}); return id; }
+  return val;
+}
+const hospOpts = () => [['','Not linked to a hospital'], ...D().hospitals.map(h => [h.id, h.name])];
+
+function eventSheet(prefill){
+  sheet('Add to calendar', `<form class="stack" data-form="event">
+    ${fld('ev-title','What is it?',`<input class="input" id="ev-title" name="title" required placeholder="For example: LSCS, OP clinic, school pick-up" value="${esc(prefill?.title||'')}">`)}
+    <div class="row wrap">${fld('ev-date','Date',`<input class="input" type="date" id="ev-date" name="date" required value="${prefill?.date||S.sel}">`)}${fld('ev-time','Time',`<input class="input" type="time" id="ev-time" name="time" value="${prefill?.time||''}">`)}</div>
+    <div class="row wrap">${fld('ev-type','Type',sel('ev-type',EVENT_TYPES))}${fld('ev-owner','For',sel('ev-owner',[['me',NM.me],['husband',NM.husband],['both','Together']], S.profile==='husband'?'husband':S.profile==='together'?'both':'me'))}</div>
+    ${fld('ev-hosp','Hospital or clinic',`<select class="input" id="ev-hosp" name="hosp" data-act="hosp-pick">${hospPickOpts(prefill?.hosp)}</select>`)}
+    <div class="field" id="ev-newhosp-wrap" hidden><label for="ev-newhosp">New hospital name</label><input class="input" id="ev-newhosp" name="newhosp" maxlength="60" placeholder="For example: Kauvery Hospital"></div>
+    ${fld('ev-patient','Patient name (optional)',`<input class="input" id="ev-patient" name="patient" placeholder="Shown as initials when names are hidden" autocomplete="off">`)}
+    <button class="btn block" type="submit">Save</button></form>`);
+}
+function moneySheet(w, pre){
+  const d = today(); pre = pre || {};
+  const forms = {
+    income: ['Add a payment', `${fld('in-hosp','From',sel('in-hosp',[['','Other / not a hospital'],...D().hospitals.map(h=>[h.id,h.name])]))}
+      ${fld('in-source','Or type who paid',`<input class="input" id="in-source" name="source" placeholder="Only if not in the list">`)}
+      <div class="row wrap">${fld('in-amount','Amount (₹)',`<input class="input" type="number" min="0" step="1" inputmode="numeric" id="in-amount" name="amount" required>`)}${fld('in-date','Date',`<input class="input" type="date" id="in-date" name="date" value="${d}" required>`)}</div>
+      <div class="row wrap">${fld('in-mode','Paid by',sel('in-mode',PAY_MODES))}${fld('in-status','Status',sel('in-status',['Expected','Paid','Part paid','Overdue']))}</div>
+      ${fld('in-acct','Into account',sel('in-acct',[['','Not chosen'],...D().accounts.map(a=>[a.id,acctLabel(a.id)])]))}`],
+    expenses: ['Add an expense', `${fld('ex-note','What for?',`<input class="input" id="ex-note" name="note" required placeholder="For example: electricity bill" value="${esc(pre.note||'')}">`)}
+      <div class="row wrap">${fld('ex-amount','Amount (₹)',`<input class="input" type="number" min="0" step="1" inputmode="numeric" id="ex-amount" name="amount" required value="${pre.amount||''}">`)}${fld('ex-date','Date',`<input class="input" type="date" id="ex-date" name="date" value="${pre.date||d}" required>`)}</div>
+      <div class="row wrap">${fld('ex-category','Category',sel('ex-category',CATS,pre.category))}${fld('ex-bucket','Bucket',sel('ex-bucket',BUCKETS,pre.bucket))}</div>
+      <div class="row wrap">${fld('ex-mode','Paid by',sel('ex-mode',PAY_MODES,pre.mode))}${fld('ex-acct','Account',sel('ex-acct',[['','Not chosen'],...D().accounts.map(a=>[a.id,acctLabel(a.id)])],pre.acct))}</div>`],
+    dues: ['Add an EMI, bill or premium', `${fld('du-name','Name',`<input class="input" id="du-name" name="name" required placeholder="For example: car loan EMI">`)}
+      <div class="row wrap">${fld('du-type','Type',sel('du-type',DUE_TYPES))}${fld('du-amount','Amount (₹)',`<input class="input" type="number" min="0" step="1" inputmode="numeric" id="du-amount" name="amount" required>`)}</div>
+      <div class="row wrap">${fld('du-repeat','Repeats',sel('du-repeat',['Monthly','Yearly','Once']))}${fld('du-day','Day of month (for monthly)',`<input class="input" type="number" min="1" max="31" id="du-day" name="day" placeholder="1 to 31">`)}</div>
+      ${fld('du-date','Date (for yearly or once)',`<input class="input" type="date" id="du-date" name="date">`)}`],
+    investments: ['Add an investment', `${fld('iv-name','Name',`<input class="input" id="iv-name" name="name" required placeholder="For example: SBI FD">`)}
+      ${fld('iv-type','Type',sel('iv-type',INV_TYPES))}
+      <div class="row wrap">${fld('iv-amount','Put in (₹)',`<input class="input" type="number" min="0" step="1" inputmode="numeric" id="iv-amount" name="amount" required>`)}${fld('iv-current','Worth now (₹)',`<input class="input" type="number" min="0" step="1" inputmode="numeric" id="iv-current" name="current">`)}</div>`],
+    accounts: ['Add a bank account', `<div class="banner">${ic('shield')} Type only the bank name and the last 4 digits.</div>
+      <div class="row wrap">${fld('ac-bank','Bank',`<input class="input" id="ac-bank" name="bank" required placeholder="For example: HDFC" maxlength="30">`)}${fld('ac-last4','Last 4 digits',`<input class="input" id="ac-last4" name="last4" required inputmode="numeric" pattern="[0-9]{4}" maxlength="4" placeholder="4321">`)}</div>
+      ${fld('ac-use','Used for',`<input class="input" id="ac-use" name="use" placeholder="For example: clinic cheques">`)}`]
+  };
+  const [t, inner] = forms[w];
+  sheet(t, `<form class="stack" data-form="money" data-w="${w}">${inner}<button class="btn block" type="submit">Save</button></form>`);
+}
+function profileSheet(){
+  sheet('Switch profile', `<div class="row" style="justify-content:center">${il('il-family',150,120)}</div><div class="stack">${Object.entries(PROFILES).map(([k,p]) => `<button class="card row" style="text-align:left;${k===S.profile?'outline:2px solid var(--ink)':''}" data-act="switch" data-p="${k}"><span class="avatar" style="background:var(--sage-l)">${p.short.length>2?'TA':p.short}</span><div class="grow"><b style="font-weight:600">${esc(p.label)}</b>${p.name!==p.label?` <span class="small muted">· ${esc(p.name)}</span>`:''}<div class="small muted">${meta.profiles[k]?'Locked with a '+(meta.profiles[k].type==='pin'?'PIN':'pattern'):'Set a lock the first time you open it'}</div></div>${k===S.profile?'<span class="chip dark">Open</span>':ic('lock')}</button>`).join('')}</div>
+    <p class="small muted" style="margin:0;text-align:center">Each profile is locked separately. A profile opens only with its own pattern.</p>`);
+}
+function voiceSheet(){ captureSheet(S.capMode || 'voice'); }
+function captureSheet(mode){
+  S.capMode = mode;
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const tabs = `<div class="pills"><button class="pill ${mode==='voice'?'on':''}" data-act="cap-mode" data-v="voice">${ic('mic')} Voice</button><button class="pill ${mode==='camera'?'on':''}" data-act="cap-mode" data-v="camera">${ic('camera')} Camera or scan</button></div>`;
+  if (mode === 'camera') {
+    const ph = S.cap && S.cap.photo;
+    const body = ph ? `<img src="${ph}" alt="Captured photo" style="width:100%;max-height:300px;object-fit:contain;border-radius:16px;background:#fff">
+      <div class="small muted">Save this photo to</div>
+      <div class="stack" style="gap:8px">
+        <button class="btn block" data-act="cap-to" data-v="expense">${ic('money')} Expenses: read the bill</button>
+        <button class="btn block ghost" data-act="cap-to" data-v="note">${ic('report')} Notes</button>
+        <button class="btn block ghost" data-act="cap-to" data-v="doc">${ic('folder')} Documents</button>
+      </div>
+      <label class="link small" style="text-align:center">Retake<input type="file" accept="image/*" capture="environment" id="cap-photo" hidden></label>`
+      : `<div class="row" style="justify-content:center">${il('il-camera',150,120)}</div>
+      <p class="small muted" style="margin:0;text-align:center">Take a photo of a bill, a receipt or an important paper. Then choose where it goes.</p>
+      <label class="btn block">${ic('camera')} Take a photo<input type="file" accept="image/*" capture="environment" id="cap-photo" hidden></label>
+      <label class="btn block ghost">${ic('folder')} Choose from my photos<input type="file" accept="image/*" id="cap-pick" hidden></label>
+      <p class="small muted" style="margin:0">On iPhone, the camera page also has a document scan look. In the full version, every photo is copied to your Google Drive.</p>`;
+    return sheet('Capture', tabs + body);
+  }
+  sheet('Capture', tabs + `<div class="row" style="justify-content:center">${il('il-mic',150,120)}</div>
+    <form class="stack" data-form="voice">
+      <textarea class="input" id="vc-text" name="text" placeholder="${SR?'Tap Listen and speak, or type here':'Tap here, then the mic key on your keyboard to speak'}" required></textarea>
+      ${SR ? `<button class="btn block ghost" type="button" data-act="listen">${ic('mic')} Listen</button>` : `<p class="small muted" style="margin:0">Tip: on iPhone, the mic key on the keyboard turns your speech into text.</p>`}
+      <div class="small muted">Save it as</div>
+      <div class="row wrap"><button class="btn sm" type="submit" name="as" value="expense">Expense</button><button class="btn sm" type="submit" name="as" value="todo">To-do</button><button class="btn sm" type="submit" name="as" value="event">Calendar event</button><button class="btn sm ghost" type="submit" name="as" value="note">Notes</button></div>
+    </form>`);
+}
+const DOC_FOLDERS = [['ids','ID documents','PAN, Aadhaar, passport, licence'],['bills','Bills and receipts','Big purchases and bills'],['warranty','Warranties','Appliances and gadgets'],['medical','Medical records','Family health papers'],['other','Other papers','Anything else worth keeping']];
+function docSheet(){
+  const dd = S.docDraft || {};
+  sheet('Save to Documents', `${dd.photo?`<img src="${dd.photo}" alt="Document photo" style="width:100%;max-height:220px;object-fit:contain;border-radius:16px;background:#fff">`:`<label class="btn block ghost">${ic('camera')} Add a photo<input type="file" accept="image/*" capture="environment" id="doc-photo" hidden></label>`}
+    <form class="stack" data-form="doc">
+      ${fld('dc-title','Name',`<input class="input" id="dc-title" name="title" required maxlength="60" placeholder="For example: My PAN card" value="${esc(dd.title||'')}">`)}
+      ${fld('dc-folder','Folder',sel('dc-folder',DOC_FOLDERS.map(f => [f[0], f[1] + (f[0]==='ids'?' (extra lock)':'')]), dd.folder||'bills'))}
+      ${fld('dc-last4','Last 4 characters of the number (optional)',`<input class="input" id="dc-last4" name="last4" maxlength="4" placeholder="Only for ID documents" autocomplete="off">`)}
+      <p class="small muted" style="margin:0">Please do not keep bank papers or cheque books here. ID numbers are shown masked, like ••••••123F.</p>
+      <button class="btn block" type="submit">Save</button></form>`);
+}
+function verifyThen(msg, ok){
+  S.sheet = null;
+  S.lock = {profile:S.profile, mode:'unlock', type:'pattern', entry:'', first:'', msg, err:'', verify:true, onOk:ok};
+  render();
+}
+function pDocs(){
+  let f = S.sub.docs || null;
+  if (f === 'ids' && !(S.idsOpen > Date.now())) { f = null; S.sub.docs = null; }
+  const docs = D().docs;
+  const note = `<div class="card row" style="gap:12px">${il('il-folder',70,56)}<div class="small muted grow">In the full version, each photo is also saved in your Google Drive, in a "Practice Pocket" folder. ID documents go in their own folder. Bank papers are not kept here.</div></div>`;
+  if (!f) {
+    const grid = `<div class="grid2">${DOC_FOLDERS.map(([k,l,sub]) => { const n = docs.filter(d => d.folder===k).length; return `<button class="folder" data-act="doc-folder" data-v="${k}">${k==='ids'?ic('lock'):ic('folder')}<b>${l}</b><span class="small muted">${n} saved · ${sub}</span></button>`; }).join('')}<button class="folder" data-act="doc-new" style="background:var(--ink);color:#fff">${ic('camera')}<b>Add a document</b><span class="small" style="color:#c9d1c2">Take a photo or pick one</span></button></div>`;
+    if (MODE === 'laptop') return `${header('Documents','Bills, warranties and ID papers, all locked')}<div class="cols two"><div class="stack">${grid}</div><div class="stack">${note}</div></div>`;
+    return `${header('Documents')}${grid}${note}`;
+  }
+  const meta_ = DOC_FOLDERS.find(x => x[0]===f);
+  const isId = f === 'ids';
+  const show = S.idsShow && S.idsShow > Date.now();
+  const list = docs.filter(d => d.folder === f);
+  const body = list.length ? `<div class="grid2">${list.map(d => `<div class="folder" style="gap:8px"><div style="position:relative;border-radius:12px;overflow:hidden;background:var(--sage-l);aspect-ratio:4/3;max-width:100%">${d.photo?`<img src="${d.photo}" alt="${esc(d.title)}" style="width:100%;height:100%;object-fit:cover;${isId&&!show?'filter:blur(14px)':''}">`:''}</div><b>${esc(d.title)}</b><span class="small muted">${d.last4?(isId&&!show?'••••••'+esc(d.last4):'Ends in '+esc(d.last4)):fmtDay(d.date)}</span><button class="link small" style="align-self:flex-start" data-act="doc-del" data-id="${d.id}">Delete</button></div>`).join('')}</div>`
+    : `<div class="card">${empty(isId?'il-lock':'il-folder', 'Nothing saved here yet', isId?'Keep photos of your PAN, Aadhaar and other IDs here. They stay blurred until you tap Show.':'Tap the camera button to add the first one.')}</div>`;
+  return `${header(meta_[1])}<div class="row between"><button class="pill" data-act="doc-folder" data-v="">${ic('back')} All folders</button><button class="btn sm" data-act="doc-new" data-f="${f}">${ic('camera')} Add</button></div>
+    ${isId?`<div class="banner row between"><span>${ic('lock')} Extra lock: opened with your pattern. Photos are blurred.</span><button class="btn sm" data-act="ids-show">${show?'Hide now':'Show for 30s'}</button></div>`:''}${body}${note}`;
+}
+function folderSheet(fid){
+  const h = S.sub.hospCur; const f = (D().folders[h]||[]).find(x => x.id === fid); if (!f) return;
+  S.sub.folderCur = fid;
+  sheet(f.name, `<form class="row" data-form="folder-item"><input class="input" id="fi-text" name="text" placeholder="Add an item" required autocomplete="off"><button class="iconbtn dark" type="submit" aria-label="Add">${ic('plus')}</button></form>
+    ${f.items.length ? `<div class="card"><div class="list">${f.items.map(it => `<div class="item"><button class="check ${it.done?'done':''}" data-act="fi-toggle" data-id="${it.id}" aria-label="Toggle">${it.done?ic('check'):''}</button><div class="grow t ${it.done?'done-t':''}">${esc(it.text)}</div><button class="iconbtn" style="width:30px;height:30px;background:transparent" data-act="fi-del" data-id="${it.id}" aria-label="Delete">${ic('x')}</button></div>`).join('')}</div></div>` : empty('il-folder','This folder is empty','Add the first item above.')}
+    <button class="btn block ghost" data-act="folder-del" data-id="${fid}">${ic('trash')} Delete folder</button>`);
+}
+function textSheet(title, label, val, formName, extra){
+  sheet(title, `<form class="stack" data-form="${formName}" ${extra||''}>${fld('ts-v',label,`<input class="input" id="ts-v" name="v" required value="${esc(val||'')}" maxlength="60">`)}${formName==='hosp-new'?fld('ts-place','Area or town (optional)',`<input class="input" id="ts-place" name="place" maxlength="40">`)+fld('ts-kind','Type',sel('ts-kind',['Hospital','Clinic','IVF centre','Own clinic'])):''}<button class="btn block" type="submit">Save</button></form>`);
+}
+function confirmSheet(title, text, act, id, btn){
+  sheet(title, `<p style="margin:0">${esc(text)}</p><div class="row"><button class="btn ghost grow" data-act="close">Cancel</button><button class="btn danger grow" data-act="${act}" data-id="${id||''}">${esc(btn)}</button></div>`);
+}
+
+/* ================= lock screen ================= */
+function lockScreen(){
+  const L = S.lock, pr = PROFILES[L.profile];
+  if (!CRYPTO_OK) return `<div class="lock"><div class="lockbox">${il('il-lock')}<h2>Please open this in Safari or Chrome</h2><p class="muted">This browser cannot encrypt your data, so the app will not store anything here.</p></div></div>`;
+  let title, sub, pad;
+  if (L.mode === 'setup-choose') {
+    return `<div class="lock"><div class="lockbox">${il(L.profile==='me'?'il-doctor':'il-lock')}
+      <h2 style="font-size:22px">${L.profile==='me'?'Welcome to Practice Pocket':'Set a lock for '+esc(pr.name)}</h2>
+      <p class="muted" style="margin:0">The ${esc(pr.name)} profile opens with a pattern lock. Your entries are encrypted with it, so pick one only you know.</p>
+      ${L.profile!=='together'?`<div class="field" style="width:100%;text-align:left"><label for="lk-name">Name shown for this profile</label><input class="input" id="lk-name" maxlength="30" value="${esc(PROFILES[L.profile].name.startsWith('Profile ')?'':PROFILES[L.profile].name)}" placeholder="For example: Dr. Name" autocomplete="off"></div>`:''}
+      <button class="btn block" data-act="lk-type" data-t="pattern">Draw my pattern</button>
+      ${L.profile!=='me'||Object.keys(meta.profiles).length?`<button class="link" data-act="lk-cancel">Back</button>`:''}
+      ${!store.ok?'<div class="banner">This preview cannot save to the device. Entries will clear when you close it.</div>':''}</div></div>`;
+  }
+  const setup = L.mode.startsWith('setup');
+  const confirm = L.mode === 'setup-confirm';
+  title = setup ? (confirm ? 'Draw it again' : 'Draw a pattern') : L.verify ? 'Confirm it is you' : `Unlock ${pr.name}`;
+  sub = setup ? (L.type==='pattern'?'Tap at least 4 dots in order, then Done.':'Avoid easy ones like 123456 or your birthday.') : (L.msg || (L.type==='pin'?'Enter your PIN':'Tap your pattern, then Done'));
+  if (L.type === 'pin') {
+    pad = `<div class="dots ${L.shake?'shake':''}">${Array.from({length:6}, (_, i) => `<i class="${i<L.entry.length?'f':''}"></i>`).join('')}</div>
+      <div class="keys">${[1,2,3,4,5,6,7,8,9].map(n => `<button data-act="key" data-k="${n}">${n}</button>`).join('')}<button class="txt" data-act="lk-switch">${setup?'':'Profiles'}</button><button data-act="key" data-k="0">0</button><button class="txt" data-act="key" data-k="del" aria-label="Delete">${ic('back')}</button></div>`;
+  } else {
+    pad = `<div class="pattern ${L.shake?'shake':''}">${Array.from({length:9}, (_, i) => { const pos = L.entry.split('').indexOf(String(i+1)); return `<button class="${pos>=0?'sel':''}" data-act="pt" data-k="${i+1}" aria-label="Dot ${i+1}">${pos>=0?pos+1:''}</button>`; }).join('')}</div>
+      <div class="row"><button class="btn ghost sm" data-act="pt-clear">Clear</button><button class="btn sm" data-act="pt-done">Done</button></div>${L.verify?'<button class="link" data-act="lk-verify-cancel">Cancel</button>':setup?'':'<button class="link" data-act="lk-switch">Profiles</button>'}`;
+  }
+  return `<div class="lock"><div class="lockbox">${il('il-lock',120,96)}<div class="avatar" style="width:48px;height:48px">${pr.short.length>2?'TA':pr.short}</div><h2 style="font-size:20px">${esc(title)}</h2><p class="muted small" style="margin:0">${esc(sub)}</p>${L.err?`<p class="small" style="margin:0;color:var(--bad)">${esc(L.err)}</p>`:''}${pad}</div></div>`;
+}
+async function lockInput(val){
+  const L = S.lock; L.err = ''; L.shake = false;
+  const setup = L.mode.startsWith('setup');
+  if (setup && L.type === 'pin' && L.mode === 'setup-enter' && /^(\d)\1{5}$|^123456$|^654321$/.test(val)) { L.err = 'That PIN is too easy to guess. Try another.'; L.entry = ''; render(); return; }
+  if (L.mode === 'setup-enter') { L.first = val; L.entry = ''; L.mode = 'setup-confirm'; render(); return; }
+  if (L.mode === 'setup-confirm') {
+    if (val !== L.first) { L.err = 'They did not match. Start again.'; L.mode = 'setup-enter'; L.first=''; L.entry=''; L.shake = true; render(); return; }
+    if (L.change) { await changeLock(L.type, val); return; }
+    L.msg = 'Setting up…'; render(); const who = L.profile; await finishSetup(L.profile, L.type, val); toast('Profile locked and ready'); if (who === 'husband') sheet('One more step: connect Gmail', `<div class="row" style="justify-content:center">${il('il-chat',130,104)}</div><p style="margin:0">To track spending automatically, connect your own Gmail to this profile. You sign in with Google (read-only). Claude reads only the text of bank alerts, UPI messages and receipts from each bank, and lists each expense for you to confirm. No passwords or bank details are stored here.</p>${gmailBox()}<button class="btn block ghost" data-act="close">Later</button>`); return;
+  }
+  L.msg = 'Checking…'; render(); await tryUnlock(L.profile, val);
+}
+async function changeLock(type, secret){
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const key = await deriveKey(S.profile + ':' + secret, salt);
+  meta.profiles[S.profile] = {type, salt: b64(salt), fails:0, until:0}; saveMeta();
+  S.key = key; S.lock = null; store.set(dataK(S.profile), await seal(key, S.data));
+  render(); toast('Lock changed');
+}
+
+/* ================= render ================= */
+const PAGES_PHONE = ['today','calendar','todos','more'];
+const NAV_LAPTOP = [['Daily',[['today','Today','home'],['calendar','Calendar','cal'],['todos','To-dos','todo'],['clinics','Clinics','clinic'],['docs','Documents','folder']]],['Money',[['money','Money','money'],['insights','Insights','insight'],['reports','Reports','report'],['pharmacy','Pharmacy','pill']]],['Help',[['ask','Ask Claude','chat'],['security','Security','shield']]]];
+function render(){
+  const root = document.getElementById('root');
+  const keepFocus = document.activeElement && document.activeElement.id;
+  const caret = keepFocus && document.activeElement.selectionStart;
+  if (S.lock || !S.unlocked) { if (!S.lock) openLockQuiet(); root.innerHTML = lockScreen(); return; }
+  const pages = {today:pToday, calendar:pCalendar, todos:pTodos, clinics:pClinics, money:pMoney, reports:pReports, insights:pInsights, pharmacy:pPharmacy, ask:pAsk, security:pSecurity, more:pMore, docs:pDocs};
+  let page = S.page;
+  if (MODE === 'phone' && ['insights','pharmacy','ask'].includes(page)) page = 'more';
+  if (MODE === 'laptop' && page === 'more') page = 'today';
+  const content = (pages[page] || pToday)();
+  const sheetHtml = S.sheet ? `<div class="scrim" data-act="scrim"><div class="sheet" role="dialog" aria-modal="true" aria-label="${esc(S.sheet.title)}"><div class="grab"></div><div class="row between"><h2 style="font-size:18px">${esc(S.sheet.title)}</h2><button class="iconbtn" data-act="close" aria-label="Close">${ic('x')}</button></div>${S.sheet.inner}</div></div>` : '';
+  if (MODE === 'laptop') {
+    root.innerHTML = `<div class="app"><aside class="side"><div class="brand"><svg viewBox="0 0 40 40"><use href="#il-logo"/></svg>Practice Pocket</div>
+      ${NAV_LAPTOP.map(([g, items]) => `<div class="grp">${g}</div>${items.map(([k,l,i]) => `<button class="nav ${page===k?'on':''}" data-act="go" data-p="${k}">${ic(i)}${l}</button>`).join('')}`).join('')}
+      <div class="grp">Capture</div><div class="row" style="gap:6px;padding:0 6px"><button class="btn sm grow" data-act="cap-mode" data-v="voice">${ic('mic')} Voice</button><button class="btn sm ghost grow" data-act="cap-mode" data-v="camera">${ic('camera')} Photo</button></div>
+      <div style="flex:1"></div><div class="side-note">${ic('shield')}<span>Locked with a pattern. Data is encrypted on this computer.</span></div><button class="nav" data-act="lock-now">${ic('lock')}Lock</button></aside><main class="main">${content}</main></div>${sheetHtml}`;
+  } else {
+    const active = ['clinics','todos','reports','security','docs'].includes(page) ? 'more' : page;
+    root.innerHTML = `<div class="app">${content}</div>
+      <div class="tabbar"><nav aria-label="Main">
+        <button class="${active==='today'?'on':''}" data-act="go" data-p="today" aria-label="Today">${ic('home')}</button>
+        <button class="${active==='calendar'?'on':''}" data-act="go" data-p="calendar" aria-label="Calendar">${ic('cal')}</button>
+        <button class="mic" data-act="voice" aria-label="Voice capture">${ic('mic')}</button>
+        <button class="${active==='money'?'on':''}" data-act="go" data-p="money" aria-label="Money">${ic('money')}</button>
+        <button class="${active==='more'?'on':''}" data-act="go" data-p="more" aria-label="More">${ic('menu')}</button>
+      </nav></div>${sheetHtml}`;
+  }
+  if (keepFocus) { const el = document.getElementById(keepFocus); if (el && el.focus) { el.focus(); try { if (caret != null) el.setSelectionRange(caret, caret); } catch(e){} } }
+}
+function openLockQuiet(){ const p = meta.profiles[S.profile]; S.lock = {profile:S.profile, mode: p?'unlock':'setup-choose', type:'pattern', entry:'', first:'', msg:'', err:''}; }
+
+/* ================= events ================= */
+document.addEventListener('click', async ev => {
+  const el = ev.target.closest('[data-act]'); if (!el) return;
+  const a = el.dataset.act;
+  if (a === 'scrim' && ev.target !== el) return;
+  if (S.lock) {
+    const L = S.lock;
+    if (a === 'lk-type') { const ni = document.getElementById('lk-name'); if (ni) { const nv = ni.value.trim(); if (!nv) { toast('Type a name for this profile'); ni.focus(); return; } meta.names = Object.assign({}, meta.names, {[L.profile]: nv}); saveMeta(); } L.type = el.dataset.t; L.mode = 'setup-enter'; L.entry=''; render(); }
+    else if (a === 'lk-verify-cancel') { S.lock = null; render(); }
+    else if (a === 'lk-cancel') { const back = meta.last && meta.profiles[meta.last] ? meta.last : null; if (L.change) { S.lock = null; render(); } else if (back && back !== L.profile) { S.profile = back; openLock(back); } else render(); }
+    else if (a === 'lk-switch') { if (!L.mode.startsWith('setup')) { const order = ['me','husband','together']; const nx = order[(order.indexOf(L.profile)+1)%3]; S.profile = nx; openLock(nx); } }
+    else if (a === 'key') { if (el.dataset.k === 'del') L.entry = L.entry.slice(0,-1); else if (L.entry.length < 6) L.entry += el.dataset.k; L.err=''; L.shake=false; render(); if (L.entry.length === 6) lockInput(L.entry); }
+    else if (a === 'pt') { if (!L.entry.includes(el.dataset.k)) L.entry += el.dataset.k; L.err=''; L.shake=false; render(); }
+    else if (a === 'pt-clear') { L.entry=''; render(); }
+    else if (a === 'pt-done') { if (L.entry.length < 4) { L.err = 'Use at least 4 dots.'; render(); return; } lockInput(L.entry); }
+    return;
+  }
+  const d = S.data;
+  switch (a) {
+    case 'go': S.page = el.dataset.p; S.query=''; S.sheet = null; render(); scrollTo(0,0); break;
+    case 'sub': S.sub[el.dataset.s] = el.dataset.v; if (el.dataset.s==='reports') S.sub.roff = 0; render(); break;
+    case 'area': S.areaFilter = el.dataset.k ? (S.areaFilter===el.dataset.k?null:el.dataset.k) : null; render(); break;
+    case 'names': d.settings.hideNames = !d.settings.hideNames; persist(); render(); toast(d.settings.hideNames?'Patient names hidden':'Patient names shown'); break;
+    case 'profiles': profileSheet(); break;
+    case 'switch': if (el.dataset.p === S.profile) { closeSheet(); break; } await saveNow(); S.key=null; S.data=null; S.unlocked=false; S.sheet=null; S.profile = el.dataset.p; openLock(el.dataset.p); break;
+    case 'lock-now': await saveNow(); lockNow('Locked. Enter your ' + (meta.profiles[S.profile].type==='pin'?'PIN':'pattern') + ' to open.'); break;
+    case 'change-lock': S.lock = {profile:S.profile, mode:'setup-enter', type:'pattern', entry:'', first:'', change:true, msg:'', err:''}; render(); break;
+    case 'wipe': confirmSheet('Erase this profile?', 'This removes every entry in the '+PROFILES[S.profile].name+' profile from this device. It cannot be undone.', 'wipe-yes', '', 'Erase'); break;
+    case 'wipe-yes': store.del(dataK(S.profile)); delete meta.profiles[S.profile]; saveMeta(); S.key=null; S.data=null; S.unlocked=false; S.sheet=null; openLock(S.profile); break;
+    case 'close': closeSheet(); break;
+    case 'scrim': closeSheet(); break;
+    case 'voice': voiceSheet(); break;
+    case 'listen': startListening(el, el.dataset.t || 'vc-text'); break;
+    case 'em-add': emailSheet(); break;
+    case 'em-goto': S.page = 'money'; S.sub.money = 'accounts'; S.sheet = null; render(); scrollTo(0,0); break;
+    case 'em-review': S.page = 'money'; S.sub.money = 'expenses'; render(); toast((d.emailDrafts||[]).length ? 'Showing drafts to confirm' : 'Nothing to confirm yet'); break;
+    case 'em-auto': { const e = d.emails.find(x => x.id === el.dataset.id); if (e) { e.auto = !e.auto; persist(); render(); } break; }
+    case 'em-del': d.emails = d.emails.filter(x => x.id !== el.dataset.id); persist(); render(); break;
+    case 'em-sync': case 'em-sync-all': { const now = new Date(); const t = `${pad(now.getHours())}:${pad(now.getMinutes())}`; d.emails.forEach(e => { if (a==='em-sync-all' || e.id === el.dataset.id) e.lastTry = 'today ' + t; }); persist(); render(); toast('Sync turns on in the full version, after Google sign-in'); break; }
+    case 'cap-mode': captureSheet(el.dataset.v); break;
+    case 'cap-to': { const ph = S.cap && S.cap.photo; const to = el.dataset.v; S.cap = null;
+      if (to === 'expense') { S.xp = {started:true, src:'photo', f:{photo:ph, date:today(), note:'Bill photo'}}; expenseSheet(); toast('In the full version, Claude reads the amount, shop and date from the bill'); }
+      else if (to === 'note') { d.notes.unshift({id:uid('vn'), text:'Photo note', photo:ph, date:today()}); persist(); closeSheet(); toast('Saved to notes'); }
+      else { S.docDraft = {photo:ph}; docSheet(); } break; }
+    case 'doc-new': S.docDraft = {folder: el.dataset.f || 'bills'}; docSheet(); break;
+    case 'doc-folder': { const v = el.dataset.v; if (v === 'ids' && !(S.idsOpen > Date.now())) { verifyThen('Draw your pattern to open ID documents', () => { S.idsOpen = Date.now() + 120000; S.page = 'docs'; S.sub.docs = 'ids'; }); } else { S.sub.docs = v || null; S.page = 'docs'; render(); } break; }
+    case 'ids-show': S.idsShow = (S.idsShow > Date.now()) ? 0 : Date.now() + 30000; render(); if (S.idsShow) setTimeout(() => { if (S.page==='docs') render(); }, 30500); break;
+    case 'doc-del': d.docs = d.docs.filter(x => x.id !== el.dataset.id); persist(); render(); break;
+    case 'xp-start': S.xp = {started:false, f:{}, src: el.dataset.v ? 'voice' : 'typed'}; expenseSheet(); if (el.dataset.v) setTimeout(() => { const b = document.querySelector('.sheet [data-act=listen]'); b && b.click(); }, 120); break;
+    case 'xp-pick': { const k = el.dataset.k; S.xp.f[k] = k === 'amount' ? Number(el.dataset.v) : el.dataset.v; expenseSheet(); break; }
+    case 'xp-edit': { const f = S.xp.f; S.sheet = null; moneySheet('expenses', f); break; }
+    case 'xp-save': { const f = S.xp.f; d.payees = d.payees || {}; if (f.note) d.payees[f.note.toLowerCase()] = {category:f.category, bucket:f.bucket}; d.expenses.push({id:uid('ex'), date:f.date, amount:f.amount, note:f.note, category:f.category, bucket:f.bucket, mode:f.mode, acct:f.acct||'', photo:f.photo||'', src:S.xp.src}); S.xp = null; S.page = 'money'; S.sub.money = 'expenses'; persist(); closeSheet(); toast('Expense saved'); break; }
+    case 'add-event': eventSheet(); break;
+    case 'event-del': d.events = d.events.filter(x => x.id !== el.dataset.id); persist(); render(); toast('Removed from calendar'); break;
+    case 'todo-toggle': { const t = d.todos.find(x => x.id === el.dataset.id); if (t) { t.done = !t.done; t.doneOn = t.done ? today() : null; persist(); render(); } break; }
+    case 'todo-del': d.todos = d.todos.filter(x => x.id !== el.dataset.id); persist(); render(); break;
+    case 'note-del': d.notes = d.notes.filter(x => x.id !== el.dataset.id); persist(); render(); break;
+    case 'note-todo': { const n = d.notes.find(x => x.id === el.dataset.id); if (n) { d.todos.push({id:uid('td'), title:n.text, date:today(), area:'professional', from:'Voice', done:false}); d.notes = d.notes.filter(x => x !== n); persist(); render(); toast('Moved to to-dos'); } break; }
+    case 'pick': S.sel = el.dataset.d; render(); break;
+    case 'cal-move': S.sel = addDays(S.sel, Number(el.dataset.n)); render(); break;
+    case 'cal-today': S.sel = today(); render(); break;
+    case 'cal-set': S.calView = el.dataset.v; render(); break;
+    case 'voice-cam': captureSheet('camera'); break;
+    case 'cal-view': S.calView = S.calView==='month'?'week':'month'; render(); break;
+    case 'owner': S.ownerFilter = el.dataset.v; render(); break;
+    case 'hosp-add': textSheet('Add a hospital or clinic','Name','', 'hosp-new'); break;
+    case 'hosp-quick': { const id = uid('h'); d.hospitals.push({id, name:el.dataset.n, kind:/clinic/i.test(el.dataset.n)?'Clinic':/ivf/i.test(el.dataset.n)?'IVF centre':'Hospital', place:''}); S.sub.hosp = id; persist(); render(); toast('Added ' + el.dataset.n); break; }
+    case 'hosp-edit': { const h = d.hospitals.find(x => x.id === el.dataset.id); textSheet('Rename', 'Name', h.name, 'hosp-rename', `data-id="${h.id}"`); break; }
+    case 'hosp-del': { const h = d.hospitals.find(x => x.id === el.dataset.id); confirmSheet('Remove '+h.name+'?', 'Its folders are removed too. Calendar entries and payments stay, without the hospital name.', 'hosp-del-yes', h.id, 'Remove'); break; }
+    case 'hosp-del-yes': d.hospitals = d.hospitals.filter(x => x.id !== el.dataset.id); delete d.folders[el.dataset.id]; S.sub.hosp = null; persist(); closeSheet(); toast('Removed'); break;
+    case 'folder-add': textSheet('New folder','Folder name','', 'folder-new'); break;
+    case 'folder-quick': addFolder(el.dataset.n); break;
+    case 'folder-open': S.sub.hospCur = curHosp(); folderSheet(el.dataset.id); break;
+    case 'folder-del': { const h = S.sub.hospCur; d.folders[h] = (d.folders[h]||[]).filter(f => f.id !== el.dataset.id); persist(); closeSheet(); toast('Folder deleted'); break; }
+    case 'fi-toggle': case 'fi-del': { const f = (d.folders[S.sub.hospCur]||[]).find(x => x.id === S.sub.folderCur); if (!f) break; if (a==='fi-del') f.items = f.items.filter(i => i.id !== el.dataset.id); else { const it = f.items.find(i => i.id === el.dataset.id); it.done = !it.done; } persist(); folderSheet(f.id); break; }
+    case 'share': d.settings.share[el.dataset.k] = !d.settings.share[el.dataset.k]; persist(); render(); break;
+    case 'money-add': moneySheet(el.dataset.w); break;
+    case 'money-del': if (el.dataset.w === 'budget') delete d.budget[el.dataset.id]; else d[el.dataset.w] = d[el.dataset.w].filter(x => x.id !== el.dataset.id); persist(); render(); break;
+    case 'roff': S.sub.roff = Math.max(0, (S.sub.roff||0) + Number(el.dataset.n)); render(); break;
+    case 'clear-search': S.query=''; render(); break;
+  }
+});
+document.addEventListener('input', ev => {
+  if (ev.target.id === 'q') { S.query = ev.target.value; render(); }
+});
+document.addEventListener('change', async ev => {
+  if (ev.target.id === 'ev-hosp') { const w = document.getElementById('ev-newhosp-wrap'); if (w) { w.hidden = ev.target.value !== '__new'; if (!w.hidden) document.getElementById('ev-newhosp').focus(); } return; }
+  if ((ev.target.id === 'cap-photo' || ev.target.id === 'cap-pick' || ev.target.id === 'doc-photo') && ev.target.files[0]) { try { const ph = await shrinkPhoto(ev.target.files[0], 1000); if (ev.target.id === 'doc-photo') { S.docDraft = Object.assign(S.docDraft||{}, {photo:ph}); docSheet(); } else { S.cap = {photo:ph}; captureSheet('camera'); } } catch(e){ toast('Could not read that photo'); } return; }
+  if (ev.target.id === 'xp-photo' && ev.target.files[0]) { try { S.xp.f.photo = await shrinkPhoto(ev.target.files[0]); expenseSheet(); } catch(e){ toast('Could not read that photo'); } return; }
+  if (ev.target.dataset.act === 'autolock') { S.data.settings.autoLock = Number(ev.target.value); persist(); render(); toast('Auto-lock updated'); }
+});
+document.addEventListener('keydown', ev => {
+  if (S.lock && S.lock.type === 'pin' && !S.lock.mode.startsWith('setup-choose')) {
+    if (/^\d$/.test(ev.key) && S.lock.entry.length < 6) { S.lock.entry += ev.key; render(); if (S.lock.entry.length === 6) lockInput(S.lock.entry); }
+    else if (ev.key === 'Backspace') { S.lock.entry = S.lock.entry.slice(0,-1); render(); }
+  }
+  if (ev.key === 'Escape' && S.sheet) closeSheet();
+});
+document.addEventListener('submit', ev => {
+  ev.preventDefault();
+  const f = ev.target, fd = new FormData(f), v = k => String(fd.get(k) ?? '').trim();
+  const d = S.data, name = f.dataset.form;
+  if (name === 'quick-todo') { if (!v('title')) return; d.todos.push({id:uid('td'), title:v('title'), date:today(), area:S.areaFilter||'professional', from:MODE==='phone'?'Phone':'Laptop', done:false}); persist(); render(); toast('To-do added'); }
+  else if (name === 'todo') { d.todos.push({id:uid('td'), title:v('title'), date:v('date')||'', area:v('area'), from:MODE==='phone'?'Phone':'Laptop', done:false}); persist(); render(); toast('To-do added'); }
+  else if (name === 'event') { if (v('hosp')==='__new' && !v('newhosp')) { toast('Type the new hospital name'); return; } d.events.push({id:uid('ev'), title:v('title'), date:v('date'), time:v('time'), type:v('type'), owner:v('owner'), hosp:resolveHosp(v('hosp'), v('newhosp')), patient:v('patient')}); S.sel = v('date'); persist(); closeSheet(); toast('Added to calendar'); }
+  else if (name === 'voice') {
+    const text = v('text'), as = ev.submitter ? ev.submitter.value : 'note'; if (!text) return;
+    const when = /tomorrow/i.test(text) ? addDays(today(),1) : today();
+    if (as === 'expense') { S.xp = {started:true, f:parseExpense(text), src:'voice'}; expenseSheet(); return; }
+    if (as === 'todo') { d.todos.push({id:uid('td'), title:text, date:when, area:'professional', from:'Voice', done:false}); persist(); closeSheet(); toast('Saved as a to-do'); }
+    else if (as === 'event') { const tm = (text.match(/\b(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b/i)); let time=''; if (tm) { let h = Number(tm[1]) % 12 + (/pm/i.test(tm[3])?12:0); time = pad(h)+':'+(tm[2]||'00'); } S.sheet=null; eventSheet({title:text, date:when, time}); }
+    else { d.notes.unshift({id:uid('vn'), text, date:today()}); persist(); closeSheet(); toast('Saved to voice inbox'); }
+  }
+  else if (name === 'pname') { const nv = v('v'); if (!nv) return; meta.names = Object.assign({}, meta.names, {[S.profile]: nv}); saveMeta(); render(); toast('Profile renamed'); }
+  else if (name === 'email') { const addr = v('addr').toLowerCase(); if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(addr)) { toast('Check the email address'); return; } if ((d.emails||[]).length >= 5) { toast('Up to 5 email accounts'); return; } d.emails = d.emails || []; d.emails.push({id:uid('em'), addr, owner:v('owner'), auto:true, lastTry:''}); persist(); S.page='money'; S.sub.money='accounts'; closeSheet(); toast('Email added. Google sign-in comes in the full version'); }
+  else if (name === 'doc') { const dd = S.docDraft || {}; const save = () => { S.data.docs.push({id:uid('dc'), title:v('title'), folder:v('folder'), last4:v('last4'), photo:dd.photo||'', date:today()}); S.docDraft = null; S.page = 'docs'; S.sub.docs = v('folder'); if (v('folder')==='ids') S.idsOpen = Date.now()+120000; persist(); S.sheet = null; render(); toast('Saved to Documents'); };
+    if (v('folder') === 'ids' && !(S.idsOpen > Date.now())) { const vals = {title:v('title'), folder:v('folder'), last4:v('last4')}; verifyThen('Draw your pattern to save an ID document', () => { S.data.docs.push({id:uid('dc'), ...vals, photo:dd.photo||'', date:today()}); S.docDraft = null; S.page='docs'; S.sub.docs='ids'; S.idsOpen = Date.now()+120000; persist(); toast('Saved to ID documents'); }); }
+    else save(); }
+  else if (name === 'xp-text') { const t = v('text'); if (!t) return; S.xp = {started:true, f:parseExpense(t), src:S.xp?.src||'typed'}; expenseSheet(); }
+  else if (name === 'xp-answer') { const k = f.dataset.k, a = v('a'); if (!a) return; const X = S.xp.f;
+    if (k === 'amount') { const g = parseExpense(a, {}); if (g.amount) X.amount = g.amount; else { toast('Say a number, like 2400'); return; } }
+    else if (k === 'acct') { const g = parseExpense(a, {}); if (g.acct) X.acct = g.acct; else X.acctSkip = '1'; }
+    else { const g = parseExpense(a, {}); X[k] = g[k] || (k==='category' ? 'Others' : k==='bucket' ? (BUCKETS.find(b => b.toLowerCase().startsWith(a.toLowerCase())) || '') : (PAY_MODES.find(m => m.toLowerCase().startsWith(a.toLowerCase())) || '')); if (!X[k]) { toast('Tap one of the choices'); return; } }
+    expenseSheet(); }
+  else if (name === 'hosp-new') { const id = uid('h'); d.hospitals.push({id, name:v('v'), place:v('place'), kind:v('kind')}); S.sub.hosp = id; persist(); closeSheet(); toast('Hospital added'); }
+  else if (name === 'hosp-rename') { const h = d.hospitals.find(x => x.id === f.dataset.id); if (h) h.name = v('v'); persist(); closeSheet(); toast('Renamed'); }
+  else if (name === 'folder-new') { S.sheet = null; addFolder(v('v')); }
+  else if (name === 'folder-item') { const fo = (d.folders[S.sub.hospCur]||[]).find(x => x.id === S.sub.folderCur); if (fo) { fo.items.push({id:uid('fi'), text:v('text'), done:false}); persist(); folderSheet(fo.id); } }
+  else if (name === 'rani') { const l = v('link'); if (l && !/^https:\/\//i.test(l)) { toast('Use a secure address that starts with https://'); return; } d.settings.raniLink = l; persist(); render(); toast(l?'Link saved':'Link cleared'); }
+  else if (name === 'ask') { const q = v('q'); if (!q) return; S.sub.ask = [...(S.sub.ask||[]), {me:true, t:q}, {me:false, t:answer(q)}]; render(); }
+  else if (name === 'money') {
+    const w = f.dataset.w, amt = Number(v('amount'))||0;
+    if (w === 'income') d.income.push({id:uid('in'), hosp:v('hosp'), source:v('source'), amount:amt, date:v('date'), mode:v('mode'), status:v('status'), acct:v('acct')});
+    else if (w === 'expenses') { const prev = S.xp && S.xp.f || {}; d.expenses.push({id:uid('ex'), note:v('note'), amount:amt, date:v('date'), bucket:v('bucket'), category:v('category'), mode:v('mode'), acct:v('acct'), photo:prev.photo||'', src:S.xp?S.xp.src:'typed'}); S.xp = null; }
+    else if (w === 'dues') d.dues.push({id:uid('du'), name:v('name'), type:v('type'), amount:amt, repeat:v('repeat'), day:v('day'), date:v('date')});
+    else if (w === 'investments') d.investments.push({id:uid('iv'), name:v('name'), type:v('type'), amount:amt, current:Number(v('current'))||0});
+    else if (w === 'accounts') { if (!/^\d{4}$/.test(v('last4'))) { toast('Type exactly 4 digits'); return; } d.accounts.push({id:uid('ac'), bank:v('bank'), last4:v('last4'), use:v('use')}); }
+    persist(); closeSheet(); toast('Saved');
+  }
+});
+function curHosp(){ const hs = S.data.hospitals; return S.sub.hosp && hs.find(h => h.id === S.sub.hosp) ? S.sub.hosp : (hs[0]||{}).id; }
+function addFolder(n){ const h = curHosp(); if (!h || !n) return; (S.data.folders[h] = S.data.folders[h] || []).push({id:uid('fo'), name:n, items:[]}); persist(); render(); toast('Folder added'); }
+async function saveNow(){ clearTimeout(saveTimer); if (S.key && S.data) { try { store.set(dataK(S.profile), await seal(S.key, S.data)); } catch(e){} } }
+function startListening(btn, target){
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition; if (!SR) return;
+  try {
+    const r = new SR(); r.lang = 'en-IN'; r.interimResults = true; r.continuous = false;
+    const box = document.getElementById(target);
+    const label = btn.textContent.trim(); btn.innerHTML = ic('mic') + (label ? ' Listening…' : '');
+    r.onresult = e => { box.value = Array.from(e.results).map(x => x[0].transcript).join(' '); };
+    r.onerror = () => { btn.innerHTML = ic('mic') + (label ? ' Listen' : ''); toast('The mic is not available here. Type instead.'); };
+    r.onend = () => { btn.innerHTML = ic('mic') + (label ? ' Listen' : ''); };
+    r.start();
+  } catch(e){ toast('The mic is not available here. Type instead.'); }
+}
+window.addEventListener('pagehide', saveNow);
+
+/* service worker for the installed version (ignored inside previews) */
+if ('serviceWorker' in navigator && location.protocol === 'https:' && /practice-pocket/.test(document.documentElement.dataset.pwa||'')) {
+  navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+render();
+})();
+</script>
+</body></html>
