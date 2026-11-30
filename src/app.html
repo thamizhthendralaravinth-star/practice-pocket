@@ -497,6 +497,7 @@ const pad = n => String(n).padStart(2,'0');
 const ymd = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
 const today = () => ymd(new Date());
 const parseD = s => { const [y,m,d] = s.split('-').map(Number); return new Date(y, m-1, d); };
+const addMonths = (s, k) => { const d = parseD(s), day = d.getDate(); const t = new Date(d.getFullYear(), d.getMonth() + k, 1); t.setDate(Math.min(day, new Date(t.getFullYear(), t.getMonth() + 1, 0).getDate())); return ymd(t); };
 const addDays = (s, n) => { const d = parseD(s); d.setDate(d.getDate()+n); return ymd(d); };
 const DOW = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
 const MON = ['January','February','March','April','May','June','July','August','September','October','November','December'];
@@ -514,7 +515,7 @@ const PAY_MODES = ['GPay','BHIM UPI','Card','Cash','Cheque','Bank transfer'];
 const CATS = ['Groceries','Fuel','School fees','Staff salary','Rent','Utilities','Medical supplies','EMI','Insurance','Food and dining','Shopping','Travel','Others'];
 const EVENT_TYPES = ['Case','OP clinic','Ward visit','Meeting','Home','Personal'];
 const EV_KINDS = [['event','General event'],['case','Surgery or case'],['op','OP clinic'],['duty','Duty or on-call'],['task','To-do or reminder']];
-const CT_FIELDS = [['end','Ends on (several days)'],['place','Place'],['person','Person or contact'],['amount','Amount (₹)'],['notes','Notes'],['remind','Reminder'],['repeat','Repeat']];
+const CT_FIELDS = [['hosp','Hospital or clinic'],['end','Ends on (several days)'],['place','Place'],['person','Person or contact'],['amount','Amount (₹)'],['notes','Notes'],['remind','Reminder'],['repeat','Repeat']];
 const CT_DEFAULT = ['place','remind'];
 const evTypes = () => (S.data.evTypes = S.data.evTypes || []);
 const ctPill = t => `<button type="button" class="pill" data-act="ev-kind" data-k="event" data-ct="${t.id}">${esc(t.name)}</button>`;
@@ -605,15 +606,34 @@ const S = {
 
 let saveTimer = null;
 const OWNED = ['events','todos','income','expenses'];
-function stampOwners(fallback){ const o = fallback || (S.profile === 'together' ? 'both' : S.profile); OWNED.forEach(k => (S.data[k]||[]).forEach(x => { if (!x.owner) x.owner = o; })); }
+function namesToData(){ if (!S.data || !meta.names || !meta.names.me || !meta.names.husband) return; const p = (S.data.people = S.data.people || []); const cur = p.find(x => x.id === 'names'); if (cur) { if (cur.me !== meta.names.me || cur.husband !== meta.names.husband) { cur.me = meta.names.me; cur.husband = meta.names.husband; } } else p.push({id:'names', me:meta.names.me, husband:meta.names.husband}); }
+function namesFromData(){ const cur = S.data && (S.data.people || []).find(x => x.id === 'names'); if (cur && cur.me && cur.husband && (!meta.names || meta.names.me !== cur.me || meta.names.husband !== cur.husband)) { meta.names = Object.assign({}, meta.names, {me:cur.me, husband:cur.husband}); saveMeta(); return true; } return false; }
+function stampOwners(fallback){ const o = fallback || (S.profile === 'together' ? OWNER() : S.profile); OWNED.forEach(k => (S.data[k]||[]).forEach(x => { if (!x.owner) x.owner = o; })); }
 /* ================= family sync: both phones share one Google Sheet ================= */
 // Each item is scrambled with the family code before it leaves the phone, so the Sheet only holds unreadable text.
-const SYNC_LISTS = ['events','todos','income','expenses','notes','hospitals','evTypes','dues'];
+const SYNC_LISTS = ['events','todos','income','expenses','notes','hospitals','evTypes','dues','people'];
 const APPS_SCRIPT = `// My Life - family sync. Paste this whole file into Extensions > Apps Script of a new Google Sheet.
 const FAMILY_CODE = '__CODE__';
 function out_(o){ return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
 function sheet_(){ const ss = SpreadsheetApp.getActive(); let s = ss.getSheetByName('Sync'); if (!s) { s = ss.insertSheet('Sync'); s.appendRow(['id','list','updated','deleted','data (scrambled)','saved at']); s.setFrozenRows(1); } return s; }
 function doGet(){ return out_({ok:true, app:'My Life sync'}); }
+function when_(d, t, tz){ return Utilities.parseDate(d + ' ' + (t || '00:00'), tz || Session.getScriptTimeZone(), 'yyyy-MM-dd HH:mm'); }
+function calendar_(list, tz){
+  const cal = CalendarApp.getDefaultCalendar(), ss = SpreadsheetApp.getActive();
+  let s = ss.getSheetByName('Calendar'); if (!s) { s = ss.insertSheet('Calendar'); s.appendRow(['app id','google event id']); }
+  const vals = s.getDataRange().getValues(), at = {};
+  for (let i = 1; i < vals.length; i++) at[vals[i][0]] = i + 1;
+  list.forEach(c => {
+    const r = at[c.id];
+    if (r && vals[r-1][1]) { try { const old = cal.getEventById(String(vals[r-1][1])); if (old) old.deleteEvent(); } catch(e){} }
+    if (c.deleted) { if (r) s.getRange(r, 2).setValue(''); return; }
+    let ev;
+    if (c.allDay || !c.time) { const end = when_(c.endDate || c.date, '00:00', tz); end.setDate(end.getDate() + 1); ev = cal.createAllDayEvent(c.title, when_(c.date, '00:00', tz), end); }
+    else { const st = when_(c.date, c.time, tz); const en = c.endTime ? when_(c.endDate || c.date, c.endTime, tz) : new Date(st.getTime() + 3600000); ev = cal.createEvent(c.title, st, en > st ? en : new Date(st.getTime() + 3600000)); }
+    if (c.place) ev.setLocation(c.place);
+    if (r) s.getRange(r, 2).setValue(ev.getId()); else { s.appendRow([c.id, ev.getId()]); at[c.id] = s.getLastRow(); }
+  });
+}
 function doPost(e){
   let b; try { b = JSON.parse(e.postData.contents); } catch(err){ return out_({ok:false, error:'bad request'}); }
   if (b.code !== FAMILY_CODE) return out_({ok:false, error:'wrong family code'});
@@ -628,6 +648,7 @@ function doPost(e){
       if (r) { if (Number(vals[r-1][2]) <= row[2]) { s.getRange(r, 1, 1, 6).setValues([row]); vals[r-1] = row; } }
       else { s.appendRow(row); vals.push(row); at[row[0]] = vals.length; }
     });
+    if (b.cal && b.cal.length) calendar_(b.cal, b.tz);
     const since = Number(b.since) || 0;
     const items = vals.slice(1).filter(r => Number(r[5]) > since).map(r => ({id:String(r[0]), list:String(r[1]), updated:Number(r[2]), deleted:!!Number(r[3]), data:String(r[4])}));
     return out_({ok:true, now, items});
@@ -658,7 +679,14 @@ async function syncNow(manual){
       if (st.known[k] !== h) { x._u = now; push.push({id:k, list, updated:now, deleted:false, data: await seal(key, cleanItem(x))}); st.known[k] = h; }
     }
     for (const k of Object.keys(st.known)) if (!seen[k]) { push.push({id:k, list:k.split(':')[0], updated:now, deleted:true, data:''}); delete st.known[k]; }
-    const res = await fetch(cfg.url, {method:'POST', body: JSON.stringify({code: cfg.code, since: st.since, push})});
+    const cal = [];
+    if (d.settings.gcal) {
+      const who = o => o === 'both' ? 'Together' : NAME[o] || '';
+      const calItem = e => ({id:'events:' + e.id, title: e.title + (who(e.owner) ? ' · ' + who(e.owner) : ''), date:e.date, time:e.allDay?'':e.time, endDate:e.endDate||'', endTime:e.allDay?'':e.endTime||'', allDay:!!e.allDay, place:e.place||''});
+      if (st.calAll) { (d.events||[]).forEach(e => cal.push(calItem(e))); st.calAll = false; }
+      else push.filter(p => p.list === 'events').forEach(p => { if (p.deleted) cal.push({id:p.id, deleted:true}); else { const e = d.events.find(x => 'events:' + x.id === p.id); if (e) cal.push(calItem(e)); } });
+    }
+    const res = await fetch(cfg.url, {method:'POST', body: JSON.stringify({code: cfg.code, since: st.since, push, cal, tz: Intl.DateTimeFormat().resolvedOptions().timeZone})});
     const j = await res.json();
     if (!j.ok) throw new Error(j.error || 'refused');
     let changed = 0;
@@ -673,8 +701,9 @@ async function syncNow(manual){
       if (i >= 0) { const keep = arr[i]; for (const k in keep) if (typeof keep[k] === 'string' && keep[k].startsWith('data:') && !(k in obj)) obj[k] = keep[k]; arr[i] = obj; } else arr.push(obj);
       st.known[it.id] = itemHash(obj); changed++;
     }
+    if (namesFromData()) changed++;
     st.since = j.now || st.since; st.last = Date.now(); st.err = '';
-    stampOwners(OWNER());
+    stampOwners(OWNER()); namesToData();
     try { store.set(dataK(OWNER()), await seal(S.key, d)); } catch(e){}
     if (changed || manual) { if (!S.sheet) render(); else if (manual) render(); }
     if (manual) toast(changed ? `Synced. ${changed} update${changed===1?'':'s'} from the other phone.` : 'Synced. Everything is up to date.');
@@ -708,7 +737,7 @@ function syncSetupSheet(){
       <li>In the Sheet, click <b>Extensions</b>, then <b>Apps Script</b>.</li>
       <li>Delete what is there. Tap <b>Copy the code</b> below and paste it in. Click the save icon.</li>
       <li>Click <b>Deploy</b>, then <b>New deployment</b>. Click the gear, choose <b>Web app</b>. Set "Execute as" to <b>Me</b> and "Who has access" to <b>Anyone</b>. Click <b>Deploy</b>.</li>
-      <li>Google asks for permission. Click <b>Authorize access</b>, choose your account, then <b>Advanced</b> and <b>Go to project</b>, then <b>Allow</b>. This is your own script.</li>
+      <li>Google asks for permission. Click <b>Authorize access</b>, choose your account, then <b>Advanced</b> and <b>Go to project</b>, then <b>Allow</b>. This is your own script. It asks for Sheets and Calendar, so it can copy events to your Google Calendar.</li>
       <li>Copy the <b>Web app URL</b> it shows and paste it here.</li>
     </ol>
     <button type="button" class="btn block ghost" data-act="sync-copy-code">Copy the code</button>
@@ -785,7 +814,7 @@ async function tryUnlock(profile, secret){
 }
 function enter(profile, key, data){
   S.profile = (meta.last && ['me','husband','together'].includes(meta.last)) ? meta.last : 'together'; S.key = key; S.data = data;
-  stampOwners(OWNER()); S.unlocked = true; S.lock = null; S.sheet = null;
+  stampOwners(OWNER()); namesToData(); S.unlocked = true; S.lock = null; S.sheet = null;
   document.body.classList.toggle('names-hidden', !!data.settings.hideNames);
   bumpActivity(); render();
   setTimeout(() => syncNow(), 600);
@@ -815,7 +844,7 @@ function toast(msg){
 }
 const empty = (ill, title, text, act) => `<div class="empty">${il(ill)}<h3>${esc(title)}</h3><p>${esc(text)}</p>${act||''}</div>`;
 const pname = (name) => !name ? '' : (S.data.settings.hideNames ? initials(name) : esc(name));
-const inView = x => S.profile === 'together' || !x.owner || x.owner === S.profile || x.owner === 'both';
+const inView = x => S.profile === 'together' || x.owner === S.profile || (!x.owner && S.profile === OWNER());
 const D = () => { const d = S.data; if (!d || S.profile === 'together') return d; const v = Object.assign({}, d); OWNED.forEach(k => v[k] = (d[k]||[]).filter(inView)); return v; };
 const hospName = id => (D().hospitals.find(h => h.id === id) || {}).name || '';
 
@@ -950,7 +979,8 @@ function pTodos(){
   const add = `<div class="card"><form class="stack" data-form="todo">
     <div class="field"><label for="td-title">What needs doing?</label><input class="input" id="td-title" name="title" required placeholder="For example: call the lab about reports"></div>
     <div class="row wrap"><div class="field grow"><label for="td-date">Date</label><input class="input" type="date" id="td-date" name="date"></div>
-    <div class="field grow"><label for="td-area">Area</label><select class="input" id="td-area" name="area">${AREAS.map(a=>`<option value="${a.k}">${a.label}</option>`).join('')}</select></div></div>
+    <div class="field grow"><label for="td-area">Area</label><select class="input" id="td-area" name="area">${AREAS.map(a=>`<option value="${a.k}">${a.label}</option>`).join('')}</select></div>
+    <div class="field grow"><label for="td-owner">For</label>${sel('td-owner',[[OWNER(),'Me'],[OWNER()==='me'?'husband':'me',NM[OWNER()==='me'?'husband':'me']],['both','Together']], S.profile==='together'?OWNER():S.profile)}</div></div>
     <button class="btn block" type="submit">${ic('plus')} Add to-do</button></form></div>`;
   if (MODE === 'laptop') {
     return `${header('To-dos', 'Everything you need to remember, in one place')}${add}
@@ -962,17 +992,32 @@ function pTodos(){
     <div class="card">${shown.length?`<div class="list">${shown.map(todoRow).join('')}</div>`:empty('il-clipboard','Your list is empty','Add your first to-do above. It stays locked on this device.')}</div>`;
 }
 
+function gcalRow(){
+  const on = !!D().settings.gcal, cfg = syncCfg();
+  return `<div class="row between" style="gap:12px"><div class="grow"><b style="font-weight:500">Copy to Google Calendar</b><div class="small muted">${!cfg ? 'Set up sharing first (Security). It uses the same Google Sheet.' : on ? 'On. Every event is copied to your Google Calendar within a minute.' : 'Off. Turn on to copy every event into your Google Calendar.'}</div></div><button class="toggle ${on?'on':''}" data-act="gcal" aria-pressed="${on}" aria-label="Copy to Google Calendar"></button></div>`;
+}
+function calAgenda(evOn, from, to, rowFn, emptyText){
+  const out = [];
+  for (let d = from; d <= to; d = addDays(d, 1)) {
+    const ev = evOn(d).filter(e => e.date === d || d === from).sort((a,b) => (a.allDay?'':a.time||'').localeCompare(b.allDay?'':b.time||''));
+    if (ev.length) out.push(`<div class="sub-h" style="margin:12px 0 6px">${d===today()?'Today · ':''}${fmtDay(d)}</div>${ev.map(e => rowFn(e, d)).join('')}`);
+  }
+  return out.length ? out.join('') : `<p class="small muted" style="margin:6px 0">${emptyText}</p>`;
+}
+const CAL_STEP = v => v === 'month' ? ['m-1','m1'] : v === 'plan' ? ['-30','30'] : v === 'day' ? ['-1','1'] : ['-7','7'];
 function pCalendar(){
   if (MODE === 'laptop') return lpCalendar();
   const sel = S.sel, sd = parseD(sel);
-  const evOn = d => D().events.filter(e => onDay(e, d) && (S.ownerFilter==='all' || e.owner===S.ownerFilter || e.owner==='both'));
+  const evOn = d => D().events.filter(e => onDay(e, d) && (S.ownerFilter==='all' || e.owner===S.ownerFilter));
   const dayEvs = evOn(sel).sort((a,b) => (a.time||'').localeCompare(b.time||''));
   const start = addDays(sel, -((sd.getDay()+6)%7));
   const week = Array.from({length:7}, (_, i) => addDays(start, i));
   const owner = `<div class="pills">${[['all','All'],['me',NM.me],['husband',NM.husband],['both','Together']].map(([k,l]) => `<button class="pill ${S.ownerFilter===k?'on':''}" data-act="owner" data-v="${k}">${l}</button>`).join('')}</div>`;
-  const head = `<div class="row between"><button class="iconbtn" data-act="cal-move" data-n="${S.calView==='month'?-30:-7}" aria-label="Previous">${ic('back')}</button>
+  const [stPrev, stNext] = CAL_STEP(S.calView);
+  const head = `<div class="row between"><button class="iconbtn" data-act="cal-move" data-n="${stPrev}" aria-label="Previous">${ic('back')}</button>
       <h2 style="font-size:17px">${MON[sd.getMonth()]} ${sd.getFullYear()}</h2>
-      <div class="row" style="gap:6px"><button class="pill" data-act="cal-today">Today</button>${MODE==='phone'?`<button class="pill ${S.calView==='month'?'on':''}" data-act="cal-view">Month</button>`:''}<button class="iconbtn" data-act="cal-move" data-n="${S.calView==='month'?30:7}" aria-label="Next">${ic('next')}</button></div></div>`;
+      <div class="row" style="gap:6px"><button class="pill" data-act="cal-today">Today</button><button class="iconbtn" data-act="cal-move" data-n="${stNext}" aria-label="Next">${ic('next')}</button></div></div>
+    <div class="seg" style="width:100%;justify-content:space-between">${[['day','Day'],['week','Week'],['month','Month'],['plan','Plan']].map(([k,l]) => `<button class="${S.calView===k?'on':''}" style="flex:1;justify-content:center" data-act="cal-set" data-v="${k}">${l}</button>`).join('')}</div>`;
   const weekStrip = `<div class="week">${week.map(d => { const dd = parseD(d); return `<button class="day ${d===sel?'on':''}" data-act="pick" data-d="${d}"><span>${DOW[dd.getDay()]}</span><b class="num">${dd.getDate()}</b><span class="ev ${evOn(d).length?'has':''}"></span></button>`; }).join('')}</div>`;
   const first = new Date(sd.getFullYear(), sd.getMonth(), 1);
   const gridStart = addDays(ymd(first), -((first.getDay()+6)%7));
@@ -980,10 +1025,17 @@ function pCalendar(){
   const monthGrid = `<div class="month">${['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(h => `<div class="h">${h}</div>`).join('')}${cells.map(d => { const dd = parseD(d); const ev = evOn(d); return `<button class="mcell ${dd.getMonth()!==sd.getMonth()?'out':''} ${d===today()?'today':''} ${d===sel?'on':''}" data-act="pick" data-d="${d}"><span class="num">${dd.getDate()}</span>${MODE==='laptop'?ev.slice(0,2).map(e=>`<span class="evs">${esc(d===e.date&&!e.allDay?fmt12(e.time):'')} ${esc(e.title)}</span>`).join(''):(ev.length?'<i></i>':'')}</button>`; }).join('')}</div>`;
   const plan = `<div><div class="sec-h"><h2>${sel===today()?"Today's plan":fmtDay(sel)}</h2><button class="link" data-act="add-event">Add</button></div>
     ${dayEvs.length ? `<div class="stack">${dayEvs.map(e => eventRow(e, false, sel)).join('')}</div>` : `<div class="card">${empty('il-calendar','A free day','Nothing on the calendar yet. Add a case, OP clinic or school pick-up.')}</div>`}</div>`;
-  const gcal = `<div class="card row between"><div class="grow"><b style="font-weight:500">Copy to Google Calendar</b><div class="small muted">Turns on in the full version, after you approve this design.</div></div><span class="toggle" aria-hidden="true"></span></div>`;
+  const gcal = `<div class="card">${gcalRow()}</div>`;
   const voiceBtn = `<button class="btn block" data-act="voice">${ic('mic')} Add event by voice</button>`;
   if (MODE === 'laptop') return `${header('Calendar','Cases, clinics and family plans')}<div class="cols two"><div class="card stack">${head}${owner}${monthGrid}</div><div class="stack">${plan}<button class="btn block" data-act="add-event">${ic('plus')} Add to calendar</button>${gcal}</div></div>`;
-  return `${header('Calendar')}${head}${S.calView==='month'?monthGrid:weekStrip}${owner}${plan}${voiceBtn}<button class="btn block ghost" data-act="add-event">${ic('plus')} Type an event</button>${gcal}`;
+  const v = S.calView, ws = start, we = addDays(start, 6), mFirst = ymd(first), mLast = ymd(new Date(sd.getFullYear(), sd.getMonth()+1, 0));
+  const row = (e, d) => eventRow(e, false, d);
+  const listCard = (title, body) => `<div><div class="sec-h"><h2>${title}</h2><button class="link" data-act="add-event">Add</button></div><div class="stack">${body}</div></div>`;
+  const body = v === 'month' ? monthGrid + listCard(`All of ${MON[sd.getMonth()]}`, calAgenda(evOn, mFirst, mLast, row, 'Nothing on the calendar this month yet.'))
+    : v === 'week' ? weekStrip + listCard(`Week of ${fmtDay(ws)}`, calAgenda(evOn, ws, we, row, 'Nothing on the calendar this week yet.'))
+    : v === 'plan' ? listCard('Coming up, next 30 days', calAgenda(evOn, sel, addDays(sel, 30), row, 'Nothing planned in the next 30 days.'))
+    : weekStrip + plan;
+  return `${header('Calendar')}${head}${v==='plan'||v==='day'||v==='week'||v==='month'?'':weekStrip}${owner}${body}${voiceBtn}<button class="btn block ghost" data-act="add-event">${ic('plus')} Type an event</button>${gcal}`;
 }
 
 function pClinics(){
@@ -1370,14 +1422,16 @@ function lpToday(){
 }
 
 function lpCalendar(){
-  const sel = S.sel, sd = parseD(sel), view = S.calView === 'week' ? 'week' : 'month';
-  const evOn = d => D().events.filter(e => onDay(e, d) && (S.ownerFilter==='all' || e.owner===S.ownerFilter || e.owner==='both'));
+  const sel = S.sel, sd = parseD(sel), view = ['week','plan'].includes(S.calView) ? S.calView : 'month';
+  const evOn = d => D().events.filter(e => onDay(e, d) && (S.ownerFilter==='all' || e.owner===S.ownerFilter));
   const owner = `<div class="seg sm">${[['all','All'],['me',NM.me],['husband',NM.husband],['both','Together']].map(([k,l]) => `<button class="${S.ownerFilter===k?'on':''}" data-act="owner" data-v="${k}">${l}</button>`).join('')}</div>`;
-  const views = `<div class="seg sm"><button class="${view==='month'?'on':''}" data-act="cal-set" data-v="month">Month</button><button class="${view==='week'?'on':''}" data-act="cal-set" data-v="week">Week</button></div>`;
-  const step = view === 'month' ? 30 : 7;
-  const nav = `<div class="row" style="gap:6px"><button class="iconbtn sm" data-act="cal-move" data-n="-${step}" aria-label="Previous">${ic('back')}</button><button class="tbtn" data-act="cal-today">Today</button><button class="iconbtn sm" data-act="cal-move" data-n="${step}" aria-label="Next">${ic('next')}</button></div>`;
+  const views = `<div class="seg sm"><button class="${view==='month'?'on':''}" data-act="cal-set" data-v="month">Month</button><button class="${view==='week'?'on':''}" data-act="cal-set" data-v="week">Week</button><button class="${view==='plan'?'on':''}" data-act="cal-set" data-v="plan">Plan</button></div>`;
+  const [stPrev, stNext] = CAL_STEP(view);
+  const nav = `<div class="row" style="gap:6px"><button class="iconbtn sm" data-act="cal-move" data-n="${stPrev}" aria-label="Previous">${ic('back')}</button><button class="tbtn" data-act="cal-today">Today</button><button class="iconbtn sm" data-act="cal-move" data-n="${stNext}" aria-label="Next">${ic('next')}</button></div>`;
   let grid;
-  if (view === 'month') {
+  if (view === 'plan') {
+    grid = calAgenda(evOn, sel, addDays(sel, 30), (e, d) => lpEventLine(e, false, d), 'Nothing planned in the next 30 days.');
+  } else if (view === 'month') {
     const first = new Date(sd.getFullYear(), sd.getMonth(), 1);
     const start = addDays(ymd(first), -((first.getDay()+6)%7));
     const cells = Array.from({length:42}, (_, i) => addDays(start, i));
@@ -1388,14 +1442,14 @@ function lpCalendar(){
     const hours = Array.from({length:15}, (_, i) => 7 + i);
     grid = `<div class="wgrid"><div></div>${days.map(d => `<button class="wh ${d===today()?'today':''} ${d===sel?'on':''}" data-act="pick" data-d="${d}">${DOW[parseD(d).getDay()]} <b class="num">${parseD(d).getDate()}</b></button>`).join('')}
       ${hours.map(h => `<div class="hr num">${h>12?h-12:h} ${h>=12?'pm':'am'}</div>${days.map(d => { const ev = evOn(d).filter(e => e.time && !e.allDay && d === e.date && Number(e.time.slice(0,2)) === h); return `<div class="wc">${ev.map(e => `<div class="wev"><b>${esc(fmt12(e.time))}</b> ${esc(e.title)}</div>`).join('')}</div>`; }).join('')}`).join('')}</div>
-      ${(() => { const ad = D().events.filter(e => (e.allDay || !e.time || evEnd(e) !== e.date) && e.date <= days[6] && evEnd(e) >= days[0] && (S.ownerFilter==='all' || e.owner===S.ownerFilter || e.owner==='both')); return ad.length ? `<div class="small muted" style="margin-top:8px">All-day and multi-day: ${ad.map(e => esc(e.title) + ' (' + DOW[parseD(e.date).getDay()] + (evEnd(e)!==e.date ? '–' + DOW[parseD(evEnd(e)).getDay()] : '') + ')').join(', ')}</div>` : ''; })()}`;
+      ${(() => { const ad = D().events.filter(e => (e.allDay || !e.time || evEnd(e) !== e.date) && e.date <= days[6] && evEnd(e) >= days[0] && (S.ownerFilter==='all' || e.owner===S.ownerFilter)); return ad.length ? `<div class="small muted" style="margin-top:8px">All-day and multi-day: ${ad.map(e => esc(e.title) + ' (' + DOW[parseD(e.date).getDay()] + (evEnd(e)!==e.date ? '–' + DOW[parseD(evEnd(e)).getDay()] : '') + ')').join(', ')}</div>` : ''; })()}`;
   }
   const dayEvs = evOn(sel).sort((a,b) => (a.time||'').localeCompare(b.time||''));
-  const left = panel(view==='month'?'Month':'Week', `${MON[sd.getMonth()]} ${sd.getFullYear()}`, `${owner}${views}${nav}`, grid, 'wide');
+  const left = panel(view==='month'?'Month':view==='plan'?'Plan':'Week', view==='plan' ? `From ${fmtDay(sel)}` : `${MON[sd.getMonth()]} ${sd.getFullYear()}`, `${owner}${views}${nav}`, grid, 'wide');
   const right = panel('Day', sel===today() ? 'Today' : fmtDay(sel), plink('add-event','Add'),
     (dayEvs.length ? dayEvs.map(e => lpEventLine(e, false, sel)).join('') : `<div class="empty compact">${il('il-calendar',100,80)}<h3>A free day</h3><p>Nothing on the calendar yet.</p></div>`)
     + `<button class="btn block" data-act="add-event" style="margin-top:12px">${ic('plus')} Add to calendar</button>`
-    + `<div class="row between" style="margin-top:14px"><div><b style="font-weight:500">Copy to Google Calendar</b><div class="small muted">Turns on in the full version.</div></div><span class="toggle" aria-hidden="true"></span></div>`);
+    + `<div style="margin-top:14px">${gcalRow()}</div>`);
   return `${lpHeader('Calendar', 'Cases, clinics and family plans for both profiles')}<div class="lp-grid cal">${left}${right}</div>`;
 }
 
@@ -1481,7 +1535,7 @@ function eventSheet(prefill){
   const tx = (prefill.title||'').toLowerCase();
   const kind = prefill.kind || (/duty|on.?call|night shift/.test(tx) ? 'duty' : /\bop\b|clinic/.test(tx) ? 'op' : /lscs|surgery|\bcase\b|hysterectomy|tlh|delivery|repair|ot\b/.test(tx) ? 'case' : /remind|call |buy |pay /.test(tx) ? 'task' : 'event');
   const dlen = /24/.test(tx) ? '24' : /12/.test(tx) ? '12' : /night/.test(tx) ? 'night' : '24';
-  const owner = S.profile==='husband'?'husband':S.profile==='together'?'both':'me';
+  const owner = S.profile === 'together' ? OWNER() : S.profile;
   sheet('Add to calendar', `<form class="stack" data-form="event">
     <input type="hidden" name="kind" value="${kind}"><input type="hidden" name="allday" value="">
     <input type="hidden" name="ctype" value="">
@@ -1503,7 +1557,7 @@ function eventSheet(prefill){
     <div class="row wrap">${fld('ev-date','<span data-lbl>Starts</span>',`<input class="input" type="date" id="ev-date" name="date" required value="${prefill.date||S.sel}">`)}<div class="field" data-timed><label for="ev-time">Start time</label><input class="input" type="time" id="ev-time" name="time" value="${prefill.time||''}"></div></div>
     <div class="row wrap" data-end data-f="end">${fld('ev-enddate','Ends on <span class="muted">(optional)</span>',`<input class="input" type="date" id="ev-enddate" name="enddate">`)}<div class="field" data-timed><label for="ev-endtime">End time</label><input class="input" type="time" id="ev-endtime" name="endtime"></div></div>
     <p class="small muted" style="margin:-4px 0 0" data-end data-f="end">Leave the end date empty if it finishes the same day. If the end time is earlier than the start, it is saved as overnight.</p>
-    <div data-show="case op duty">${fld('ev-hosp','Hospital or clinic',`<select class="input" id="ev-hosp" name="hosp" data-act="hosp-pick">${hospPickOpts(prefill.hosp)}</select>`)}
+    <div data-show="case op duty" data-f="hosp">${fld('ev-hosp','Hospital or clinic',`<select class="input" id="ev-hosp" name="hosp" data-act="hosp-pick">${hospPickOpts(prefill.hosp)}</select>`)}
     <div class="field" id="ev-newhosp-wrap" hidden><label for="ev-newhosp">New hospital name</label><input class="input" id="ev-newhosp" name="newhosp" maxlength="60" placeholder="For example: Kauvery Hospital"></div></div>
     <div data-show="event" data-f="place">${fld('ev-place','Where <span class="muted">(optional)</span>',`<input class="input" id="ev-place" name="place" maxlength="60" placeholder="For example: home, school, Chennai">`)}</div>
     <div data-show="case">${fld('ev-patient','Patient name (optional)',`<input class="input" id="ev-patient" name="patient" placeholder="Shown as initials when names are hidden" autocomplete="off">`)}</div>
@@ -1651,14 +1705,17 @@ function lockScreen(){
   if (!CRYPTO_OK) return `<div class="lock"><div class="lockbox">${il('il-lock')}<h2>Please open this in Safari or Chrome</h2><p class="muted">This browser cannot encrypt your data, so the app will not store anything here.</p></div></div>`;
   let title, sub, pad;
   if (L.mode === 'owner') {
-    const nv = k => esc((CFG.names && CFG.names[k]) || '');
+    const kn = k => (meta.names && meta.names[k]) || (CFG.names && CFG.names[k]) || '';
+    const known = kn('me') && kn('husband') && !L.editNames;
+    const fields = known ? '' : `<div class="field" style="width:100%;text-align:left"><label for="lk-n-me">Wife's name</label><input class="input" id="lk-n-me" maxlength="30" value="${esc(kn('me'))}" placeholder="For example: Dr. Name" autocomplete="off"></div>
+      <div class="field" style="width:100%;text-align:left"><label for="lk-n-husband">Husband's name</label><input class="input" id="lk-n-husband" maxlength="30" value="${esc(kn('husband'))}" placeholder="For example: Dr. Name" autocomplete="off"></div>`;
     return `<div class="lock"><div class="lockbox">${il('il-family',150,120)}
       <h2 style="font-size:22px">Whose phone is this?</h2>
-      <p class="muted" style="margin:0">Choose once. This phone then opens as yours, with your own pattern. Your partner's entries show as "My husband" or "My wife".</p>
-      <div class="field" style="width:100%;text-align:left"><label for="lk-n-me">Wife's name <span class="muted">(the wife)</span></label><input class="input" id="lk-n-me" maxlength="30" value="${nv('me')}" placeholder="For example: Dr. Name" autocomplete="off"></div>
-      <div class="field" style="width:100%;text-align:left"><label for="lk-n-husband">Husband's name <span class="muted">(the husband)</span></label><input class="input" id="lk-n-husband" maxlength="30" value="${nv('husband')}" placeholder="For example: Dr. Name" autocomplete="off"></div>
-      <button class="btn block" data-act="lk-owner" data-o="me">This is the wife's phone</button>
-      <button class="btn block ghost" data-act="lk-owner" data-o="husband">This is the husband's phone</button>
+      <p class="muted" style="margin:0">Choose once. This phone then opens as yours, with your own pattern.</p>
+      ${fields}
+      <button class="btn block" data-act="lk-owner" data-o="me">${known ? 'I am ' + esc(kn('me')) + ' · wife' : "This is the wife's phone"}</button>
+      <button class="btn block ghost" data-act="lk-owner" data-o="husband">${known ? 'I am ' + esc(kn('husband')) + ' · husband' : "This is the husband's phone"}</button>
+      ${known ? '<button class="link small" data-act="lk-edit-names">Names wrong? Change them</button>' : ''}
       ${!store.ok?'<div class="banner">This preview cannot save to the device. Entries will clear when you close it.</div>':''}</div></div>`;
   }
   if (L.mode === 'forgot') {
@@ -1755,11 +1812,14 @@ document.addEventListener('click', async ev => {
     const L = S.lock;
     if (a === 'lk-type') { const ni = document.getElementById('lk-name'); if (ni) { const nv = ni.value.trim(); if (!nv) { toast('Type a name for this profile'); ni.focus(); return; } meta.names = Object.assign({}, meta.names, {[L.profile]: nv}); saveMeta(); } L.type = el.dataset.t; L.mode = 'setup-enter'; L.entry=''; render(); }
     else if (a === 'lk-owner') {
-      const w = document.getElementById('lk-n-me').value.trim(), h = document.getElementById('lk-n-husband').value.trim();
-      if (!w || !h) { toast('Type both names first'); (w ? document.getElementById('lk-n-husband') : document.getElementById('lk-n-me')).focus(); return; }
+      const kn = k => (meta.names && meta.names[k]) || (CFG.names && CFG.names[k]) || '';
+      const wi = document.getElementById('lk-n-me'), hi = document.getElementById('lk-n-husband');
+      const w = wi ? wi.value.trim() : kn('me'), h = hi ? hi.value.trim() : kn('husband');
+      if (!w || !h) { toast('Type both names first'); const f = w ? hi : wi; if (f) f.focus(); return; }
       const o = el.dataset.o; meta.names = Object.assign({}, meta.names, {me:w, husband:h}); meta.owner = o; meta.last = 'together'; saveMeta(); S.profile = o; S.lock = newLock(); render();
     }
     else if (a === 'lk-verify-cancel') { S.lock = null; render(); }
+    else if (a === 'lk-edit-names') { L.editNames = true; render(); }
     else if (a === 'lk-forgot') { L.mode = 'forgot'; render(); }
     else if (a === 'lk-forgot-no') { S.lock = newLock(); render(); }
     else if (a === 'lk-forgot-yes') { const o = OWNER(); store.del(dataK(o)); delete meta.profiles[o]; saveMeta(); kdb.del(o); S.afterReset = true; S.lock = newLock(); render(); }
@@ -1779,13 +1839,15 @@ document.addEventListener('click', async ev => {
     case 'names': d.settings.hideNames = !d.settings.hideNames; persist(); render(); toast(d.settings.hideNames?'Patient names hidden':'Patient names shown'); break;
     case 'profiles': profileSheet(); break;
     case 'switch': S.profile = el.dataset.p; meta.last = S.profile; saveMeta(); S.sheet = null; render(); toast('Showing ' + (S.profile==='together' ? 'both of you' : PROFILES[S.profile].label === 'Me' ? 'your entries' : PROFILES[S.profile].name)); break;
+    case 'gcal': if (!syncCfg()) { toast('Set up sharing first: More, Security, Set up sharing'); S.page = 'security'; render(); break; }
+      d.settings.gcal = !d.settings.gcal; if (d.settings.gcal) { d._sync = d._sync || {since:0, known:{}}; d._sync.calAll = true; } persist(); render(); toast(d.settings.gcal ? 'Copying your events to Google Calendar…' : 'Stopped copying to Google Calendar'); if (d.settings.gcal) syncNow(); break;
     case 'sync-setup': syncSetupSheet(); break;
     case 'sync-join': syncJoinSheet(); break;
     case 'sync-now': syncNow(true); break;
     case 'sync-copy-code': copyText(APPS_SCRIPT.replace('__CODE__', S.syncDraft.code), 'Code copied. Paste it into Apps Script.'); break;
     case 'sync-share': { const c = syncCfg(), t = 'mylife-sync|' + c.url + '|' + c.code; if (navigator.share) navigator.share({title:'My Life sharing link', text:t}).catch(() => copyText(t, 'Link copied. Send it on WhatsApp.')); else copyText(t, 'Link copied. Send it on WhatsApp.'); break; }
     case 'sync-off': delete d.settings.sync; delete d._sync; persist(); render(); toast('Sharing stopped on this phone. Your entries stay here.'); break;
-    case 'names-swap': { const w = NAME.me, h = NAME.husband; meta.names = Object.assign({}, meta.names, {me:h, husband:w}); saveMeta(); render(); toast('Names swapped'); break; }
+    case 'names-swap': { const w = NAME.me, h = NAME.husband; meta.names = Object.assign({}, meta.names, {me:h, husband:w}); saveMeta(); namesToData(); persist(); render(); toast('Names swapped'); break; }
     case 'owner-reset': confirmSheet('Start over on this phone?', 'This clears the entries saved on this phone and asks again whose phone it is. If sharing is on, you can bring everything back with the sharing link.', 'owner-reset-yes', '', 'Start over'); break;
     case 'owner-reset-yes': { const o = OWNER(); store.del(dataK(o)); delete meta.profiles[o]; kdb.del(o); delete meta.owner; delete meta.names; meta.last = 'together'; saveMeta(); S.key=null; S.data=null; S.unlocked=false; S.sheet=null; S.afterReset = true; openLock(); break; }
     case 'ask-every': meta.askEvery = !meta.askEvery; saveMeta(); if (meta.askEvery) kdb.del(OWNER()); else kdb.set(OWNER(), S.key); render(); toast(meta.askEvery ? 'The app will ask for your pattern each time' : 'This phone remembers you now'); break;
@@ -1842,11 +1904,11 @@ document.addEventListener('click', async ev => {
     case 'note-del': d.notes = d.notes.filter(x => x.id !== el.dataset.id); persist(); render(); break;
     case 'note-todo': { const n = d.notes.find(x => x.id === el.dataset.id); if (n) { d.todos.push({id:uid('td'), title:n.text, date:today(), area:'professional', from:'Voice', done:false}); d.notes = d.notes.filter(x => x !== n); persist(); render(); toast('Moved to to-dos'); } break; }
     case 'pick': S.sel = el.dataset.d; render(); break;
-    case 'cal-move': S.sel = addDays(S.sel, Number(el.dataset.n)); render(); break;
+    case 'cal-move': { const n = el.dataset.n; S.sel = n[0] === 'm' ? addMonths(S.sel, Number(n.slice(1))) : addDays(S.sel, Number(n)); render(); break; }
     case 'cal-today': S.sel = today(); render(); break;
     case 'cal-set': S.calView = el.dataset.v; render(); break;
     case 'voice-cam': captureSheet('camera'); break;
-    case 'cal-view': S.calView = S.calView==='month'?'week':'month'; render(); break;
+
     case 'owner': S.ownerFilter = el.dataset.v; render(); break;
     case 'hosp-add': textSheet('Add a hospital or clinic','Name','', 'hosp-new'); break;
     case 'hosp-quick': { const id = uid('h'); d.hospitals.push({id, name:el.dataset.n, kind:/clinic/i.test(el.dataset.n)?'Clinic':/ivf/i.test(el.dataset.n)?'IVF centre':'Hospital', place:''}); S.sub.hosp = id; persist(); render(); toast('Added ' + el.dataset.n); break; }
@@ -1887,11 +1949,12 @@ document.addEventListener('submit', ev => {
   const f = ev.target, fd = new FormData(f), v = k => String(fd.get(k) ?? '').trim();
   const d = S.data, name = f.dataset.form;
   if (name === 'quick-todo') { if (!v('title')) return; d.todos.push({id:uid('td'), title:v('title'), date:today(), area:S.areaFilter||'professional', from:MODE==='phone'?'Phone':'Laptop', done:false}); persist(); render(); toast('To-do added'); }
-  else if (name === 'todo') { d.todos.push({id:uid('td'), title:v('title'), date:v('date')||'', area:v('area'), from:MODE==='phone'?'Phone':'Laptop', done:false}); persist(); render(); toast('To-do added'); }
+  else if (name === 'todo') { d.todos.push({id:uid('td'), title:v('title'), date:v('date')||'', area:v('area'), owner:v('owner')||OWNER(), from:MODE==='phone'?'Phone':'Laptop', done:false}); persist(); render(); toast('To-do added'); }
   else if (name === 'event') {
     const kind = v('kind') || 'event', date = v('date');
     if (kind === 'task') { if (!v('title')) { toast('Type what needs doing'); return; } d.todos.push({id:uid('td'), title:v('title'), date, time:v('time'), area:v('area')||'professional', owner:v('owner'), remind:v('remind'), from:MODE==='phone'?'Phone':'Laptop', done:false}); persist(); closeSheet(); toast('Added to your to-dos'); return; }
-    const atHosp = ['case','op','duty'].includes(kind);
+    const ctT0 = v('ctype') && evTypes().find(x => x.id === v('ctype'));
+    const atHosp = ['case','op','duty'].includes(kind) || !!(ctT0 && (ctT0.fields||[]).includes('hosp'));
     if (atHosp && v('hosp')==='__new' && !v('newhosp')) { toast('Type the new hospital name'); return; }
     let time = v('time'), endDate = v('enddate'), endTime = v('endtime'), allDay = v('allday') === '1' && kind !== 'duty';
     const dl = v('dlen');
@@ -1921,7 +1984,7 @@ document.addEventListener('submit', ev => {
   }
   else if (name === 'sync-url') { syncConnect(v('url'), S.syncDraft.code); }
   else if (name === 'sync-join') { const p = v('join').split('|'); if (p.length < 3 || p[0] !== 'mylife-sync') { toast('Paste the whole link your partner sent'); return; } syncConnect(p[1], p[2]); }
-  else if (name === 'names2') { const w = v('me'), h = v('husband'); if (!w || !h) { toast('Type both names'); return; } meta.names = Object.assign({}, meta.names, {me:w, husband:h}); saveMeta(); render(); toast('Names saved'); }
+  else if (name === 'names2') { const w = v('me'), h = v('husband'); if (!w || !h) { toast('Type both names'); return; } meta.names = Object.assign({}, meta.names, {me:w, husband:h}); saveMeta(); namesToData(); persist(); render(); toast('Names saved'); }
   else if (name === 'pname') { const nv = v('v'); if (!nv) return; meta.names = Object.assign({}, meta.names, {[S.profile]: nv}); saveMeta(); render(); toast('Profile renamed'); }
   else if (name === 'email') { const addr = v('addr').toLowerCase(); if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(addr)) { toast('Check the email address'); return; } if ((d.emails||[]).length >= 5) { toast('Up to 5 email accounts'); return; } d.emails = d.emails || []; d.emails.push({id:uid('em'), addr, owner:v('owner'), auto:true, lastTry:''}); persist(); S.page='money'; S.sub.money='accounts'; closeSheet(); toast('Email added. Google sign-in comes in the full version'); }
   else if (name === 'doc') { const dd = S.docDraft || {}; const save = () => { S.data.docs.push({id:uid('dc'), title:v('title'), folder:v('folder'), last4:v('last4'), photo:dd.photo||'', date:today()}); S.docDraft = null; S.page = 'docs'; S.sub.docs = v('folder'); if (v('folder')==='ids') S.idsOpen = Date.now()+120000; persist(); S.sheet = null; render(); toast('Saved to Documents'); };
