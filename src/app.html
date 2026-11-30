@@ -754,7 +754,7 @@ setInterval(() => { if (S.unlocked && !document.hidden) syncNow(); }, 30000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(() => syncNow(), 800); });
 addEventListener('online', () => syncNow());
 
-const APP_V = '19';
+const APP_V = '20';
 function syncCard(){
   const cfg = syncCfg(), st = (S.data._sync || {}), other = NM[OWNER()==='me'?'husband':'me'];
   if (!cfg) return `<div class="card stack"><div class="row" style="gap:12px">${il('il-family',90,72)}<div class="grow"><h2 style="font-size:15px">Share with ${esc(other.toLowerCase())}'s phone</h2><p class="small muted" style="margin:2px 0 0">Both phones show the same entries, through a Google Sheet that only you own. It takes about 5 minutes, once.</p></div></div>
@@ -1227,7 +1227,7 @@ function expensesBody(){
       ${empty('il-chat','Nothing to confirm yet', S.profile==='husband' ? 'Claude will read bank debit, UPI and receipt emails from your own Gmail and list each one here for you to confirm.' : 'Claude will read bank debit, UPI and receipt emails from your Gmail and list each one here. ' + (S.profile==='me' ? 'Your husband connects his' : S.profile==='husband' ? 'Your wife connects her' : 'Each of you connects your') + ' own Gmail in ' + (S.profile==='me' ? 'his' : S.profile==='husband' ? 'her' : 'your own') + ' profile.')}
       <button class="btn sm ghost" data-act="em-goto">${ic('link')} Manage email accounts</button>
       <p class="small muted" style="margin:0">Each email becomes a draft. You tap Confirm, or answer one short question such as which bucket. If you already said the same expense by voice, it is marked as a possible repeat so it is not counted twice. When the bank email carries the UPI note you typed in GPay, Claude uses it as the purpose. Once you tag a shop or person with a bucket and category, the app remembers and fills it in next time.</p></div>`;
-  const tog = S.profile==='together' ? `<div class="banner">The Together view adds up both profiles' spending in the full version. Here it keeps shared household spending.</div>` : '';
+  const tog = '';
   return `<div class="stack">${tog}${add}${month}${list}${email}</div>`;
 }
 
@@ -1235,7 +1235,7 @@ function gmailBox(){ return emailAccountsCard(); }
 function emailAccountsCard(){
   const em = D().emails || [];
   const whoL = o => o==='husband'?NM.husband:o==='together'?'Together':NM.me;
-  const rows = em.map(e => `<div class="item" style="flex-wrap:wrap"><span class="dot">${ic('chat')}</span><div class="grow" style="min-width:160px"><div class="t">${esc(e.addr)}</div><div class="small muted">${whoL(e.owner)} · ${e.lastTry?'Last tried '+esc(e.lastTry):'Not synced yet'} · waiting for Google sign-in (full version)</div></div>
+  const rows = em.map(e => `<div class="item" style="flex-wrap:wrap"><span class="dot">${ic('chat')}</span><div class="grow" style="min-width:160px"><div class="t">${esc(e.addr)}</div><div class="small muted">${whoL(e.owner)} · ${e.lastTry?'Last tried '+esc(e.lastTry):'Not synced yet'} · email reading comes in a later update</div></div>
       <div class="row" style="gap:6px;margin-left:auto"><span class="small muted">Auto-sync</span><button class="toggle ${e.auto?'on':''}" data-act="em-auto" data-id="${e.id}" aria-label="Auto-sync ${esc(e.addr)}" aria-pressed="${!!e.auto}"></button></div>
       <button class="btn sm ghost" data-act="em-sync" data-id="${e.id}">Sync now</button><button class="iconbtn" style="width:30px;height:30px;background:transparent" data-act="em-del" data-id="${e.id}" aria-label="Remove">${ic('x')}</button></div>`).join('');
   return `<div class="card"><div class="sec-h" style="margin-top:0"><h2>Email accounts</h2><button class="btn sm" data-act="em-add">${ic('plus')} Add account</button></div>
@@ -1253,10 +1253,10 @@ function emailSheet(){
     <form class="stack" data-form="email">
       ${fld('em-addr','Email address',`<input class="input" type="email" id="em-addr" name="addr" required placeholder="name@gmail.com" autocomplete="off">`)}
       ${fld('em-owner','Whose email is it?',sel('em-owner',[['me',NM.me],['husband',NM.husband],['together','Together']], S.profile))}
-      <div class="banner">${ic('shield')} The next step is Google's own sign-in page, where you allow read-only access. This app never sees or keeps the password. That step turns on in the full version.</div>
+      <div class="banner">${ic('shield')} The next step is Google's own sign-in page, where you allow read-only access. This app never sees or keeps the password. Reading emails comes in a later update.</div>
       <button class="btn block" type="submit">Add account</button></form>`);
 }
-/* ---------- smart expense fill (rule based in the mock-up, Claude in the full version) ---------- */
+/* ---------- smart expense fill (rule based) ---------- */
 const CAT_RX = [['Groceries',/grocer|vegetable|veggies|supermarket|provision|milk|fruit|basket|zepto|blinkit|dmart|kirana/],['Fuel',/fuel|petrol|diesel|bunk/],['School fees',/school|tuition|\bfees?\b/],['Staff salary',/salary|staff|maid|driver|nurse|wage/],['Rent',/\brent\b/],['Utilities',/electric|eb bill|current bill|water bill|internet|wifi|broadband|phone bill|recharge|cylinder|lpg/],['Medical supplies',/medical|medicine|surgical|gloves|suture|drug|pharma|supplies|consumable/],['EMI',/\bemi\b|loan/],['Insurance',/insurance|premium|\blic\b/],['Food and dining',/restaurant|hotel|food|swiggy|zomato|lunch|dinner|coffee|snack/],['Shopping',/amazon|flipkart|cloth|dress|saree|shopping|myntra/],['Travel',/uber|ola|taxi|\bauto\b|train|flight|\bbus\b|travel|toll|parking/]];
 const BUCKET_RX = [['Rani Polyclinic',/poly ?clinic/],['Rani Bone & Women Clinic',/bone|women'?s? clinic/],['Clinic',/clinic|hospital|\bot\b|practice/],['Home',/\bhome\b|house|kids|household/],['Personal',/personal|myself|for me\b/]];
 const MODE_RX = [['GPay',/g ?pay|google pay/],['BHIM UPI',/bhim|beam|\bupi\b|phone ?pe|paytm/],['Card',/card|swipe|credit|debit/],['Cash',/cash/],['Cheque',/cheque|check/],['Bank transfer',/neft|imps|rtgs|transfer|net ?banking/]];
@@ -1311,7 +1311,7 @@ function expenseSheet(){
       ${f.photo?`<img src="${f.photo}" alt="Bill photo" style="max-width:140px;border-radius:12px">`:''}
       <div class="row"><button class="btn ghost grow" data-act="xp-edit">Change something</button><button class="btn grow" data-act="xp-save">Save expense</button></div></div>`;
   }
-  sheet('Add an expense', (f.learned?`<div class="banner">Filled from last time you tagged "${esc(f.note)}".</div>`:'') + table + q + `<p class="small muted" style="margin:0">In this mock-up a simple helper fills the columns. In the full version, Claude does it and understands Tamil-English mixes too.</p>`);
+  sheet('Add an expense', (f.learned?`<div class="banner">Filled from last time you tagged "${esc(f.note)}".</div>`:'') + table + q);
 }
 async function shrinkPhoto(file, maxSide){
   const url = URL.createObjectURL(file);
@@ -1368,7 +1368,7 @@ function pReports(){
   }
   const head = `<div class="pills"><button class="pill ${tab==='weekly'?'on':''}" data-act="sub" data-s="reports" data-v="weekly">Weekly (Sunday morning)</button><button class="pill ${tab==='monthly'?'on':''}" data-act="sub" data-s="reports" data-v="monthly">Monthly (1st)</button></div>
     <div class="row between"><button class="iconbtn" data-act="roff" data-n="1" aria-label="Earlier">${ic('back')}</button><b style="font-weight:600">${esc(title)}</b><button class="iconbtn" data-act="roff" data-n="-1" aria-label="Later" ${off<=0?'disabled style="opacity:.35"':''}>${ic('next')}</button></div>`;
-  const note = `<div class="card row" style="gap:12px">${il('il-chart',70,56)}<div class="small muted grow">${tab==='weekly'?'Arrives every Sunday morning so you can plan the week ahead, starting with Monday.':'Arrives on the 1st of each month.'} In the full version, each report is also saved as a PDF in your Google Drive.</div></div>`;
+  const note = `<div class="card row" style="gap:12px">${il('il-chart',70,56)}<div class="small muted grow">${tab==='weekly'?'Arrives every Sunday morning so you can plan the week ahead, starting with Monday.':'Arrives on the 1st of each month.'}</div></div>`;
   if (MODE === 'laptop') return `${header('Reports','Weekly on Sunday morning, monthly on the 1st')}${head}<div class="cols two"><div class="stack">${html}</div><div class="stack">${note}</div></div>`;
   return `${header('Reports')}${head}${html}${note}`;
 }
@@ -1413,7 +1413,7 @@ function pAsk(){
     <div class="cols two"><div class="card stack">
       ${hist.length ? hist.map(m => `<div style="align-self:${m.me?'flex-end':'flex-start'};max-width:85%;background:${m.me?'var(--ink)':'var(--sage-l)'};color:${m.me?'#fff':'var(--ink)'};padding:10px 14px;border-radius:16px">${esc(m.t)}</div>`).join('') : empty('il-chat','Ask anything about your own records','For example: How much was paid to me this month? Which bills are due next week?')}
       <form class="row" data-form="ask"><input class="input" id="ask-q" name="q" placeholder="Type your question…" autocomplete="off"><button class="iconbtn dark" type="submit" aria-label="Send">${ic('send')}</button></form>
-    </div><div class="card"><h2 style="font-size:15px">Good to know</h2><p class="small muted">In this mock-up, Ask Claude answers a few simple money questions from what you have entered. In the full version, it reads your backup Sheet and answers in plain words.</p></div></div>`;
+    </div><div class="card"><h2 style="font-size:15px">Good to know</h2><p class="small muted">Ask Claude answers simple questions from what you have entered, like how much you spent this month or how many to-dos are open.</p></div></div>`;
 }
 function answer(q){
   q = q.toLowerCase(); const mk = monthKey(today());
@@ -1421,7 +1421,7 @@ function answer(q){
   if (/(spend|spent|expense)/.test(q)) { const v = sum(D().expenses.filter(i => monthKey(i.date)===mk)); return v ? `You have spent ${inr(v)} this month.` : 'No expenses are entered for this month yet.'; }
   if (/(due|emi|bill|insurance)/.test(q)) { const d = upcomingDue(7); return d.length ? 'Due this week: ' + d.map(x => `${x.name} ${inr(x.amount)} on ${fmtDay(x.next)}`).join('; ') + '.' : 'Nothing is due in the next 7 days.'; }
   if (/(todo|to-do|task)/.test(q)) { const n = D().todos.filter(x => !x.done).length; return n ? `You have ${n} open to-do${n===1?'':'s'}.` : 'Your to-do list is empty.'; }
-  return 'This mock-up can answer questions about income, spending, dues and to-dos. The full version will answer anything about your records.';
+  return 'I can answer questions about income, spending, dues and to-dos. Try: how much did I spend this month?';
 }
 
 function pSecurity(){
@@ -1437,7 +1437,7 @@ function pSecurity(){
     ${li(true,'No passwords or bank logins stored','Gmail is reached through Google sign-in with read-only permission. The app never asks for a bank or email password.')}
     ${li(true,'Patient names can be hidden','Tap the eye at the top to show initials only.')}
     ${li(location.protocol==='https:'||location.protocol==='file:','Secure connection only','The app opens only over HTTPS.')}
-    ${li(false,'Turn on Google 2-Step Verification','Do this before the full version connects to Google Sheets and Drive.')}
+    ${li(false,'Turn on Google 2-Step Verification','It protects your Google account, which holds your sharing Sheet.')}
     ${li(false,'Use a phone screen lock','Face ID, fingerprint or a phone passcode adds a second wall.')}
     </div>`;
   const ctl = `<div class="card stack"><h2 style="font-size:15px">Lock settings</h2>
@@ -1452,7 +1452,7 @@ function pSecurity(){
     <button class="btn block" data-act="lock-now">${ic('lock')} Lock now</button>
     <button class="btn block ghost" data-act="change-lock">Change ${p.type==='pin'?'PIN':'pattern'}</button>
     <button class="btn block ghost" data-act="wipe">${ic('trash')} Erase everything on this phone</button>
-    <p class="small muted" style="margin:0">If you forget your pattern, the data cannot be opened by anyone, including us. In the full version, your Google Drive backup will let you restore it.</p></div>`;
+    <p class="small muted" style="margin:0">If you forget your pattern, the data on this device cannot be opened by anyone, including us. Anything shared through family sharing can be brought back by joining again.</p></div>`;
   const banner = !store.ok ? `<div class="banner">This preview cannot save to the device, so entries disappear when you close it. The installed app saves them.</div>` : '';
   if (MODE === 'laptop') return `${header('Security','How your data is protected')}${banner}<div class="cols two"><div class="stack">${syncCard()}${list}</div>${ctl}</div>`;
   return `${header('Security')}${banner}${syncCard()}${list}${ctl}`;
@@ -1621,7 +1621,7 @@ function lpMoney(){
 }
 
 /* ================= sheets (forms) ================= */
-function sheet(title, inner){ S.sheet = {title, inner}; render(); setTimeout(() => { const f = document.querySelector('.sheet input, .sheet select'); f && f.focus(); }, 60); }
+function sheet(title, inner){ S.sheet = {title, inner}; render(); const tb = document.querySelector('.sheet textarea'); if (tb) tb.focus(); else setTimeout(() => { const f = document.querySelector('.sheet input:not([type=hidden]):not([type=file]), .sheet select'); f && f.focus(); }, 60); }
 function closeSheet(){ S.sheet = null; render(); }
 const fld = (id, label, input) => `<div class="field"><label for="${id}">${label}</label>${input}</div>`;
 const sel = (id, opts, val) => `<select class="input" id="${id}" name="${id.split('-').pop()}">${opts.map(o => { const [v,l] = Array.isArray(o)?o:[o,o]; return `<option value="${esc(v)}" ${v===val?'selected':''}>${esc(l)}</option>`; }).join('')}</select>`;
@@ -1730,6 +1730,15 @@ function profileSheet(){
     <p class="small muted" style="margin:0;text-align:center">This phone belongs to ${esc(NAME[OWNER()])} and opens with that pattern only. Changing the view never asks for a pattern.</p>`);
 }
 function voiceSheet(){ captureSheet(S.capMode || 'voice'); }
+function autoKind(text){
+  const t = ' ' + String(text || '').toLowerCase() + ' ';
+  const money = /(₹|\brs\.?\s*\d|\brupees?\b|\bpaid\b|\bspent\b|\bbought\b|\bbill\b|\bgpay\b|\bupi\b|\bfees?\b)/.test(t) && /\d/.test(t);
+  if (money && !/\b(remind|call|ask|check)\b/.test(t)) return 'expense';
+  const when = /\b(\d{1,2}(:\d{2})?\s*(am|pm)|tomorrow|today|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/.test(t);
+  const booking = /\b(case|surgery|lscs|op|opd|clinic|duty|meeting|appointment|conference|cme)\b/.test(t);
+  if (when && booking && /\d{1,2}(:\d{2})?\s*(am|pm)/.test(t)) return 'event';
+  return 'todo';
+}
 function captureSheet(mode){
   S.capMode = mode;
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -1748,15 +1757,16 @@ function captureSheet(mode){
       <p class="small muted" style="margin:0;text-align:center">Take a photo of a bill, a receipt or an important paper. Then choose where it goes.</p>
       <label class="btn block">${ic('camera')} Take a photo<input type="file" accept="image/*" capture="environment" id="cap-photo" hidden></label>
       <label class="btn block ghost">${ic('folder')} Choose from my photos<input type="file" accept="image/*" id="cap-pick" hidden></label>
-      <p class="small muted" style="margin:0">On iPhone, the camera page also has a document scan look. In the full version, every photo is copied to your Google Drive.</p>`;
+      <p class="small muted" style="margin:0">On iPhone, the camera page also has a document scan look.</p>`;
     return sheet('Capture', tabs + body);
   }
   sheet('Capture', tabs + `<div class="row" style="justify-content:center">${il('il-mic',150,120)}</div>
     <form class="stack" data-form="voice">
-      <textarea class="input" id="vc-text" name="text" placeholder="${SR?'Tap Listen and speak, or type here':'Tap here, then the mic key on your keyboard to speak'}" required></textarea>
+      <textarea class="input" id="vc-text" name="text" placeholder="Speak with the mic key on your keyboard, or type. For example: paid 500 for fuel, or call Mehta about payment tomorrow" required></textarea>
       ${SR ? `<button class="btn block ghost" type="button" data-act="listen">${ic('mic')} Listen</button>` : `<p class="small muted" style="margin:0">Tip: on iPhone, the mic key on the keyboard turns your speech into text.</p>`}
-      <div class="small muted">Save it as</div>
-      <div class="row wrap"><button class="btn sm" type="submit" name="as" value="expense">Expense</button><button class="btn sm" type="submit" name="as" value="todo">To-do</button><button class="btn sm" type="submit" name="as" value="event">Calendar event</button><button class="btn sm ghost" type="submit" name="as" value="note">Notes</button></div>
+      <button class="btn block" type="submit" name="as" value="auto">${ic('check')} Save. The app files it for you.</button>
+      <div class="small muted">Or choose yourself</div>
+      <div class="row wrap"><button class="btn sm ghost" type="submit" name="as" value="expense">Expense</button><button class="btn sm ghost" type="submit" name="as" value="todo">To-do</button><button class="btn sm ghost" type="submit" name="as" value="event">Calendar event</button><button class="btn sm ghost" type="submit" name="as" value="note">Notes</button></div>
     </form>`);
 }
 const DOC_FOLDERS = [['ids','ID documents','PAN, Aadhaar, passport, licence'],['bills','Bills and receipts','Big purchases and bills'],['warranty','Warranties','Appliances and gadgets'],['medical','Medical records','Family health papers'],['other','Other papers','Anything else worth keeping']];
@@ -1779,7 +1789,7 @@ function pDocs(){
   let f = S.sub.docs || null;
   if (f === 'ids' && !(S.idsOpen > Date.now())) { f = null; S.sub.docs = null; }
   const docs = D().docs;
-  const note = `<div class="card row" style="gap:12px">${il('il-folder',70,56)}<div class="small muted grow">In the full version, each photo is also saved in your Google Drive, in a "My Life" folder. ID documents go in their own folder. Bank papers are not kept here.</div></div>`;
+  const note = `<div class="card row" style="gap:12px">${il('il-folder',70,56)}<div class="small muted grow">Photos stay locked on this device. ID documents go in their own folder. Bank papers are not kept here.</div></div>`;
   if (!f) {
     const grid = `<div class="grid2">${DOC_FOLDERS.map(([k,l,sub]) => { const n = docs.filter(d => d.folder===k).length; return `<button class="folder" data-act="doc-folder" data-v="${k}">${k==='ids'?ic('lock'):ic('folder')}<b>${l}</b><span class="small muted">${n} saved · ${sub}</span></button>`; }).join('')}<button class="folder" data-act="doc-new" style="background:var(--ink);color:#fff">${ic('camera')}<b>Add a document</b><span class="small" style="color:#c9d1c2">Take a photo or pick one</span></button></div>`;
     if (MODE === 'laptop') return `${header('Documents','Bills, warranties and ID papers, all locked')}<div class="cols two"><div class="stack">${grid}</div><div class="stack">${note}</div></div>`;
@@ -1966,17 +1976,17 @@ document.addEventListener('click', async ev => {
     case 'wipe-yes': store.del(dataK(OWNER())); delete meta.profiles[OWNER()]; kdb.del(OWNER()); saveMeta(); S.key=null; S.data=null; S.unlocked=false; S.sheet=null; openLock(); break;
     case 'close': closeSheet(); break;
     case 'scrim': closeSheet(); break;
-    case 'voice': voiceSheet(); break;
+    case 'voice': S.capMode = 'voice'; S.xp = null; voiceSheet(); { const tb = document.getElementById('vc-text'); if (tb) tb.focus(); } break;
     case 'listen': startListening(el, el.dataset.t || 'vc-text'); break;
     case 'em-add': emailSheet(); break;
     case 'em-goto': S.page = 'money'; S.sub.money = 'accounts'; S.sheet = null; render(); scrollTo(0,0); break;
     case 'em-review': S.page = 'money'; S.sub.money = 'expenses'; render(); toast((d.emailDrafts||[]).length ? 'Showing drafts to confirm' : 'Nothing to confirm yet'); break;
     case 'em-auto': { const e = d.emails.find(x => x.id === el.dataset.id); if (e) { e.auto = !e.auto; persist(); render(); } break; }
     case 'em-del': d.emails = d.emails.filter(x => x.id !== el.dataset.id); persist(); render(); break;
-    case 'em-sync': case 'em-sync-all': { const now = new Date(); const t = `${pad(now.getHours())}:${pad(now.getMinutes())}`; d.emails.forEach(e => { if (a==='em-sync-all' || e.id === el.dataset.id) e.lastTry = 'today ' + t; }); persist(); render(); toast('Sync turns on in the full version, after Google sign-in'); break; }
+    case 'em-sync': case 'em-sync-all': { const now = new Date(); const t = `${pad(now.getHours())}:${pad(now.getMinutes())}`; d.emails.forEach(e => { if (a==='em-sync-all' || e.id === el.dataset.id) e.lastTry = 'today ' + t; }); persist(); render(); toast('Reading emails comes in a later update'); break; }
     case 'cap-mode': captureSheet(el.dataset.v); break;
     case 'cap-to': { const ph = S.cap && S.cap.photo; const to = el.dataset.v; S.cap = null;
-      if (to === 'expense') { S.xp = {started:true, src:'photo', f:{photo:ph, date:today(), note:'Bill photo'}}; expenseSheet(); toast('In the full version, Claude reads the amount, shop and date from the bill'); }
+      if (to === 'expense') { S.xp = {started:true, src:'photo', f:{photo:ph, date:today(), note:'Bill photo'}}; expenseSheet(); toast('Bill photo attached. Now fill in the amount.'); }
       else if (to === 'note') { d.notes.unshift({id:uid('vn'), text:'Photo note', photo:ph, date:today()}); persist(); closeSheet(); toast('Saved to notes'); }
       else { S.docDraft = {photo:ph}; docSheet(); } break; }
     case 'doc-new': S.docDraft = {folder: el.dataset.f || 'bills'}; docSheet(); break;
@@ -2111,10 +2121,11 @@ document.addEventListener('submit', ev => {
     S.sel = date; persist(); closeSheet(); const ow = v('owner'); toast(S.profile !== 'together' && ow !== S.profile && ow !== 'both' ? 'Added. It shows under ' + (PROFILES[ow]||PROFILES.together).label + ' and Together.' : 'Added to calendar');
   }
   else if (name === 'voice') {
-    const text = v('text'), as = ev.submitter ? ev.submitter.value : 'note'; if (!text) return;
+    const text = v('text'); let as = ev.submitter ? ev.submitter.value : 'auto'; if (!text) return;
+    if (as === 'auto') as = autoKind(text);
     const when = /tomorrow/i.test(text) ? addDays(today(),1) : today();
     if (as === 'expense') { S.xp = {started:true, f:parseExpense(text), src:'voice'}; expenseSheet(); return; }
-    if (as === 'todo') { d.todos.push({id:uid('td'), title:text, date:when, ...guessArea(text), from:'Voice', done:false}); persist(); closeSheet(); toast('Saved as a to-do'); }
+    if (as === 'todo') { const g = guessArea(text); d.todos.push({id:uid('td'), title:text, date:when, ...g, from:'Voice', done:false}); persist(); closeSheet(); toast('Saved as a to-do · ' + areaLabel(g) + (g.hosp ? ' · ' + hospName(g.hosp) : '')); }
     else if (as === 'event') { const tm = (text.match(/\b(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b/i)); let time=''; if (tm) { let h = Number(tm[1]) % 12 + (/pm/i.test(tm[3])?12:0); time = pad(h)+':'+(tm[2]||'00'); } S.sheet=null; eventSheet({title:text, date:when, time}); }
     else { d.notes.unshift({id:uid('vn'), text, date:today()}); persist(); closeSheet(); toast('Saved to voice inbox'); }
   }
@@ -2122,7 +2133,7 @@ document.addEventListener('submit', ev => {
   else if (name === 'sync-join') { const raw = v('join'), j = parseJoin(raw); if (!j) { const t = raw.trim(); toast(t ? 'Link not recognised (' + t.length + ' letters, starts "' + t.slice(0,14) + '"). Copy the whole line again.' : 'Paste the link first'); return; } syncConnect(j.url, j.code); }
   else if (name === 'names2') { const w = v('me'), h = v('husband'); if (!w || !h) { toast('Type both names'); return; } meta.names = Object.assign({}, meta.names, {me:w, husband:h}); saveMeta(); namesToData(); persist(); render(); toast('Names saved'); }
   else if (name === 'pname') { const nv = v('v'); if (!nv) return; meta.names = Object.assign({}, meta.names, {[S.profile]: nv}); saveMeta(); render(); toast('Profile renamed'); }
-  else if (name === 'email') { const addr = v('addr').toLowerCase(); if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(addr)) { toast('Check the email address'); return; } if ((d.emails||[]).length >= 5) { toast('Up to 5 email accounts'); return; } d.emails = d.emails || []; d.emails.push({id:uid('em'), addr, owner:v('owner'), auto:true, lastTry:''}); persist(); S.page='money'; S.sub.money='accounts'; closeSheet(); toast('Email added. Google sign-in comes in the full version'); }
+  else if (name === 'email') { const addr = v('addr').toLowerCase(); if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(addr)) { toast('Check the email address'); return; } if ((d.emails||[]).length >= 5) { toast('Up to 5 email accounts'); return; } d.emails = d.emails || []; d.emails.push({id:uid('em'), addr, owner:v('owner'), auto:true, lastTry:''}); persist(); S.page='money'; S.sub.money='accounts'; closeSheet(); toast('Email added. Reading emails comes in a later update.'); }
   else if (name === 'doc') { const dd = S.docDraft || {}; const save = () => { S.data.docs.push({id:uid('dc'), title:v('title'), folder:v('folder'), last4:v('last4'), photo:dd.photo||'', date:today()}); S.docDraft = null; S.page = 'docs'; S.sub.docs = v('folder'); if (v('folder')==='ids') S.idsOpen = Date.now()+120000; persist(); S.sheet = null; render(); toast('Saved to Documents'); };
     if (v('folder') === 'ids' && !(S.idsOpen > Date.now())) { const vals = {title:v('title'), folder:v('folder'), last4:v('last4')}; verifyThen('Draw your pattern to save an ID document', () => { S.data.docs.push({id:uid('dc'), ...vals, photo:dd.photo||'', date:today()}); S.docDraft = null; S.page='docs'; S.sub.docs='ids'; S.idsOpen = Date.now()+120000; persist(); toast('Saved to ID documents'); }); }
     else save(); }
