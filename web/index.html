@@ -754,7 +754,7 @@ function syncJoinSheet(){
     <button class="btn block" type="submit">Join</button></form>`);
 }
 function parseJoin(t){
-  t = String(t || '').replace(/\s+/g, '');
+  t = String(t || '').normalize('NFKC').replace(/[\u2010-\u2015\u2212\uFE58\uFE63\uFF0D\u00AD]/g, '-').replace(/[\u2502\u00A6\uFF5C\u01C0\u2223]/g, '|').replace(/[\s\u200B-\u200D\u2060\uFEFF]+/g, '');
   let m = t.match(/join=([A-Za-z0-9_\-=%]+)/);
   if (m) { try { const b = decodeURIComponent(m[1]).replace(/-/g,'+').replace(/_/g,'/'); t = atob(b + '==='.slice((b.length + 3) % 4)); } catch(e){} }
   m = t.match(/(https:\/\/script\.google(?:usercontent)?\.com\/macros\/s\/[A-Za-z0-9_\-]+\/exec)[^a-z0-9]*([a-z0-9]{5}(?:-[a-z0-9]{5}){3})/i);
@@ -1992,7 +1992,7 @@ document.addEventListener('submit', ev => {
     else { d.notes.unshift({id:uid('vn'), text, date:today()}); persist(); closeSheet(); toast('Saved to voice inbox'); }
   }
   else if (name === 'sync-url') { const j = parseJoin(v('url')); if (j) syncConnect(j.url, j.code); else syncConnect(v('url'), S.syncDraft.code); }
-  else if (name === 'sync-join') { const j = parseJoin(v('join')); if (!j) { toast('Paste the whole link your partner sent'); return; } syncConnect(j.url, j.code); }
+  else if (name === 'sync-join') { const raw = v('join'), j = parseJoin(raw); if (!j) { const t = raw.trim(); toast(t ? 'Link not recognised (' + t.length + ' letters, starts "' + t.slice(0,14) + '"). Copy the whole line again.' : 'Paste the link first'); return; } syncConnect(j.url, j.code); }
   else if (name === 'names2') { const w = v('me'), h = v('husband'); if (!w || !h) { toast('Type both names'); return; } meta.names = Object.assign({}, meta.names, {me:w, husband:h}); saveMeta(); namesToData(); persist(); render(); toast('Names saved'); }
   else if (name === 'pname') { const nv = v('v'); if (!nv) return; meta.names = Object.assign({}, meta.names, {[S.profile]: nv}); saveMeta(); render(); toast('Profile renamed'); }
   else if (name === 'email') { const addr = v('addr').toLowerCase(); if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(addr)) { toast('Check the email address'); return; } if ((d.emails||[]).length >= 5) { toast('Up to 5 email accounts'); return; } d.emails = d.emails || []; d.emails.push({id:uid('em'), addr, owner:v('owner'), auto:true, lastTry:''}); persist(); S.page='money'; S.sub.money='accounts'; closeSheet(); toast('Email added. Google sign-in comes in the full version'); }
