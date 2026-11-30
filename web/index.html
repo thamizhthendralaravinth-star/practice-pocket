@@ -763,7 +763,7 @@ function parseJoin(t){
 let pendingJoin = (() => { try { return /join=/.test(location.hash) ? parseJoin(location.hash) : null; } catch(e){ return null; } })();
 async function syncConnect(url, code){
   url = url.trim(); code = code.trim();
-  if (!/^https:\/\/script\.google(usercontent)?\.com\//.test(url)) { toast('That does not look like the Web app URL'); return false; }
+  if (!/^https:\/\/script\.google(usercontent)?\.com\//.test(url)) { toast('That link is not complete. Copy the whole line that starts with mylife-sync'); return false; }
   try {
     const r = await fetch(url, {method:'POST', body: JSON.stringify({code, since:0, push:[]})}), j = await r.json();
     if (!j.ok) { toast(j.error === 'wrong family code' ? 'The family code does not match the script' : 'The script answered with an error'); return false; }
@@ -1991,7 +1991,7 @@ document.addEventListener('submit', ev => {
     else if (as === 'event') { const tm = (text.match(/\b(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b/i)); let time=''; if (tm) { let h = Number(tm[1]) % 12 + (/pm/i.test(tm[3])?12:0); time = pad(h)+':'+(tm[2]||'00'); } S.sheet=null; eventSheet({title:text, date:when, time}); }
     else { d.notes.unshift({id:uid('vn'), text, date:today()}); persist(); closeSheet(); toast('Saved to voice inbox'); }
   }
-  else if (name === 'sync-url') { syncConnect(v('url'), S.syncDraft.code); }
+  else if (name === 'sync-url') { const j = parseJoin(v('url')); if (j) syncConnect(j.url, j.code); else syncConnect(v('url'), S.syncDraft.code); }
   else if (name === 'sync-join') { const j = parseJoin(v('join')); if (!j) { toast('Paste the whole link your partner sent'); return; } syncConnect(j.url, j.code); }
   else if (name === 'names2') { const w = v('me'), h = v('husband'); if (!w || !h) { toast('Type both names'); return; } meta.names = Object.assign({}, meta.names, {me:w, husband:h}); saveMeta(); namesToData(); persist(); render(); toast('Names saved'); }
   else if (name === 'pname') { const nv = v('v'); if (!nv) return; meta.names = Object.assign({}, meta.names, {[S.profile]: nv}); saveMeta(); render(); toast('Profile renamed'); }
