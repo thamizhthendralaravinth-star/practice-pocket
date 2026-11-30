@@ -470,6 +470,8 @@ const P = {
   back:'<path d="M15 5l-7 7 7 7"/>',
   next:'<path d="M9 5l7 7-7 7"/>',
   check:'<path d="M5 12l4 4 10-10"/>',
+  star:'<path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/>',
+  starf:'<path fill="currentColor" d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/>',
   x:'<path d="M6 6l12 12M18 6L6 18"/>',
   eye:'<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
   eyeoff:'<path d="M3 3l18 18M10.6 5.1A10 10 0 0 1 12 5c6 0 10 7 10 7a17 17 0 0 1-3.2 3.9M6.6 6.6C3.8 8.4 2 12 2 12s4 7 10 7a9.6 9.6 0 0 0 4.2-1"/>',
@@ -511,6 +513,40 @@ const AREAS = [
   {k:'home', label:'Home', icon:'home'},
   {k:'personal', label:'Personal', icon:'user'}
 ];
+const AREAS_F = [...AREAS, {k:'none', label:'Unsorted', icon:'todo'}];
+const areaMatch = (x, k) => !k || (k === 'none' ? !x.area : x.area === k);
+const areaLabel = x => x.area ? ((AREAS.find(a => a.k === x.area) || {}).label || '') : 'Unsorted';
+const toM = hm => { const [h, m] = String(hm || '0:0').split(':').map(Number); return (h || 0) * 60 + (m || 0); };
+const fromM = n => pad(Math.floor(n / 60)) + ':' + pad(n % 60);
+const isStar = x => !x.done && !!x.star && x.star === (x.date || today());
+function guessArea(text){
+  const s = ' ' + String(text || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ') + ' ';
+  const GEN = /^(hospital|hospitals|clinic|clinics|multispeciality|multi|speciality|specialty|the|and|centre|center|care|health|poly|polyclinic|ivf|women|bone|nursing|home)$/;
+  for (const h of ((S.data && S.data.hospitals) || [])) {
+    const words = String(h.name || '').toLowerCase().split(/[^a-z0-9]+/).filter(w => w.length >= 3 && !GEN.test(w));
+    if (words.length && words.some(w => s.includes(' ' + w + ' '))) return {area:'clinics', hosp:h.id};
+  }
+  if (/ (clinic|opd|op|ward|pharmacy|staff|nurse|nurses|reception|receptionist|rani|stock|medicine|medicines) /.test(s)) return {area:'clinics', hosp:''};
+  if (/ (patient|patients|case|cases|surgery|lscs|scan|usg|report|reports|lab|labs|journal|conference|cme|paper|consult|consultation|ot|theatre|hysterectomy|tlh|delivery|iui|follow|discharge|biopsy|pap|anc|referral|prescription|certificate|lecture|talk|webinar|fogsi) /.test(s)) return {area:'professional', hosp:''};
+  if (/ (grocery|groceries|vegetable|vegetables|milk|cook|maid|school|kid|kids|son|daughter|plumber|electrician|eb|gas|cylinder|rent|house|home|fees|water|amma|appa|mother|father|car|bike|ac|fridge) /.test(s)) return {area:'home', hosp:''};
+  if (/ (gym|walk|yoga|exercise|dentist|salon|parlour|parlor|birthday|anniversary|friend|friends|shopping|dress|saree|tailor|bank|insurance|tax|itr|passport|licence|license|book|movie|trip|travel|temple) /.test(s)) return {area:'personal', hosp:''};
+  return {area:'', hosp:''};
+}
+function todoArea(title, area, hosp){ if (hosp) return {area:'clinics', hosp}; if (area && area !== 'none') return {area, hosp:''}; return guessArea(title); }
+function rollOver(){
+  if (!S.data || !S.key) return 0;
+  const T = today(); let n = 0;
+  (S.data.todos || []).forEach(x => { if (!x.done && x.date && x.date < T) { if (!x.orig) x.orig = x.date; if (x.star === x.date) x.star = T; x.date = T; x.time = ''; n++; } });
+  if (n) persist();
+  return n;
+}
+function nextSlot(day){
+  const busy = (S.data.events || []).filter(e => onDay(e, day) && !e.allDay && e.time).map(e => [toM(e.time), e.endTime ? toM(e.endTime) : toM(e.time) + 30]);
+  let m = 9 * 60;
+  if (day === today()) { const n = new Date(); m = Math.max(m, Math.ceil((n.getHours() * 60 + n.getMinutes() + 1) / 30) * 30); }
+  for (; m <= 21 * 60; m += 30) if (!busy.some(([a, b]) => m < b && m + 30 > a)) return fromM(m);
+  return '09:00';
+}
 const BUCKETS = ['Home','Personal','Clinic','Rani Polyclinic','Rani Bone & Women Clinic'];
 const PAY_MODES = ['GPay','BHIM UPI','Card','Cash','Cheque','Bank transfer'];
 const CATS = ['Groceries','Fuel','School fees','Staff salary','Rent','Utilities','Medical supplies','EMI','Insurance','Food and dining','Shopping','Travel','Others'];
@@ -717,7 +753,7 @@ setInterval(() => { if (S.unlocked && !document.hidden) syncNow(); }, 30000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(() => syncNow(), 800); });
 addEventListener('online', () => syncNow());
 
-const APP_V = '17';
+const APP_V = '18';
 function syncCard(){
   const cfg = syncCfg(), st = (S.data._sync || {}), other = NM[OWNER()==='me'?'husband':'me'];
   if (!cfg) return `<div class="card stack"><div class="row" style="gap:12px">${il('il-family',90,72)}<div class="grow"><h2 style="font-size:15px">Share with ${esc(other.toLowerCase())}'s phone</h2><p class="small muted" style="margin:2px 0 0">Both phones show the same entries, through a Google Sheet that only you own. It takes about 5 minutes, once.</p></div></div>
@@ -826,7 +862,7 @@ function enter(profile, key, data){
   S.profile = (meta.last && ['me','husband','together'].includes(meta.last)) ? meta.last : 'together'; S.key = key; S.data = data;
   stampOwners(OWNER()); namesToData(); S.unlocked = true; S.lock = null; S.sheet = null;
   document.body.classList.toggle('names-hidden', !!data.settings.hideNames);
-  bumpActivity(); render();
+  rollOver(); bumpActivity(); render();
   setTimeout(() => { if (pendingJoin) { const j = pendingJoin; pendingJoin = null; try { history.replaceState(null, '', location.pathname); } catch(e){} const c = syncCfg(); if (!c || c.url !== j.url || c.code !== j.code) { syncConnect(j.url, j.code); return; } } syncNow(); }, 600);
 }
 
@@ -839,6 +875,8 @@ setInterval(() => {
   const mins = (S.data && S.data.settings.autoLock) || 3;
   if (Date.now() - lastAct > mins * 60000) lockNow('Locked after ' + mins + ' minutes of no use.');
 }, 5000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && S.unlocked && rollOver()) render(); });
+setInterval(() => { if (S.unlocked && rollOver()) render(); }, 300000);
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) hiddenAt = Date.now();
   else if (meta.askEvery && S.unlocked && hiddenAt && Date.now() - hiddenAt > 60000) lockNow('Locked while the app was in the background.');
@@ -898,19 +936,76 @@ const monthKey = s => s.slice(0,7);
 const sum = (arr, f) => arr.reduce((a,x) => a + (Number(f ? f(x) : x.amount)||0), 0);
 
 function todoRow(t){
+  const T = today(), hn = t.hosp ? hospName(t.hosp) : '', st = isStar(t);
+  const linked = t.ev && (S.data.events || []).some(e => e.id === t.ev);
+  const who = S.profile === 'together' && t.owner ? ' · ' + esc(t.owner === 'both' ? 'Together' : NM[t.owner] || '') : '';
   return `<div class="item">
     <button class="check ${t.done?'done':''}" data-act="todo-toggle" data-id="${t.id}" aria-label="${t.done?'Mark not done':'Mark done'}">${t.done?ic('check'):''}</button>
-    <div class="grow"><div class="t ${t.done?'done-t':''}">${esc(t.title)}</div>
-      <div class="small muted">${t.date ? (t.date===today()?'Today':fmtDay(t.date)) : 'No date'}${t.time?' · '+fmt12(t.time):''}${t.area?' · '+esc(AREAS.find(a=>a.k===t.area)?.label||''):''}${t.from?' · '+esc(t.from):''}</div></div>
-    ${t.date && t.date < today() && !t.done ? '<span class="chip bad">Overdue</span>' : ''}
+    <div class="grow" data-act="todo-edit" data-id="${t.id}" style="cursor:pointer;min-width:0"><div class="t ${t.done?'done-t':''}">${esc(t.title)}</div>
+      <div class="small muted">${t.date ? (t.date===T?'Today':fmtDay(t.date)) : 'No date'}${t.time?' · '+fmt12(t.time):''} · ${esc(areaLabel(t))}${hn?' · '+esc(hn):''}${who}${linked&&!t.done?' · in calendar':''}</div></div>
+    ${!t.done && t.orig && t.orig < T ? `<span class="chip bad" title="Carried over">From ${esc(fmtDay(t.orig))}</span>` : ''}
+    ${t.done ? '' : `<button class="iconbtn" style="width:30px;height:30px;background:transparent;${st?'color:#b7791f':''}" data-act="todo-star" data-id="${t.id}" aria-pressed="${st}" aria-label="${st?'Remove from Top 3':'Add to Top 3'}">${ic(st?'starf':'star')}</button>
+    <button class="iconbtn" style="width:30px;height:30px;background:transparent" data-act="todo-move" data-id="${t.id}" aria-label="Move to calendar">${ic('cal')}</button>`}
     <button class="iconbtn" style="width:30px;height:30px;background:transparent" data-act="todo-del" data-id="${t.id}" aria-label="Delete">${ic('x')}</button>
   </div>`;
+}
+const todoSort = (a, b) => (isStar(b) - isStar(a)) || (a.date || '9999').localeCompare(b.date || '9999') || (a.time || '99').localeCompare(b.time || '99');
+function planCard(force){
+  const hr = new Date().getHours(); if (!force && hr < 19) return '';
+  const tm = addDays(today(), 1), n = D().events.filter(e => onDay(e, tm)).length, s = D().todos.filter(x => !x.done && x.star === tm).length;
+  return `<div class="card"><div class="row between" style="gap:12px"><div class="grow"><b style="font-weight:600">Plan tomorrow</b><div class="small muted">${n} on the calendar · ${s} of 3 top tasks picked</div></div><button class="btn sm" data-act="go-plan">Plan now</button></div></div>`;
+}
+function todoForm(t){
+  t = t || {};
+  const hs = D().hospitals || [], o2 = OWNER() === 'me' ? 'husband' : 'me';
+  const ow = t.owner || (S.profile === 'together' ? OWNER() : S.profile);
+  return `<form class="stack" data-form="todo">${t.id?`<input type="hidden" name="id" value="${t.id}">`:''}
+    <div class="field"><label for="td-title">What needs doing?</label><input class="input" id="td-title" name="title" required value="${esc(t.title||'')}" placeholder="For example: call the lab about reports"></div>
+    <div class="row wrap"><div class="field grow"><label for="td-date">Date</label><input class="input" type="date" id="td-date" name="date" value="${t.date||''}"></div>
+    <div class="field grow"><label for="td-area">Area</label>${sel('td-area', [['', t.id ? 'Unsorted' : 'Guess from the words'], ...AREAS.map(a => [a.k, a.label])], t.area || '')}</div>
+    ${hs.length ? `<div class="field grow"><label for="td-hosp">Hospital or clinic</label>${sel('td-hosp', [['', 'None'], ...hs.map(h => [h.id, h.name])], t.hosp || '')}</div>` : ''}
+    <div class="field grow"><label for="td-owner">For</label>${sel('td-owner', [[OWNER(), 'Me'], [o2, NM[o2]], ['both', 'Together']], ow)}</div></div>
+    <button class="btn block" type="submit">${t.id ? 'Save changes' : ic('plus') + ' Add to-do'}</button></form>`;
+}
+function moveSheet(id){
+  const t = S.data.todos.find(x => x.id === id); if (!t) return;
+  const e = t.ev && S.data.events.find(x => x.id === t.ev), T = today();
+  const day = (e && e.date >= T && e.date) || (S.page === 'plan' ? (S.planDay || addDays(T, 1)) : (t.date && t.date >= T ? t.date : T));
+  const tm = (e && e.date === day && e.time) || nextSlot(day);
+  const len = e && e.time && e.endTime ? Math.max(15, toM(e.endTime) - toM(e.time)) : 30;
+  sheet('Move to calendar', `<form class="stack" data-form="move"><input type="hidden" name="id" value="${t.id}">
+    <p style="margin:0"><b style="font-weight:600">${esc(t.title)}</b></p>
+    <div class="row wrap"><div class="field grow"><label for="mv-date">Day</label><input class="input" type="date" id="mv-date" name="date" value="${day}" required></div>
+    <div class="field grow"><label for="mv-time">Start</label><input class="input" type="time" id="mv-time" name="time" value="${tm}" required></div>
+    <div class="field grow"><label for="mv-len">How long</label>${sel('mv-len', [['15','15 min'],['30','30 min'],['45','45 min'],['60','1 hour'],['90','1½ hours'],['120','2 hours'],['180','3 hours']], String(len))}</div></div>
+    <p class="small muted" style="margin:0">It becomes a block in your calendar${D().settings.gcal ? ' and in Google Calendar' : ''}. Tick it done in either place.</p>
+    <button class="btn block" type="submit">${ic('cal')} Put in calendar</button>
+    ${e ? `<button class="btn block ghost" type="button" data-act="move-undo" data-id="${t.id}">Take it off the calendar</button>` : ''}</form>`);
+}
+function pPlan(){
+  const T = today(), tm = addDays(T, 1), day = S.planDay || tm, d = D();
+  const evs = d.events.filter(e => onDay(e, day)).sort((a, b) => (a.allDay ? '' : a.time || '').localeCompare(b.allDay ? '' : b.time || ''));
+  const open = d.todos.filter(x => !x.done && (!x.date || x.date <= day));
+  const placed = x => x.ev && S.data.events.some(e => e.id === x.ev && onDay(e, day));
+  const top = open.filter(x => x.star === day), rest = open.filter(x => x.star !== day && !placed(x)).sort(todoSort);
+  const pills = `<div class="pills">${[[T, 'Today'], [tm, 'Tomorrow']].map(([k, l]) => `<button class="pill ${day===k?'on':''}" data-act="plan-day" data-v="${k}">${l}</button>`).join('')}</div>`;
+  const steps = `<div class="card"><b style="font-weight:600">How to plan ${day === T ? 'today' : 'tomorrow'} in 2 minutes</b>
+    <ol class="small" style="margin:6px 0 0;padding-left:18px;line-height:1.7"><li>Tap ${ic('star')} on the 3 things that matter most.</li><li>Tap ${ic('cal')} to give a task a time. It becomes a block in the calendar.</li><li>Anything you don't finish moves to the next day by itself.</li></ol></div>`;
+  const cal = `<div><div class="sec-h"><h2>${day === T ? "Today's" : "Tomorrow's"} calendar</h2><span class="small muted">${fmtDay(day)}</span></div>
+    ${evs.length ? `<div class="stack">${evs.map(e => eventRow(e, false, day)).join('')}</div>` : `<div class="card"><p class="small muted" style="margin:0">Nothing booked yet. Move a task in, or add a case from the Calendar.</p></div>`}</div>`;
+  const add = `<form class="row" data-form="plan-add" style="margin-bottom:6px"><input class="input" name="title" placeholder="Add a to-do for ${day === T ? 'today' : 'tomorrow'}…" autocomplete="off" style="height:40px;border-radius:999px" aria-label="New to-do"><button class="iconbtn dark" type="submit" aria-label="Add">${ic('plus')}</button></form>`;
+  const tasks = `<div><div class="sec-h"><h2>Top 3</h2><span class="small muted">${top.length} of 3</span></div>
+    <div class="card">${top.length ? `<div class="list">${top.map(todoRow).join('')}</div>` : `<p class="small muted" style="margin:0">Tap ${ic('star')} on a task below to make it a top task.</p>`}</div>
+    <div class="sec-h"><h2>Not in the calendar yet</h2><span class="small muted">${rest.length}</span></div>
+    <div class="card">${add}${rest.length ? `<div class="list">${rest.map(todoRow).join('')}</div>` : `<p class="small muted" style="margin:0">Every task has a place. Well done.</p>`}</div></div>`;
+  if (MODE === 'laptop') return `${header(day === T ? 'Plan today' : 'Plan tomorrow', 'Pick your top 3, then give each task a time')}${pills}<div class="cols"><div class="stack">${steps}${tasks}</div><div class="stack">${cal}</div></div>`;
+  return `${header(day === T ? 'Plan today' : 'Plan tomorrow')}${pills}${steps}${tasks}${cal}`;
 }
 function eventRow(e, withDate, day){
   return `<div class="slot"><div class="tm ${onDay(e,today())?'now':''} num">${esc(evTime(e, day)||'—')}</div>
     <div class="card" style="padding:12px 14px"><div class="row between"><div class="t" style="font-weight:600">${esc(e.title)}</div>${e.type?`<span class="chip">${esc(e.type)}</span>`:''}</div>
     <div class="small muted">${withDate?fmtDay(e.date)+' · ':''}${e.hosp?esc(hospName(e.hosp))+' · ':''}${e.place?esc(e.place)+' · ':''}${e.patient?`<span class="pname">${pname(e.patient)}</span> · `:''}${esc(e.owner==='husband'?NM.husband:e.owner==='both'?'Together':NM.me)}${evSpan(e)}</div>
-    <div class="row" style="justify-content:flex-end;margin-top:4px"><button class="link small" data-act="event-del" data-id="${e.id}">Remove</button></div></div></div>`;
+    <div class="row" style="justify-content:flex-end;gap:14px;margin-top:4px">${e.todo?`<button class="link small" data-act="todo-toggle" data-id="${e.todo}">${/^✓/.test(e.title)?'Not done':'Mark done'}</button>`:''}<button class="link small" data-act="event-del" data-id="${e.id}">Remove</button></div></div></div>`;
 }
 
 function pToday(){
@@ -921,8 +1016,8 @@ function pToday(){
   const next = evs.find(e => !e.allDay && e.date === t && (e.time||'99') >= nowHM) || null;
   const tab = S.sub.today || 'today';
   let todos = D().todos.filter(x => !x.done);
-  if (S.areaFilter) todos = todos.filter(x => x.area === S.areaFilter);
-  const list = tab === 'today' ? todos.filter(x => !x.date || x.date <= t) : tab === 'upcoming' ? todos.filter(x => x.date && x.date > t) : [];
+  if (S.areaFilter) todos = todos.filter(x => areaMatch(x, S.areaFilter));
+  const list = (tab === 'today' ? todos.filter(x => !x.date || x.date <= t) : tab === 'upcoming' ? todos.filter(x => x.date && x.date > t) : []).sort(todoSort);
   const inbox = D().notes;
   const mIn = sum(D().income.filter(i => monthKey(i.date) === monthKey(t) && i.status === 'Paid'));
   const mOut = sum(D().expenses.filter(i => monthKey(i.date) === monthKey(t)));
@@ -939,7 +1034,8 @@ function pToday(){
     : list.length ? `<div class="list">${list.map(todoRow).join('')}</div>` : empty('il-clipboard', tab==='upcoming'?'Nothing planned ahead':'All clear for today', 'Type a to-do above, or say it with the mic.')}
     </div></div>`;
 
-  const areas = `<div><div class="sec-h"><h2>Areas</h2>${S.areaFilter?'<button class="link" data-act="area" data-k="">Show all</button>':''}</div><div class="areas">${AREAS.map(a => `<button class="area ${S.areaFilter===a.k?'on':''}" data-act="area" data-k="${a.k}"><span class="dot">${ic(a.icon)}</span>${a.label}</button>`).join('')}</div></div>`;
+  const openAll = D().todos.filter(x => !x.done), unsorted = openAll.filter(x => !x.area).length;
+  const areas = `<div><div class="sec-h"><h2>Areas</h2><button class="link" data-act="area-go" data-k="">All to-dos</button></div><div class="areas">${AREAS.map(a => { const n = openAll.filter(x => x.area === a.k).length; return `<button class="area" data-act="area-go" data-k="${a.k}"><span class="dot">${ic(a.icon)}</span>${a.label}${n?` <span class="small muted">${n}</span>`:''}</button>`; }).join('')}</div>${unsorted?`<button class="link small" data-act="area-go" data-k="none" style="margin-top:8px">${unsorted} unsorted to-do${unsorted===1?'':'s'}. Tap to sort them.</button>`:''}</div>`;
 
   const moneyMini = `<div><div class="sec-h"><h2>Money this month</h2><button class="link" data-act="go" data-p="money">Open</button></div>
     <div class="kpis"><div class="kpi"><div class="k">Received</div><div class="v">${inr(mIn)}</div></div><div class="kpi"><div class="k">Spent</div><div class="v">${inr(mOut)}</div></div></div>
@@ -952,8 +1048,8 @@ function pToday(){
   const pills = `<div class="pills">${[['today','Today'],['upcoming','Upcoming'],['inbox','Notes · '+inbox.length]].map(([k,l]) => `<button class="pill ${tab===k?'on':''}" data-act="sub" data-s="today" data-v="${k}">${l}</button>`).join('')}</div>`;
 
   if (MODE === 'laptop') return `${header()}${searchBox()}${searchResults()}
-    <div class="cols"><div class="stack">${nextCard}${sched}</div><div class="stack">${pills}${todoBlock}</div><div class="stack">${areas}${raniDaily()}${moneyMini}</div></div>`;
-  return `${header()}${searchBox()}${searchResults()}${pills}${nextCard}${areas}${todoBlock}${raniDaily()}${moneyMini}`;
+    <div class="cols"><div class="stack">${nextCard}${sched}</div><div class="stack">${planCard()}${pills}${todoBlock}</div><div class="stack">${areas}${raniDaily()}${moneyMini}</div></div>`;
+  return `${header()}${searchBox()}${searchResults()}${planCard()}${pills}${nextCard}${areas}${todoBlock}${raniDaily()}${moneyMini}`;
 }
 
 function quickAdd(){
@@ -977,29 +1073,30 @@ function searchResults(){
 }
 
 function pTodos(){
-  const t = today(), wk = addDays(t, 7);
-  const f = S.sub.todos || 'all';
-  const all = D().todos;
-  const groups = {
-    'Today': all.filter(x => !x.done && (!x.date || x.date <= t)),
-    'Next 7 days': all.filter(x => !x.done && x.date && x.date > t && x.date <= wk),
-    'Later': all.filter(x => !x.done && x.date && x.date > wk),
-    'Done': all.filter(x => x.done)
-  };
-  const add = `<div class="card"><form class="stack" data-form="todo">
-    <div class="field"><label for="td-title">What needs doing?</label><input class="input" id="td-title" name="title" required placeholder="For example: call the lab about reports"></div>
-    <div class="row wrap"><div class="field grow"><label for="td-date">Date</label><input class="input" type="date" id="td-date" name="date"></div>
-    <div class="field grow"><label for="td-area">Area</label><select class="input" id="td-area" name="area">${AREAS.map(a=>`<option value="${a.k}">${a.label}</option>`).join('')}</select></div>
-    <div class="field grow"><label for="td-owner">For</label>${sel('td-owner',[[OWNER(),'Me'],[OWNER()==='me'?'husband':'me',NM[OWNER()==='me'?'husband':'me']],['both','Together']], S.profile==='together'?OWNER():S.profile)}</div></div>
-    <button class="btn block" type="submit">${ic('plus')} Add to-do</button></form></div>`;
-  if (MODE === 'laptop') {
-    return `${header('To-dos', 'Everything you need to remember, in one place')}${add}
-      <div class="cols four">${Object.entries(groups).map(([g, l]) => `<div class="card"><div class="sec-h" style="margin-top:0"><h2>${g}</h2><span class="chip">${l.length}</span></div>${l.length?`<div class="list">${l.map(todoRow).join('')}</div>`:`<p class="small muted" style="margin:0">${g==='Done'?'Finished to-dos land here.':'Nothing here yet.'}</p>`}</div>`).join('')}</div>`;
-  }
-  const keys = ['all','Today','Next 7 days','Later','Done'];
-  const shown = f === 'all' ? all.filter(x => !x.done) : groups[f];
-  return `${header('To-dos')}${add}<div class="pills">${keys.map(k => `<button class="pill ${f===k?'on':''}" data-act="sub" data-s="todos" data-v="${k}">${k==='all'?'All open':k}</button>`).join('')}</div>
-    <div class="card">${shown.length?`<div class="list">${shown.map(todoRow).join('')}</div>`:empty('il-clipboard','Your list is empty','Add your first to-do above. It stays locked on this device.')}</div>`;
+  const T = today();
+  const F = S.tf = S.tf || {status:'today', area:null, hosp:null, who:'all'};
+  let base = D().todos;
+  if (S.profile === 'together' && F.who !== 'all') base = base.filter(x => x.owner === F.who || x.owner === 'both');
+  const byArea = base.filter(x => areaMatch(x, F.area) && (F.area !== 'clinics' || !F.hosp || x.hosp === F.hosp));
+  const over = x => !x.done && ((x.orig && x.orig < T) || (x.date && x.date < T));
+  const ST = [['today', 'Today', x => !x.done && (!x.date || x.date <= T)], ['overdue', 'Overdue', over], ['upcoming', 'Upcoming', x => !x.done && x.date && x.date > T], ['all', 'All open', x => !x.done], ['done', 'Done', x => x.done]];
+  const stF = (ST.find(s => s[0] === F.status) || ST[0])[2];
+  const shown = byArea.filter(stF).sort(F.status === 'done' ? ((a, b) => (b.doneOn || '').localeCompare(a.doneOn || '')) : todoSort);
+  const openN = k => base.filter(x => !x.done && areaMatch(x, k)).length;
+  const chip = (k, v, label, on, n) => `<button class="fchip ${on?'on':''}" data-act="tf" data-k="${k}" data-v="${v}">${label}${n != null ? ` <span class="muted" style="${on?'color:inherit;opacity:.75':''}">${n}</span>` : ''}</button>`;
+  const statusRow = `<div class="pills">${ST.map(([k, l, f]) => `<button class="pill ${F.status===k?'on':''}" data-act="tf" data-k="status" data-v="${k}">${l} · ${byArea.filter(f).length}</button>`).join('')}</div>`;
+  const areaRow = `<div class="row wrap" style="gap:6px;margin:8px 0">${chip('area', '', 'All areas', !F.area)}${AREAS_F.map(a => chip('area', a.k, ic(a.icon) + ' ' + a.label, F.area === a.k, openN(a.k))).join('')}</div>`;
+  const hs = D().hospitals || [];
+  const hospRow = F.area === 'clinics' && hs.length ? `<div class="row wrap" style="gap:6px;margin:0 0 8px;padding-left:10px;border-left:2px solid var(--line)">${chip('hosp', '', 'All clinics', !F.hosp)}${hs.map(h => chip('hosp', h.id, esc(h.name), F.hosp === h.id, base.filter(x => !x.done && x.hosp === h.id).length)).join('')}</div>` : '';
+  const whoRow = S.profile === 'together' ? `<div class="row wrap" style="gap:6px;margin:0 0 8px">${chip('who', 'all', 'Everyone', F.who === 'all')}${['me', 'husband'].map(o => chip('who', o, esc(o === OWNER() ? 'Me' : NM[o]), F.who === o)).join('')}</div>` : '';
+  const filters = `<div>${statusRow}${areaRow}${hospRow}${whoRow}</div>`;
+  const add = `<details class="card"><summary style="cursor:pointer;font-weight:600">${ic('plus')} Add a to-do with date, area and clinic</summary><div style="margin-top:10px">${todoForm()}</div></details>`;
+  const planBtn = `<button class="btn block ghost" data-act="go-plan">${ic('cal')} Plan tomorrow</button>`;
+  const title = F.area ? (AREAS_F.find(a => a.k === F.area) || {}).label + (F.hosp ? ' · ' + hospName(F.hosp) : '') : 'All areas';
+  const list = `<div class="card"><div class="sec-h" style="margin-top:0"><h2 style="font-size:14px">${esc(title)}</h2><span class="small muted">${shown.length}</span></div>${shown.length ? `<div class="list">${shown.map(todoRow).join('')}</div>` : `<p class="small muted" style="margin:0">${F.status === 'overdue' ? 'Nothing overdue.' : F.status === 'done' ? 'Finished to-dos land here.' : 'Nothing here. Try another filter, or add one.'}</p>`}
+    <p class="small muted" style="margin:10px 0 0">Tap a to-do to change its area, clinic or date. ${ic('star')} marks a top 3 task, ${ic('cal')} moves it into the calendar.</p></div>`;
+  if (MODE === 'laptop') return `${header('To-dos', 'Filter by day, area, clinic and person')}<div class="cols"><div class="stack">${filters}${list}</div><div class="stack">${planBtn}${add}</div></div>`;
+  return `${header('To-dos')}${planBtn}${filters}${list}${add}`;
 }
 
 function gcalRow(){
@@ -1360,7 +1457,7 @@ function pSecurity(){
 }
 
 function pMore(){
-  const items = [['todos','To-dos','il-clipboard','Your full list'],['docs','Documents','il-camera','Bills and IDs, locked'],['clinics','Clinics','il-hospital','Hospitals and folders'],['reports','Reports','il-chart','Weekly and monthly'],['security','Security','il-lock','Lock and privacy']];
+  const items = [['plan','Plan tomorrow','il-clipboard','Top 3 and time blocks'],['todos','To-dos','il-clipboard','Your full list'],['docs','Documents','il-camera','Bills and IDs, locked'],['clinics','Clinics','il-hospital','Hospitals and folders'],['reports','Reports','il-chart','Weekly and monthly'],['security','Security','il-lock','Lock and privacy']];
   return `${header('More')}<div class="menu-grid">${items.map(([p,l,i,s]) => `<button data-act="go" data-p="${p}">${il(i)}<b style="font-weight:600">${l}</b><span class="small muted">${s}</span></button>`).join('')}</div>
     <div class="card row" style="gap:12px">${il('il-family',90,72)}<div class="grow"><b style="font-weight:500">Whose entries to show</b><p class="small muted" style="margin:2px 0 8px">Me, ${esc(NM[OWNER()==='me'?'husband':'me'])} or Together. No extra pattern needed.</p><button class="btn sm" data-act="profiles">Change view</button></div></div>`;
 }
@@ -1394,7 +1491,7 @@ function lpEventLine(e, showDate, day){
   return `<div class="ev-line"><div class="ev-time num">${showDate?`<b>${DOW[parseD(e.date).getDay()]} ${parseD(e.date).getDate()}</b>`:''}${esc(evTime(e, day)||'All day')}</div><div class="ev-bar"></div>
     <div class="grow" style="min-width:0"><div class="row" style="gap:8px"><b style="font-weight:600">${esc(e.title)}</b>${e.type?`<span class="chip">${esc(e.type)}</span>`:''}</div>
     <div class="small muted">${e.hosp?esc(hospName(e.hosp))+' · ':''}${e.place?esc(e.place)+' · ':''}${e.patient?`<span class="pname">${pname(e.patient)}</span> · `:''}${esc(e.owner==='husband'?NM.husband:e.owner==='both'?'Together':NM.me)}${evSpan(e)}</div></div>
-    <button class="iconbtn sm" data-act="event-del" data-id="${e.id}" aria-label="Remove">${ic('x')}</button></div>`;
+    ${e.todo?`<button class="iconbtn sm" data-act="todo-toggle" data-id="${e.todo}" aria-label="${/^✓/.test(e.title)?'Mark not done':'Mark done'}">${ic('check')}</button>`:''}<button class="iconbtn sm" data-act="event-del" data-id="${e.id}" aria-label="Remove">${ic('x')}</button></div>`;
 }
 
 function lpToday(){
@@ -1406,9 +1503,9 @@ function lpToday(){
     + `<div class="sub-h">Next 3 days</div>` + (next3.length ? next3.map(e => lpEventLine(e, true)).join('') : `<p class="small muted" style="margin:0">Nothing planned for the next three days.</p>`));
 
   let todos = D().todos.filter(x => !x.done);
-  if (S.areaFilter) todos = todos.filter(x => x.area === S.areaFilter);
-  const tToday = todos.filter(x => !x.date || x.date <= t), tWeek = todos.filter(x => x.date && x.date > t && x.date <= addDays(t,7));
-  const areaChips = `<div class="row wrap" style="gap:6px;margin-bottom:10px">${AREAS.map(a => `<button class="fchip ${S.areaFilter===a.k?'on':''}" data-act="area" data-k="${a.k}">${ic(a.icon)} ${a.label}</button>`).join('')}</div>`;
+  if (S.areaFilter) todos = todos.filter(x => areaMatch(x, S.areaFilter));
+  const tToday = todos.filter(x => !x.date || x.date <= t).sort(todoSort), tWeek = todos.filter(x => x.date && x.date > t && x.date <= addDays(t,7));
+  const areaChips = planCard() + `<div class="row wrap" style="gap:6px;margin-bottom:10px">${AREAS_F.map(a => `<button class="fchip ${S.areaFilter===a.k?'on':''}" data-act="area" data-k="${a.k}">${ic(a.icon)} ${a.label}</button>`).join('')}</div>`;
   const notes = D().notes;
   const todo = panel('To-dos', 'Today and this week', plink('go','All to-dos','data-p="todos"'),
     areaChips + quickAdd() + `<div class="sub-h">Today <span>${tToday.length}</span></div>` + (tToday.length ? `<div class="list">${tToday.map(todoRow).join('')}</div>` : `<div class="empty compact">${il('il-clipboard',100,80)}<h3>All clear for today</h3><p>Type a to-do above or say it with the mic.</p></div>`)
@@ -1561,7 +1658,7 @@ function eventSheet(prefill){
     ${fld('ev-title','Title',`<input class="input" id="ev-title" name="title" maxlength="80" placeholder="${esc(EV_PH[kind])}" value="${esc(prefill.title||'')}">`)}
     <div class="row wrap">${fld('ev-owner','For',sel('ev-owner',[['me',NM.me],['husband',NM.husband],['both','Together']], owner))}
       <div class="field" data-show="event">${'<label for="ev-cat">Kind of event</label>'+sel('ev-cat',EV_CATS)}</div>
-      <div class="field" data-show="task"><label for="ev-area">Area</label><select class="input" id="ev-area" name="area">${AREAS.map(a=>`<option value="${a.k}">${a.label}</option>`).join('')}</select></div></div>
+      <div class="field" data-show="task"><label for="ev-area">Area</label><select class="input" id="ev-area" name="area"><option value="">Guess from the words</option>${AREAS.map(a=>`<option value="${a.k}">${a.label}</option>`).join('')}</select></div></div>
     <div class="row between" data-show="event case op"><span><b style="font-weight:500">Whole day</b><div class="small muted">No start or end time. Can run over several days.</div></span><button type="button" class="toggle" data-act="ev-allday" aria-pressed="false" aria-label="Whole day"></button></div>
     <div class="field" data-show="duty"><label for="ev-dlen">How long?</label>${sel('ev-dlen',[['24','24 hours (for example 8 am to 8 am next day)'],['12','12 hours'],['night','Night duty (8 pm to 8 am)'],['custom','Choose start and end myself']], dlen)}</div>
     <div class="row wrap">${fld('ev-date','<span data-lbl>Starts</span>',`<input class="input" type="date" id="ev-date" name="date" required value="${prefill.date||S.sel}">`)}<div class="field" data-timed><label for="ev-time">Start time</label><input class="input" type="time" id="ev-time" name="time" value="${prefill.time||''}"></div></div>
@@ -1781,13 +1878,13 @@ async function changeLock(type, secret){
 
 /* ================= render ================= */
 const PAGES_PHONE = ['today','calendar','todos','more'];
-const NAV_LAPTOP = [['Daily',[['today','Today','home'],['calendar','Calendar','cal'],['todos','To-dos','todo'],['clinics','Clinics','clinic'],['docs','Documents','folder']]],['Money',[['money','Money','money'],['insights','Insights','insight'],['reports','Reports','report'],['pharmacy','Pharmacy','pill']]],['Help',[['ask','Ask Claude','chat'],['security','Security','shield']]]];
+const NAV_LAPTOP = [['Daily',[['today','Today','home'],['plan','Plan tomorrow','star'],['calendar','Calendar','cal'],['todos','To-dos','todo'],['clinics','Clinics','clinic'],['docs','Documents','folder']]],['Money',[['money','Money','money'],['insights','Insights','insight'],['reports','Reports','report'],['pharmacy','Pharmacy','pill']]],['Help',[['ask','Ask Claude','chat'],['security','Security','shield']]]];
 function render(){
   const root = document.getElementById('root');
   const keepFocus = document.activeElement && document.activeElement.id;
   const caret = keepFocus && document.activeElement.selectionStart;
   if (S.lock || !S.unlocked) { if (!S.lock) openLockQuiet(); root.innerHTML = lockScreen(); return; }
-  const pages = {today:pToday, calendar:pCalendar, todos:pTodos, clinics:pClinics, money:pMoney, reports:pReports, insights:pInsights, pharmacy:pPharmacy, ask:pAsk, security:pSecurity, more:pMore, docs:pDocs};
+  const pages = {today:pToday, plan:pPlan, calendar:pCalendar, todos:pTodos, clinics:pClinics, money:pMoney, reports:pReports, insights:pInsights, pharmacy:pPharmacy, ask:pAsk, security:pSecurity, more:pMore, docs:pDocs};
   let page = S.page;
   if (MODE === 'phone' && ['insights','pharmacy','ask'].includes(page)) page = 'more';
   if (MODE === 'laptop' && page === 'more') page = 'today';
@@ -1908,11 +2005,24 @@ document.addEventListener('click', async ev => {
     case 'ct-del': { const f = el.closest('form'), id0 = f.querySelector('#ct-id').value; S.data.evTypes = evTypes().filter(x => x.id !== id0); persist();
       const pb = f.querySelector(`[data-ct="${id0}"]`); if (pb) pb.remove(); f.querySelector('#ct-box').hidden = true; f.querySelector('[data-act=ev-kind][data-k=event]:not([data-ct])').click(); toast('Type deleted. Past entries keep their name.'); break; }
     case 'ev-allday': { const f = el.closest('form'); const on = f.elements.allday.value !== '1'; f.elements.allday.value = on ? '1' : ''; el.classList.toggle('on', on); el.setAttribute('aria-pressed', on); evApply(f); break; }
-    case 'event-del': d.events = d.events.filter(x => x.id !== el.dataset.id); persist(); render(); toast('Removed from calendar'); break;
-    case 'todo-toggle': { const t = d.todos.find(x => x.id === el.dataset.id); if (t) { t.done = !t.done; t.doneOn = t.done ? today() : null; persist(); render(); } break; }
-    case 'todo-del': d.todos = d.todos.filter(x => x.id !== el.dataset.id); persist(); render(); break;
+    case 'event-del': { const e0 = d.events.find(x => x.id === el.dataset.id); if (e0 && e0.todo) { const t = d.todos.find(x => x.id === e0.todo); if (t) { delete t.ev; t.time = ''; } } d.events = d.events.filter(x => x.id !== el.dataset.id); persist(); render(); toast(e0 && e0.todo ? 'Removed from calendar. The task is still in your to-dos.' : 'Removed from calendar'); break; }
+    case 'todo-toggle': { const t = d.todos.find(x => x.id === el.dataset.id); if (t) { t.done = !t.done; t.doneOn = t.done ? today() : null; const e = t.ev && d.events.find(x => x.id === t.ev); if (e) { e.title = (t.done ? '✓ ' : '') + t.title; e.done = t.done; } persist(); render(); if (t.done) toast(e ? 'Done. Ticked in the calendar too.' : 'Done'); } break; }
+    case 'todo-del': { const t = d.todos.find(x => x.id === el.dataset.id); if (t && t.ev) d.events = d.events.filter(x => x.id !== t.ev); d.todos = d.todos.filter(x => x.id !== el.dataset.id); persist(); render(); toast(t && t.ev ? 'Deleted from to-dos and calendar' : 'Deleted'); break; }
+    case 'todo-edit': { const t = S.data.todos.find(x => x.id === el.dataset.id); if (t) sheet('Edit to-do', todoForm(t)); break; }
+    case 'todo-move': moveSheet(el.dataset.id); break;
+    case 'move-undo': { const t = d.todos.find(x => x.id === el.dataset.id); if (t) { d.events = d.events.filter(x => x.id !== t.ev); delete t.ev; t.time = ''; persist(); closeSheet(); toast('Taken off the calendar. It is still in your to-dos.'); } break; }
+    case 'todo-star': { const t = d.todos.find(x => x.id === el.dataset.id); if (!t) break; const day = S.page === 'plan' ? (S.planDay || addDays(today(), 1)) : (t.date && t.date > today() ? t.date : today());
+      if (t.star === day) { t.star = ''; persist(); render(); break; }
+      const ow = t.owner || OWNER(); const n = d.todos.filter(x => !x.done && x.star === day && (x.owner || OWNER()) === ow).length;
+      if (n >= 3) { toast('You already have 3 top tasks for that day. Remove a star first.'); break; }
+      t.star = day; if (!t.date || t.date < day) { t.date = day; t.time = ''; } persist(); render(); toast('Added to Top 3'); break; }
+    case 'plan-day': S.planDay = el.dataset.v; render(); break;
+    case 'go-plan': S.page = 'plan'; S.planDay = null; S.query = ''; S.sheet = null; render(); scrollTo(0,0); break;
+    case 'area-go': S.tf = Object.assign({status:'all', who:'all'}, S.tf || {}, {area: el.dataset.k || null, hosp: null}); S.tf.status = S.tf.status === 'done' ? 'all' : S.tf.status; S.page = 'todos'; S.sheet = null; render(); scrollTo(0,0); break;
+    case 'tf': { const F = S.tf = S.tf || {status:'today', area:null, hosp:null, who:'all'}, k = el.dataset.k, val = el.dataset.v || null;
+      if (k === 'area') { F.area = F.area === val ? null : val; F.hosp = null; } else if (k === 'hosp') F.hosp = F.hosp === val ? null : val; else F[k] = val || (k === 'who' ? 'all' : 'today'); render(); break; }
     case 'note-del': d.notes = d.notes.filter(x => x.id !== el.dataset.id); persist(); render(); break;
-    case 'note-todo': { const n = d.notes.find(x => x.id === el.dataset.id); if (n) { d.todos.push({id:uid('td'), title:n.text, date:today(), area:'professional', from:'Voice', done:false}); d.notes = d.notes.filter(x => x !== n); persist(); render(); toast('Moved to to-dos'); } break; }
+    case 'note-todo': { const n = d.notes.find(x => x.id === el.dataset.id); if (n) { d.todos.push({id:uid('td'), title:n.text, date:today(), ...guessArea(n.text), from:'Voice', done:false}); d.notes = d.notes.filter(x => x !== n); persist(); render(); toast('Moved to to-dos'); } break; }
     case 'pick': S.sel = el.dataset.d; render(); break;
     case 'cal-move': { const n = el.dataset.n; S.sel = n[0] === 'm' ? addMonths(S.sel, Number(n.slice(1))) : addDays(S.sel, Number(n)); render(); break; }
     case 'cal-today': S.sel = today(); render(); break;
@@ -1958,11 +2068,25 @@ document.addEventListener('submit', ev => {
   ev.preventDefault();
   const f = ev.target, fd = new FormData(f), v = k => String(fd.get(k) ?? '').trim();
   const d = S.data, name = f.dataset.form;
-  if (name === 'quick-todo') { if (!v('title')) { eventSheet({kind:'task', date:today()}); return; } d.todos.push({id:uid('td'), title:v('title'), date:today(), area:S.areaFilter||'professional', from:MODE==='phone'?'Phone':'Laptop', done:false}); persist(); render(); toast('To-do added'); }
-  else if (name === 'todo') { d.todos.push({id:uid('td'), title:v('title'), date:v('date')||'', area:v('area'), owner:v('owner')||OWNER(), from:MODE==='phone'?'Phone':'Laptop', done:false}); persist(); render(); toast('To-do added'); }
+  if (name === 'quick-todo') { if (!v('title')) { eventSheet({kind:'task', date:today()}); return; } d.todos.push({id:uid('td'), title:v('title'), date:today(), ...todoArea(v('title'), S.areaFilter), from:MODE==='phone'?'Phone':'Laptop', done:false}); persist(); render(); toast('To-do added'); }
+  else if (name === 'todo') {
+    const id0 = v('id'), t0 = id0 && d.todos.find(x => x.id === id0);
+    if (t0) { Object.assign(t0, {title:v('title'), date:v('date')||'', owner:v('owner')||t0.owner, hosp:v('hosp')}); t0.area = v('hosp') ? 'clinics' : v('area'); if (t0.date && t0.orig && t0.date > today()) t0.orig = ''; const e = t0.ev && d.events.find(x => x.id === t0.ev); if (e) { e.title = (t0.done ? '✓ ' : '') + t0.title; e.owner = t0.owner; e.hosp = t0.hosp || ''; } persist(); closeSheet(); toast('Saved'); return; }
+    const a = todoArea(v('title'), v('area'), v('hosp')); d.todos.push({id:uid('td'), title:v('title'), date:v('date')||'', ...a, owner:v('owner')||OWNER(), from:MODE==='phone'?'Phone':'Laptop', done:false}); persist(); render(); toast('To-do added' + (!v('area') && !v('hosp') ? (a.area ? ' under ' + areaLabel(a) : '. It is in Unsorted.') : '')); }
+  else if (name === 'plan-add') { if (!v('title')) return; const day = S.planDay || addDays(today(), 1); d.todos.push({id:uid('td'), title:v('title'), date:day, ...guessArea(v('title')), owner:S.profile === 'together' ? OWNER() : S.profile, from:MODE==='phone'?'Phone':'Laptop', done:false}); persist(); render(); toast('Added for ' + (day === today() ? 'today' : 'tomorrow')); }
+  else if (name === 'move') {
+    const t = d.todos.find(x => x.id === v('id')); if (!t) return;
+    const date = v('date'), time = v('time'), len = Number(v('len')) || 30; if (!date || !time) { toast('Pick a day and a start time'); return; }
+    const endTime = fromM(Math.min(toM(time) + len, 23 * 60 + 59));
+    let e = t.ev && d.events.find(x => x.id === t.ev);
+    if (!e) { e = {id:uid('ev'), kind:'event', type:'Task', allDay:false, todo:t.id, remind:'', place:'', patient:'', notes:'From to-dos'}; d.events.push(e); t.ev = e.id; }
+    Object.assign(e, {title:(t.done ? '✓ ' : '') + t.title, date, time, endDate:date, endTime, owner:t.owner || OWNER(), hosp:t.hosp || ''});
+    if (t.star && t.star === t.date) t.star = date; t.date = date; t.time = time; if (date >= today()) t.orig = '';
+    persist(); closeSheet(); toast('In your calendar: ' + (date === today() ? 'today' : fmtDay(date)) + ', ' + fmt12(time) + '–' + fmt12(endTime));
+  }
   else if (name === 'event') {
     const kind = v('kind') || 'event', date = v('date');
-    if (kind === 'task') { if (!v('title')) { toast('Type what needs doing'); return; } d.todos.push({id:uid('td'), title:v('title'), date, time:v('time'), area:v('area')||'professional', owner:v('owner'), remind:v('remind'), from:MODE==='phone'?'Phone':'Laptop', done:false}); persist(); closeSheet(); toast('Added to your to-dos'); return; }
+    if (kind === 'task') { if (!v('title')) { toast('Type what needs doing'); return; } d.todos.push({id:uid('td'), title:v('title'), date, time:v('time'), ...todoArea(v('title'), v('area')), owner:v('owner'), remind:v('remind'), from:MODE==='phone'?'Phone':'Laptop', done:false}); persist(); closeSheet(); toast('Added to your to-dos'); return; }
     const ctT0 = v('ctype') && evTypes().find(x => x.id === v('ctype'));
     const atHosp = ['case','op','duty'].includes(kind) || !!(ctT0 && (ctT0.fields||[]).includes('hosp'));
     if (atHosp && v('hosp')==='__new' && !v('newhosp')) { toast('Type the new hospital name'); return; }
@@ -1988,7 +2112,7 @@ document.addEventListener('submit', ev => {
     const text = v('text'), as = ev.submitter ? ev.submitter.value : 'note'; if (!text) return;
     const when = /tomorrow/i.test(text) ? addDays(today(),1) : today();
     if (as === 'expense') { S.xp = {started:true, f:parseExpense(text), src:'voice'}; expenseSheet(); return; }
-    if (as === 'todo') { d.todos.push({id:uid('td'), title:text, date:when, area:'professional', from:'Voice', done:false}); persist(); closeSheet(); toast('Saved as a to-do'); }
+    if (as === 'todo') { d.todos.push({id:uid('td'), title:text, date:when, ...guessArea(text), from:'Voice', done:false}); persist(); closeSheet(); toast('Saved as a to-do'); }
     else if (as === 'event') { const tm = (text.match(/\b(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b/i)); let time=''; if (tm) { let h = Number(tm[1]) % 12 + (/pm/i.test(tm[3])?12:0); time = pad(h)+':'+(tm[2]||'00'); } S.sheet=null; eventSheet({title:text, date:when, time}); }
     else { d.notes.unshift({id:uid('vn'), text, date:today()}); persist(); closeSheet(); toast('Saved to voice inbox'); }
   }
