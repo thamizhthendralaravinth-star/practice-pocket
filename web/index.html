@@ -576,7 +576,17 @@ function saveMeta(){ store.set(META_K, JSON.stringify(meta)); }
 let meta = loadMeta();
 const NAME = { get me(){ return (meta.names&&meta.names.me) || (CFG.names&&CFG.names.me) || 'Profile 1'; }, get husband(){ return (meta.names&&meta.names.husband) || (CFG.names&&CFG.names.husband) || 'Profile 2'; } };
 // Labels are relative to whoever is looking: in her profile she is "Me" and he is "My husband"; in his, he is "Me" and she is "My wife". Together shows both names.
-function rel(k){ const v = (typeof S !== 'undefined' && S.profile) || 'me'; if (v === 'together') return NAME[k]; if (k === v) return 'Me'; return k === 'husband' ? 'My husband' : 'My wife'; }
+// Each phone belongs to one person (meta.owner). Labels are relative to that owner: on her phone she is "Me" and he is "My husband"; on his phone he is "Me" and she is "My wife".
+const OWNER = () => meta.owner || 'me';
+function rel(k){ const o = meta.owner; if (!o) return NAME[k]; if (k === o) return 'Me'; return k === 'husband' ? 'My husband' : 'My wife'; }
+/* remembered key: kept in the browser's protected key store (cannot be read out), so the owner is not asked for the pattern every time */
+const kdb = {
+  open(){ return new Promise((res, rej) => { try { const r = indexedDB.open('mylife-keys', 1); r.onupgradeneeded = () => r.result.createObjectStore('k'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); } catch(e){ rej(e); } }); },
+  async get(id){ try { const db = await this.open(); return await new Promise(res => { const q = db.transaction('k').objectStore('k').get(id); q.onsuccess = () => res(q.result || null); q.onerror = () => res(null); }); } catch(e){ return null; } },
+  async set(id, v){ try { const db = await this.open(); return await new Promise(res => { const t = db.transaction('k', 'readwrite'); t.objectStore('k').put(v, id); t.oncomplete = () => res(true); t.onerror = () => res(false); }); } catch(e){ return false; } },
+  async del(id){ try { const db = await this.open(); return await new Promise(res => { const t = db.transaction('k', 'readwrite'); t.objectStore('k').delete(id); t.oncomplete = () => res(true); t.onerror = () => res(false); }); } catch(e){ return false; } }
+};
+const rememberKey = key => { if (!meta.askEvery) kdb.set(OWNER(), key); };
 const NM = { get me(){ return rel('me'); }, get husband(){ return rel('husband'); } };
 const poss = k => { const l = rel(k); return l === 'Me' ? 'your' : l.startsWith('My ') ? 'your ' + l.slice(3) + "'s" : l + "'s"; };
 
@@ -595,11 +605,14 @@ const S = {
 };
 
 let saveTimer = null;
+const OWNED = ['events','todos','income','expenses'];
+function stampOwners(fallback){ const o = fallback || (S.profile === 'together' ? 'both' : S.profile); OWNED.forEach(k => (S.data[k]||[]).forEach(x => { if (!x.owner) x.owner = o; })); }
+const normData = data => Object.assign(blank(), data, { settings: Object.assign(blank().settings, data.settings||{}) });
 function persist(){
   clearTimeout(saveTimer);
   saveTimer = setTimeout(async () => {
     if (!S.key || !S.data) return;
-    try { store.set(dataK(S.profile), await seal(S.key, S.data)); } catch(e){ toast('Could not save. Try again.'); }
+    stampOwners(); try { store.set(dataK(OWNER()), await seal(S.key, S.data)); } catch(e){ toast('Could not save. Try again.'); }
   }, 120);
 }
 
@@ -608,11 +621,12 @@ function lockNow(reason){
   S.key = null; S.data = null; S.unlocked = false; S.idsOpen = 0; S.idsShow = 0; if (S.sub.docs === 'ids') S.sub.docs = null; S.cap = null; S.docDraft = null; S.xp = null;
   openLock(S.profile, reason);
 }
-function openLock(profile, reason){
-  const p = meta.profiles[profile];
-  S.lock = { profile, mode: p ? 'unlock' : 'setup-choose', type: 'pattern', entry: '', first: '', msg: reason || '', err: '' };
-  render();
+function newLock(reason){
+  const o = meta.owner;
+  return o ? { profile:o, mode: meta.profiles[o] ? 'unlock' : 'setup-enter', type:'pattern', entry:'', first:'', msg: reason || '', err:'' }
+           : { profile:'me', mode:'owner', type:'pattern', entry:'', first:'', msg:'', err:'' };
 }
+function openLock(_profile, reason){ S.lock = newLock(reason); render(); }
 async function finishSetup(profile, type, secret){
   const salt = crypto.getRandomValues(new Uint8Array(16));
   meta.profiles[profile] = { type, salt: b64(salt), fails: 0, until: 0 };
@@ -620,6 +634,7 @@ async function finishSetup(profile, type, secret){
   const key = await deriveKey(profile + ':' + secret, salt);
   const data = blank();
   store.set(dataK(profile), await seal(key, data));
+  rememberKey(key);
   enter(profile, key, data);
 }
 async function tryUnlock(profile, secret){
@@ -631,7 +646,8 @@ async function tryUnlock(profile, secret){
     const data = await unseal(key, store.get(dataK(profile)));
     p.fails = 0; p.until = 0; meta.last = profile; saveMeta();
     if (S.lock && S.lock.verify) { const cb = S.lock.onOk; S.lock = null; cb && cb(); render(); return; }
-    enter(profile, key, Object.assign(blank(), data, { settings: Object.assign(blank().settings, data.settings||{}) }));
+    rememberKey(key);
+    enter(profile, key, normData(data));
   } catch(e){
     p.fails = (p.fails||0) + 1;
     if (p.fails >= 5) { p.until = now + Math.min(300, 30 * Math.pow(2, p.fails-5)) * 1000; }
@@ -641,7 +657,8 @@ async function tryUnlock(profile, secret){
   }
 }
 function enter(profile, key, data){
-  S.profile = profile; S.key = key; S.data = data; S.unlocked = true; S.lock = null; S.sheet = null;
+  S.profile = (meta.last && ['me','husband','together'].includes(meta.last)) ? meta.last : profile; S.key = key; S.data = data;
+  stampOwners(OWNER()); S.unlocked = true; S.lock = null; S.sheet = null;
   document.body.classList.toggle('names-hidden', !!data.settings.hideNames);
   bumpActivity(); render();
 }
@@ -651,13 +668,13 @@ let lastAct = Date.now(), hiddenAt = 0;
 function bumpActivity(){ lastAct = Date.now(); }
 ['pointerdown','keydown','touchstart','wheel'].forEach(e => addEventListener(e, bumpActivity, {passive:true}));
 setInterval(() => {
-  if (!S.unlocked) return;
+  if (!S.unlocked || !meta.askEvery) return;
   const mins = (S.data && S.data.settings.autoLock) || 3;
   if (Date.now() - lastAct > mins * 60000) lockNow('Locked after ' + mins + ' minutes of no use.');
 }, 5000);
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) hiddenAt = Date.now();
-  else if (S.unlocked && hiddenAt && Date.now() - hiddenAt > 60000) lockNow('Locked while the app was in the background.');
+  else if (meta.askEvery && S.unlocked && hiddenAt && Date.now() - hiddenAt > 60000) lockNow('Locked while the app was in the background.');
 });
 
 /* ================= UI bits ================= */
@@ -670,7 +687,8 @@ function toast(msg){
 }
 const empty = (ill, title, text, act) => `<div class="empty">${il(ill)}<h3>${esc(title)}</h3><p>${esc(text)}</p>${act||''}</div>`;
 const pname = (name) => !name ? '' : (S.data.settings.hideNames ? initials(name) : esc(name));
-const D = () => S.data;
+const inView = x => S.profile === 'together' || !x.owner || x.owner === S.profile || x.owner === 'both';
+const D = () => { const d = S.data; if (!d || S.profile === 'together') return d; const v = Object.assign({}, d); OWNED.forEach(k => v[k] = (d[k]||[]).filter(inView)); return v; };
 const hospName = id => (D().hospitals.find(h => h.id === id) || {}).name || '';
 
 function header(title, sub){
@@ -1118,12 +1136,12 @@ function answer(q){
 }
 
 function pSecurity(){
-  const s = D().settings, p = meta.profiles[S.profile];
+  const s = D().settings, p = meta.profiles[OWNER()];
   const li = (ok, t, sub) => `<div class="secure-li"><span class="s ${ok?'ok':'todo'}">${ic(ok?'check':'bell')}</span><div><div style="font-weight:500">${t}</div><div class="small muted">${sub}</div></div></div>`;
   const list = `<div class="card"><h2 style="font-size:15px;margin-bottom:6px">Security checklist</h2>
-    ${li(true,`Locked with a ${p.type==='pin'?'PIN':'pattern'}`, 'Each profile has its own pattern. Nobody can open a profile without its pattern.')}
-    ${li(true,`Locks itself after ${s.autoLock} minute${s.autoLock===1?'':'s'}`,'It also locks if the app sits in the background for more than a minute.')}
-    ${li(CRYPTO_OK,'Your data is scrambled on this device', CRYPTO_OK?'Everything is encrypted (AES-256). The key comes from your pattern and is never saved.':'This browser cannot encrypt. Use Safari or Chrome.')}
+    ${li(true,`This phone belongs to ${esc(NAME[OWNER()])}`, 'It opens with your own pattern. Switching between Me, ' + esc(NM[OWNER()==='me'?'husband':'me']) + ' and Together never asks again.')}
+    ${li(true, meta.askEvery ? `Asks for your pattern each time, and locks after ${s.autoLock} minute${s.autoLock===1?'':'s'}` : 'Remembers you on this phone', meta.askEvery ? 'It also locks if the app sits in the background for more than a minute.' : 'You drew your pattern once. Your phone lock (Face ID, fingerprint or passcode) protects the app after that.')}
+    ${li(CRYPTO_OK,'Your data is scrambled on this device', CRYPTO_OK?'Everything is encrypted (AES-256). The key comes from your pattern and stays in the phone\'s protected key store.':'This browser cannot encrypt. Use Safari or Chrome.')}
     ${li(true,'Wrong tries are slowed down','After 5 wrong tries the app pauses before you can try again.')}
     ${li(true,'Bank numbers are masked','Only the bank name and last 4 digits are kept.')}
     ${li(true,'ID documents have an extra lock','PAN, Aadhaar and other IDs open only after you draw your pattern again, and stay blurred until you tap Show.')}
@@ -1134,12 +1152,13 @@ function pSecurity(){
     ${li(false,'Use a phone screen lock','Face ID, fingerprint or a phone passcode adds a second wall.')}
     </div>`;
   const ctl = `<div class="card stack"><h2 style="font-size:15px">Lock settings</h2>
-    <div class="field"><label for="al">Auto-lock after</label><select class="input" id="al" data-act="autolock">${[1,3,5,10].map(m => `<option value="${m}" ${s.autoLock===m?'selected':''}>${m} minute${m===1?'':'s'}</option>`).join('')}</select></div>
+    <div class="row between"><span>Ask for my pattern every time I open the app<div class="small muted">Off: this phone remembers you. ID documents still ask.</div></span><button class="toggle ${meta.askEvery?'on':''}" data-act="ask-every" aria-pressed="${!!meta.askEvery}" aria-label="Ask for my pattern every time"></button></div>
+    <div class="field" ${meta.askEvery?'':'hidden'}><label for="al">Auto-lock after</label><select class="input" id="al" data-act="autolock">${[1,3,5,10].map(m => `<option value="${m}" ${s.autoLock===m?'selected':''}>${m} minute${m===1?'':'s'}</option>`).join('')}</select></div>
     <div class="row between"><span>Hide patient names</span><button class="toggle ${s.hideNames?'on':''}" data-act="names" aria-pressed="${s.hideNames}" aria-label="Hide patient names"></button></div>
-    ${S.profile!=='together'?`<form class="row" data-form="pname"><input class="input" id="pn-v" name="v" maxlength="30" value="${esc(PROFILES[S.profile].name)}" aria-label="Profile name" style="height:40px"><button class="btn sm" type="submit">Rename</button></form>`:''}
+    ${S.profile!=='together'?`<form class="row" data-form="pname"><input class="input" id="pn-v" name="v" maxlength="30" value="${esc(PROFILES[S.profile].name)}" aria-label="Name for ${esc(PROFILES[S.profile].label)}" style="height:40px"><button class="btn sm" type="submit">Rename</button></form>`:''}
     <button class="btn block" data-act="lock-now">${ic('lock')} Lock now</button>
     <button class="btn block ghost" data-act="change-lock">Change ${p.type==='pin'?'PIN':'pattern'}</button>
-    <button class="btn block ghost" data-act="wipe">${ic('trash')} Erase this profile from this device</button>
+    <button class="btn block ghost" data-act="wipe">${ic('trash')} Erase everything on this phone</button>
     <p class="small muted" style="margin:0">If you forget your pattern, the data cannot be opened by anyone, including us. In the full version, your Google Drive backup will let you restore it.</p></div>`;
   const banner = !store.ok ? `<div class="banner">This preview cannot save to the device, so entries disappear when you close it. The installed app saves them.</div>` : '';
   if (MODE === 'laptop') return `${header('Security','How your data is protected')}${banner}<div class="cols two">${list}${ctl}</div>`;
@@ -1149,7 +1168,7 @@ function pSecurity(){
 function pMore(){
   const items = [['todos','To-dos','il-clipboard','Your full list'],['docs','Documents','il-camera','Bills and IDs, locked'],['clinics','Clinics','il-hospital','Hospitals and folders'],['reports','Reports','il-chart','Weekly and monthly'],['security','Security','il-lock','Lock and privacy']];
   return `${header('More')}<div class="menu-grid">${items.map(([p,l,i,s]) => `<button data-act="go" data-p="${p}">${il(i)}<b style="font-weight:600">${l}</b><span class="small muted">${s}</span></button>`).join('')}</div>
-    <div class="card row" style="gap:12px">${il('il-family',90,72)}<div class="grow"><b style="font-weight:500">Switch profile</b><p class="small muted" style="margin:2px 0 8px">${S.profile==='husband'?'Me, My wife':'Me, My husband'} or Together. Each one has its own lock.</p><button class="btn sm" data-act="profiles">Switch</button></div></div>`;
+    <div class="card row" style="gap:12px">${il('il-family',90,72)}<div class="grow"><b style="font-weight:500">Whose entries to show</b><p class="small muted" style="margin:2px 0 8px">Me, ${esc(NM[OWNER()==='me'?'husband':'me'])} or Together. No extra pattern needed.</p><button class="btn sm" data-act="profiles">Change view</button></div></div>`;
 }
 
 /* ================= desktop layout (laptop only) ================= */
@@ -1165,7 +1184,7 @@ function lpHeader(title, sub){
   const todos = D().todos.filter(x => !x.done && (!x.date || x.date <= t)).length;
   const dues = upcomingDue(7).length;
   const summary = sub || `${cases} ${cases===1?'case':'cases'} today, ${todos} ${todos===1?'to-do':'to-dos'} due, and ${dues} ${dues===1?'bill':'bills'} due this week.`;
-  const seg = [['together','Together'],['me',NM.me],['husband',NM.husband]].map(([k,l]) => `<button class="${S.profile===k?'on':''}" data-act="switch" data-p="${k}"><span class="ini">${PROFILES[k].short.length>2?'TA':PROFILES[k].short}</span>${l}</button>`).join('');
+  const seg = [[OWNER(), 'Me'], [OWNER()==='me'?'husband':'me', NM[OWNER()==='me'?'husband':'me']], ['together','Together']].map(([k,l]) => `<button class="${S.profile===k?'on':''}" data-act="switch" data-p="${k}" title="${esc(PROFILES[k].name)}"><span class="ini">${PROFILES[k].short.length>2?'TA':PROFILES[k].short}</span>${l}${k!=='together'?`<span style="opacity:.65;font-weight:400">· ${esc(PROFILES[k].name)}</span>`:''}</button>`).join('');
   return `<div class="lp-top">
     <div class="grow"><div class="eyebrow">${dayName} · ${d.getDate()} ${MON[d.getMonth()]} ${d.getFullYear()}</div>
       <h1>${esc(title || greet + ', Doctor')}</h1><p class="lp-sum">${esc(summary)}</p></div>
@@ -1411,8 +1430,9 @@ function moneySheet(w, pre){
   sheet(t, `<form class="stack" data-form="money" data-w="${w}">${inner}<button class="btn block" type="submit">Save</button></form>`);
 }
 function profileSheet(){
-  sheet('Switch profile', `<div class="row" style="justify-content:center">${il('il-family',150,120)}</div><div class="stack">${Object.entries(PROFILES).map(([k,p]) => `<button class="card row" style="text-align:left;${k===S.profile?'outline:2px solid var(--ink)':''}" data-act="switch" data-p="${k}"><span class="avatar" style="background:var(--sage-l)">${p.short.length>2?'TA':p.short}</span><div class="grow"><b style="font-weight:600">${esc(p.label)}</b>${p.name!==p.label?` <span class="small muted">· ${esc(p.name)}</span>`:''}<div class="small muted">${meta.profiles[k]?'Locked with a '+(meta.profiles[k].type==='pin'?'PIN':'pattern'):'Set a lock the first time you open it'}</div></div>${k===S.profile?'<span class="chip dark">Open</span>':ic('lock')}</button>`).join('')}</div>
-    <p class="small muted" style="margin:0;text-align:center">Each profile is locked separately. A profile opens only with its own pattern.</p>`);
+  const order = [OWNER(), OWNER()==='me'?'husband':'me', 'together'];
+  sheet('Whose entries to show', `<div class="row" style="justify-content:center">${il('il-family',150,120)}</div><div class="stack">${order.map(k => { const p = PROFILES[k]; return `<button class="card row" style="text-align:left;${k===S.profile?'outline:2px solid var(--ink)':''}" data-act="switch" data-p="${k}"><span class="avatar" style="background:var(--sage-l)">${p.short.length>2?'TA':p.short}</span><div class="grow"><b style="font-weight:600">${esc(p.label)}</b>${k!=='together'?` <span class="small muted">· ${esc(p.name)}</span>`:''}<div class="small muted">${k==='together'?'Both of you, all entries':k===OWNER()?'Your own entries':'Your partner\'s entries'}</div></div>${k===S.profile?'<span class="chip dark">Showing</span>':''}</button>`; }).join('')}</div>
+    <p class="small muted" style="margin:0;text-align:center">This phone belongs to ${esc(NAME[OWNER()])} and opens with that pattern only. Changing the view never asks for a pattern.</p>`);
 }
 function voiceSheet(){ captureSheet(S.capMode || 'voice'); }
 function captureSheet(mode){
@@ -1457,7 +1477,7 @@ function docSheet(){
 }
 function verifyThen(msg, ok){
   S.sheet = null;
-  S.lock = {profile:S.profile, mode:'unlock', type:'pattern', entry:'', first:'', msg, err:'', verify:true, onOk:ok};
+  S.lock = {profile:OWNER(), mode:'unlock', type:'pattern', entry:'', first:'', msg, err:'', verify:true, onOk:ok};
   render();
 }
 function pDocs(){
@@ -1498,6 +1518,17 @@ function lockScreen(){
   const L = S.lock, pr = PROFILES[L.profile];
   if (!CRYPTO_OK) return `<div class="lock"><div class="lockbox">${il('il-lock')}<h2>Please open this in Safari or Chrome</h2><p class="muted">This browser cannot encrypt your data, so the app will not store anything here.</p></div></div>`;
   let title, sub, pad;
+  if (L.mode === 'owner') {
+    const nv = k => esc(NAME[k].startsWith('Profile ') ? '' : NAME[k]);
+    return `<div class="lock"><div class="lockbox">${il('il-family',150,120)}
+      <h2 style="font-size:22px">Whose phone is this?</h2>
+      <p class="muted" style="margin:0">Choose once. This phone then opens as yours, with your own pattern. Your partner's entries show as "My husband" or "My wife".</p>
+      <div class="field" style="width:100%;text-align:left"><label for="lk-n-me">Wife's name</label><input class="input" id="lk-n-me" maxlength="30" value="${nv('me')}" placeholder="For example: Dr. Name" autocomplete="off"></div>
+      <div class="field" style="width:100%;text-align:left"><label for="lk-n-husband">Husband's name</label><input class="input" id="lk-n-husband" maxlength="30" value="${nv('husband')}" placeholder="For example: Dr. Name" autocomplete="off"></div>
+      <button class="btn block" data-act="lk-owner" data-o="me">This is the wife's phone</button>
+      <button class="btn block ghost" data-act="lk-owner" data-o="husband">This is the husband's phone</button>
+      ${!store.ok?'<div class="banner">This preview cannot save to the device. Entries will clear when you close it.</div>':''}</div></div>`;
+  }
   if (L.mode === 'setup-choose') {
     return `<div class="lock"><div class="lockbox">${il(L.profile==='me'?'il-doctor':'il-lock')}
       <h2 style="font-size:22px">${L.profile==='me'?'Welcome to My Life':'Set a lock for '+esc(pr.name)}</h2>
@@ -1509,14 +1540,14 @@ function lockScreen(){
   }
   const setup = L.mode.startsWith('setup');
   const confirm = L.mode === 'setup-confirm';
-  title = setup ? (confirm ? 'Draw it again' : 'Draw a pattern') : L.verify ? 'Confirm it is you' : `Unlock ${pr.name}`;
-  sub = setup ? (L.type==='pattern'?'Tap at least 4 dots in order, then Done.':'Avoid easy ones like 123456 or your birthday.') : (L.msg || (L.type==='pin'?'Enter your PIN':'Tap your pattern, then Done'));
+  title = setup ? (confirm ? 'Draw it again' : `${pr.name}, draw your pattern`) : L.verify ? 'Confirm it is you' : `Unlock ${pr.name}`;
+  sub = setup ? (L.type==='pattern'?(confirm?'Tap the same dots again, then Done.':'You set this only once. Tap at least 4 dots in order, then Done.'):'Avoid easy ones like 123456 or your birthday.') : (L.msg || (L.type==='pin'?'Enter your PIN':'Tap your pattern, then Done'));
   if (L.type === 'pin') {
     pad = `<div class="dots ${L.shake?'shake':''}">${Array.from({length:6}, (_, i) => `<i class="${i<L.entry.length?'f':''}"></i>`).join('')}</div>
       <div class="keys">${[1,2,3,4,5,6,7,8,9].map(n => `<button data-act="key" data-k="${n}">${n}</button>`).join('')}<button class="txt" data-act="lk-switch">${setup?'':'Profiles'}</button><button data-act="key" data-k="0">0</button><button class="txt" data-act="key" data-k="del" aria-label="Delete">${ic('back')}</button></div>`;
   } else {
     pad = `<div class="pattern ${L.shake?'shake':''}">${Array.from({length:9}, (_, i) => { const pos = L.entry.split('').indexOf(String(i+1)); return `<button class="${pos>=0?'sel':''}" data-act="pt" data-k="${i+1}" aria-label="Dot ${i+1}">${pos>=0?pos+1:''}</button>`; }).join('')}</div>
-      <div class="row"><button class="btn ghost sm" data-act="pt-clear">Clear</button><button class="btn sm" data-act="pt-done">Done</button></div>${L.verify?'<button class="link" data-act="lk-verify-cancel">Cancel</button>':setup?'':'<button class="link" data-act="lk-switch">Profiles</button>'}`;
+      <div class="row"><button class="btn ghost sm" data-act="pt-clear">Clear</button><button class="btn sm" data-act="pt-done">Done</button></div>${L.verify?'<button class="link" data-act="lk-verify-cancel">Cancel</button>':''}`;
   }
   return `<div class="lock"><div class="lockbox">${il('il-lock',120,96)}<div class="avatar" style="width:48px;height:48px">${pr.short.length>2?'TA':pr.short}</div><h2 style="font-size:20px">${esc(title)}</h2><p class="muted small" style="margin:0">${esc(sub)}</p>${L.err?`<p class="small" style="margin:0;color:var(--bad)">${esc(L.err)}</p>`:''}${pad}</div></div>`;
 }
@@ -1534,9 +1565,9 @@ async function lockInput(val){
 }
 async function changeLock(type, secret){
   const salt = crypto.getRandomValues(new Uint8Array(16));
-  const key = await deriveKey(S.profile + ':' + secret, salt);
-  meta.profiles[S.profile] = {type, salt: b64(salt), fails:0, until:0}; saveMeta();
-  S.key = key; S.lock = null; store.set(dataK(S.profile), await seal(key, S.data));
+  const o = OWNER(), key = await deriveKey(o + ':' + secret, salt);
+  meta.profiles[o] = {type, salt: b64(salt), fails:0, until:0}; saveMeta();
+  S.key = key; S.lock = null; store.set(dataK(o), await seal(key, S.data)); rememberKey(key);
   render(); toast('Lock changed');
 }
 
@@ -1572,7 +1603,7 @@ function render(){
   }
   if (keepFocus) { const el = document.getElementById(keepFocus); if (el && el.focus) { el.focus(); try { if (caret != null) el.setSelectionRange(caret, caret); } catch(e){} } }
 }
-function openLockQuiet(){ const p = meta.profiles[S.profile]; S.lock = {profile:S.profile, mode: p?'unlock':'setup-choose', type:'pattern', entry:'', first:'', msg:'', err:''}; }
+function openLockQuiet(){ S.lock = newLock(); }
 
 /* ================= events ================= */
 document.addEventListener('click', async ev => {
@@ -1582,6 +1613,11 @@ document.addEventListener('click', async ev => {
   if (S.lock) {
     const L = S.lock;
     if (a === 'lk-type') { const ni = document.getElementById('lk-name'); if (ni) { const nv = ni.value.trim(); if (!nv) { toast('Type a name for this profile'); ni.focus(); return; } meta.names = Object.assign({}, meta.names, {[L.profile]: nv}); saveMeta(); } L.type = el.dataset.t; L.mode = 'setup-enter'; L.entry=''; render(); }
+    else if (a === 'lk-owner') {
+      const w = document.getElementById('lk-n-me').value.trim(), h = document.getElementById('lk-n-husband').value.trim();
+      if (!w || !h) { toast('Type both names first'); (w ? document.getElementById('lk-n-husband') : document.getElementById('lk-n-me')).focus(); return; }
+      const o = el.dataset.o; meta.names = Object.assign({}, meta.names, {me:w, husband:h}); meta.owner = o; meta.last = o; saveMeta(); S.profile = o; S.lock = newLock(); render();
+    }
     else if (a === 'lk-verify-cancel') { S.lock = null; render(); }
     else if (a === 'lk-cancel') { const back = meta.last && meta.profiles[meta.last] ? meta.last : null; if (L.change) { S.lock = null; render(); } else if (back && back !== L.profile) { S.profile = back; openLock(back); } else render(); }
     else if (a === 'lk-switch') { if (!L.mode.startsWith('setup')) { const order = ['me','husband','together']; const nx = order[(order.indexOf(L.profile)+1)%3]; S.profile = nx; openLock(nx); } }
@@ -1598,11 +1634,12 @@ document.addEventListener('click', async ev => {
     case 'area': S.areaFilter = el.dataset.k ? (S.areaFilter===el.dataset.k?null:el.dataset.k) : null; render(); break;
     case 'names': d.settings.hideNames = !d.settings.hideNames; persist(); render(); toast(d.settings.hideNames?'Patient names hidden':'Patient names shown'); break;
     case 'profiles': profileSheet(); break;
-    case 'switch': if (el.dataset.p === S.profile) { closeSheet(); break; } await saveNow(); S.key=null; S.data=null; S.unlocked=false; S.sheet=null; S.profile = el.dataset.p; openLock(el.dataset.p); break;
-    case 'lock-now': await saveNow(); lockNow('Locked. Enter your ' + (meta.profiles[S.profile].type==='pin'?'PIN':'pattern') + ' to open.'); break;
+    case 'switch': S.profile = el.dataset.p; meta.last = S.profile; saveMeta(); S.sheet = null; render(); toast('Showing ' + (S.profile==='together' ? 'both of you' : PROFILES[S.profile].label === 'Me' ? 'your entries' : PROFILES[S.profile].name)); break;
+    case 'ask-every': meta.askEvery = !meta.askEvery; saveMeta(); if (meta.askEvery) kdb.del(OWNER()); else kdb.set(OWNER(), S.key); render(); toast(meta.askEvery ? 'The app will ask for your pattern each time' : 'This phone remembers you now'); break;
+    case 'lock-now': await saveNow(); lockNow('Locked. Draw your pattern to open.'); break;
     case 'change-lock': S.lock = {profile:S.profile, mode:'setup-enter', type:'pattern', entry:'', first:'', change:true, msg:'', err:''}; render(); break;
-    case 'wipe': confirmSheet('Erase this profile?', 'This removes every entry in the '+PROFILES[S.profile].name+' profile from this device. It cannot be undone.', 'wipe-yes', '', 'Erase'); break;
-    case 'wipe-yes': store.del(dataK(S.profile)); delete meta.profiles[S.profile]; saveMeta(); S.key=null; S.data=null; S.unlocked=false; S.sheet=null; openLock(S.profile); break;
+    case 'wipe': confirmSheet('Erase everything on this phone?', 'This removes every entry saved on this device. It cannot be undone.', 'wipe-yes', '', 'Erase'); break;
+    case 'wipe-yes': store.del(dataK(OWNER())); delete meta.profiles[OWNER()]; kdb.del(OWNER()); saveMeta(); S.key=null; S.data=null; S.unlocked=false; S.sheet=null; openLock(); break;
     case 'close': closeSheet(); break;
     case 'scrim': closeSheet(); break;
     case 'voice': voiceSheet(); break;
@@ -1758,7 +1795,7 @@ document.addEventListener('submit', ev => {
 });
 function curHosp(){ const hs = S.data.hospitals; return S.sub.hosp && hs.find(h => h.id === S.sub.hosp) ? S.sub.hosp : (hs[0]||{}).id; }
 function addFolder(n){ const h = curHosp(); if (!h || !n) return; (S.data.folders[h] = S.data.folders[h] || []).push({id:uid('fo'), name:n, items:[]}); persist(); render(); toast('Folder added'); }
-async function saveNow(){ clearTimeout(saveTimer); if (S.key && S.data) { try { store.set(dataK(S.profile), await seal(S.key, S.data)); } catch(e){} } }
+async function saveNow(){ clearTimeout(saveTimer); if (S.key && S.data) { stampOwners(); try { store.set(dataK(OWNER()), await seal(S.key, S.data)); } catch(e){} } }
 function startListening(btn, target){
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition; if (!SR) return;
   try {
@@ -1777,7 +1814,13 @@ window.addEventListener('pagehide', saveNow);
 if ('serviceWorker' in navigator && location.protocol === 'https:' && /practice-pocket/.test(document.documentElement.dataset.pwa||'')) {
   navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
-render();
+(async () => {
+  const o = meta.owner;
+  if (o && meta.profiles[o] && !meta.askEvery && CRYPTO_OK) {
+    try { const key = await kdb.get(o), blob = store.get(dataK(o)); if (key && blob) { enter(o, key, normData(await unseal(key, blob))); return; } } catch(e){}
+  }
+  render();
+})();
 })();
 </script>
 </body></html>
