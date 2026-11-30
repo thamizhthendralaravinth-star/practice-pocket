@@ -523,7 +523,7 @@ function guessArea(text){
   const GEN = /^(hospital|hospitals|clinic|clinics|multispeciality|multi|speciality|specialty|the|and|centre|center|care|health|poly|polyclinic|ivf|women|bone|nursing|home)$/;
   for (const h of ((S.data && S.data.hospitals) || [])) {
     const words = String(h.name || '').toLowerCase().split(/[^a-z0-9]+/).filter(w => w.length >= 3 && !GEN.test(w));
-    if (words.length && words.some(w => s.includes(' ' + w + ' '))) return {area:'clinics', hosp:h.id};
+    if (words.length && words.some(w => s.includes(' ' + w + ' '))) return {area:isOwn(h) ? 'clinics' : 'professional', hosp:h.id};
   }
   if (/ (clinic|opd|op|ward|pharmacy|staff|nurse|nurses|reception|receptionist|rani|stock|medicine|medicines) /.test(s)) return {area:'clinics', hosp:''};
   if (/ (patient|patients|case|cases|surgery|lscs|scan|usg|report|reports|lab|labs|journal|conference|cme|paper|consult|consultation|ot|theatre|hysterectomy|tlh|delivery|iui|follow|discharge|biopsy|pap|anc|referral|prescription|certificate|lecture|talk|webinar|fogsi) /.test(s)) return {area:'professional', hosp:''};
@@ -531,7 +531,9 @@ function guessArea(text){
   if (/ (gym|walk|yoga|exercise|dentist|salon|parlour|parlor|birthday|anniversary|friend|friends|shopping|dress|saree|tailor|bank|insurance|tax|itr|passport|licence|license|book|movie|trip|travel|temple) /.test(s)) return {area:'personal', hosp:''};
   return {area:'', hosp:''};
 }
-function todoArea(title, area, hosp){ if (hosp) return {area:'clinics', hosp}; if (area && area !== 'none') return {area, hosp:''}; return guessArea(title); }
+const isOwn = h => !!h && (h.kind === 'Own clinic' || /\brani\b/i.test(h.name || ''));
+const hospArea = id => isOwn(((S.data && S.data.hospitals) || []).find(h => h.id === id)) ? 'clinics' : 'professional';
+function todoArea(title, area, hosp){ if (hosp) return {area:hospArea(hosp), hosp}; if (area && area !== 'none') return {area, hosp:''}; return guessArea(title); }
 function rollOver(){
   if (!S.data || !S.key) return 0;
   const T = today(); let n = 0;
@@ -752,7 +754,7 @@ setInterval(() => { if (S.unlocked && !document.hidden) syncNow(); }, 30000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(() => syncNow(), 800); });
 addEventListener('online', () => syncNow());
 
-const APP_V = '18';
+const APP_V = '19';
 function syncCard(){
   const cfg = syncCfg(), st = (S.data._sync || {}), other = NM[OWNER()==='me'?'husband':'me'];
   if (!cfg) return `<div class="card stack"><div class="row" style="gap:12px">${il('il-family',90,72)}<div class="grow"><h2 style="font-size:15px">Share with ${esc(other.toLowerCase())}'s phone</h2><p class="small muted" style="margin:2px 0 0">Both phones show the same entries, through a Google Sheet that only you own. It takes about 5 minutes, once.</p></div></div>
@@ -1076,7 +1078,7 @@ function pTodos(){
   const F = S.tf = S.tf || {status:'today', area:null, hosp:null, who:'all'};
   let base = D().todos;
   if (S.profile === 'together' && F.who !== 'all') base = base.filter(x => x.owner === F.who || x.owner === 'both');
-  const byArea = base.filter(x => areaMatch(x, F.area) && (F.area !== 'clinics' || !F.hosp || x.hosp === F.hosp));
+  const byArea = base.filter(x => areaMatch(x, F.area) && (!F.hosp || x.hosp === F.hosp));
   const over = x => !x.done && ((x.orig && x.orig < T) || (x.date && x.date < T));
   const ST = [['today', 'Today', x => !x.done && (!x.date || x.date <= T)], ['overdue', 'Overdue', over], ['upcoming', 'Upcoming', x => !x.done && x.date && x.date > T], ['all', 'All open', x => !x.done], ['done', 'Done', x => x.done]];
   const stF = (ST.find(s => s[0] === F.status) || ST[0])[2];
@@ -1086,7 +1088,8 @@ function pTodos(){
   const statusRow = `<div class="pills">${ST.map(([k, l, f]) => `<button class="pill ${F.status===k?'on':''}" data-act="tf" data-k="status" data-v="${k}">${l} · ${byArea.filter(f).length}</button>`).join('')}</div>`;
   const areaRow = `<div class="row wrap" style="gap:6px;margin:8px 0">${chip('area', '', 'All areas', !F.area)}${AREAS_F.map(a => chip('area', a.k, ic(a.icon) + ' ' + a.label, F.area === a.k, openN(a.k))).join('')}</div>`;
   const hs = D().hospitals || [];
-  const hospRow = F.area === 'clinics' && hs.length ? `<div class="row wrap" style="gap:6px;margin:0 0 8px;padding-left:10px;border-left:2px solid var(--line)">${chip('hosp', '', 'All clinics', !F.hosp)}${hs.map(h => chip('hosp', h.id, esc(h.name), F.hosp === h.id, base.filter(x => !x.done && x.hosp === h.id).length)).join('')}</div>` : '';
+  const hsA = hs.filter(h => F.area === 'clinics' ? isOwn(h) : !isOwn(h));
+  const hospRow = (F.area === 'clinics' || F.area === 'professional') && hsA.length ? `<div class="row wrap" style="gap:6px;margin:0 0 8px;padding-left:10px;border-left:2px solid var(--line)">${chip('hosp', '', F.area === 'clinics' ? 'All my clinics' : 'All hospitals', !F.hosp)}${hsA.map(h => chip('hosp', h.id, esc(h.name), F.hosp === h.id, base.filter(x => !x.done && x.hosp === h.id).length)).join('')}</div>` : '';
   const whoRow = S.profile === 'together' ? `<div class="row wrap" style="gap:6px;margin:0 0 8px">${chip('who', 'all', 'Everyone', F.who === 'all')}${['me', 'husband'].map(o => chip('who', o, esc(o === OWNER() ? 'Me' : NM[o]), F.who === o)).join('')}</div>` : '';
   const filters = `<div>${statusRow}${areaRow}${hospRow}${whoRow}</div>`;
   const add = `<details class="card"><summary style="cursor:pointer;font-weight:600">${ic('plus')} Add a to-do with date, area and clinic</summary><div style="margin-top:10px">${todoForm()}</div></details>`;
@@ -1663,7 +1666,7 @@ function eventSheet(prefill){
     <div class="row wrap">${fld('ev-date','<span data-lbl>Starts</span>',`<input class="input" type="date" id="ev-date" name="date" required value="${prefill.date||S.sel}">`)}<div class="field" data-timed><label for="ev-time">Start time</label><input class="input" type="time" id="ev-time" name="time" value="${prefill.time||''}"></div></div>
     <div class="row wrap" data-end data-f="end">${fld('ev-enddate','Ends on <span class="muted">(optional)</span>',`<input class="input" type="date" id="ev-enddate" name="enddate">`)}<div class="field" data-timed><label for="ev-endtime">End time</label><input class="input" type="time" id="ev-endtime" name="endtime"></div></div>
     <p class="small muted" style="margin:-4px 0 0" data-end data-f="end">Leave the end date empty if it finishes the same day. If the end time is earlier than the start, it is saved as overnight.</p>
-    <div data-show="case op duty" data-f="hosp">${fld('ev-hosp','Hospital or clinic',`<select class="input" id="ev-hosp" name="hosp" data-act="hosp-pick">${hospPickOpts(prefill.hosp)}</select>`)}
+    <div data-show="case op duty task" data-f="hosp">${fld('ev-hosp','Hospital or clinic',`<select class="input" id="ev-hosp" name="hosp" data-act="hosp-pick">${hospPickOpts(prefill.hosp)}</select>`)}
     <div class="field" id="ev-newhosp-wrap" hidden><label for="ev-newhosp">New hospital name</label><input class="input" id="ev-newhosp" name="newhosp" maxlength="60" placeholder="For example: Kauvery Hospital"></div></div>
     <div data-show="event" data-f="place">${fld('ev-place','Where <span class="muted">(optional)</span>',`<input class="input" id="ev-place" name="place" maxlength="60" placeholder="For example: home, school, Chennai">`)}</div>
     <div data-show="case">${fld('ev-patient','Patient name (optional)',`<input class="input" id="ev-patient" name="patient" placeholder="Shown as initials when names are hidden" autocomplete="off">`)}</div>
@@ -2070,7 +2073,7 @@ document.addEventListener('submit', ev => {
   if (name === 'quick-todo') { if (!v('title')) { eventSheet({kind:'task', date:today()}); return; } d.todos.push({id:uid('td'), title:v('title'), date:today(), ...todoArea(v('title'), S.areaFilter), from:MODE==='phone'?'Phone':'Laptop', done:false}); persist(); render(); toast('To-do added'); }
   else if (name === 'todo') {
     const id0 = v('id'), t0 = id0 && d.todos.find(x => x.id === id0);
-    if (t0) { Object.assign(t0, {title:v('title'), date:v('date')||'', owner:v('owner')||t0.owner, hosp:v('hosp')}); t0.area = v('hosp') ? 'clinics' : v('area'); if (t0.date && t0.orig && t0.date > today()) t0.orig = ''; const e = t0.ev && d.events.find(x => x.id === t0.ev); if (e) { e.title = (t0.done ? '✓ ' : '') + t0.title; e.owner = t0.owner; e.hosp = t0.hosp || ''; } persist(); closeSheet(); toast('Saved'); return; }
+    if (t0) { Object.assign(t0, {title:v('title'), date:v('date')||'', owner:v('owner')||t0.owner, hosp:v('hosp')}); t0.area = v('hosp') ? hospArea(v('hosp')) : v('area'); if (t0.date && t0.orig && t0.date > today()) t0.orig = ''; const e = t0.ev && d.events.find(x => x.id === t0.ev); if (e) { e.title = (t0.done ? '✓ ' : '') + t0.title; e.owner = t0.owner; e.hosp = t0.hosp || ''; } persist(); closeSheet(); toast('Saved'); return; }
     const a = todoArea(v('title'), v('area'), v('hosp')); d.todos.push({id:uid('td'), title:v('title'), date:v('date')||'', ...a, owner:v('owner')||OWNER(), from:MODE==='phone'?'Phone':'Laptop', done:false}); persist(); render(); toast('To-do added' + (!v('area') && !v('hosp') ? (a.area ? ' under ' + areaLabel(a) : '. It is in Unsorted.') : '')); }
   else if (name === 'plan-add') { if (!v('title')) return; const day = S.planDay || addDays(today(), 1); d.todos.push({id:uid('td'), title:v('title'), date:day, ...guessArea(v('title')), owner:S.profile === 'together' ? OWNER() : S.profile, from:MODE==='phone'?'Phone':'Laptop', done:false}); persist(); render(); toast('Added for ' + (day === today() ? 'today' : 'tomorrow')); }
   else if (name === 'move') {
@@ -2085,7 +2088,7 @@ document.addEventListener('submit', ev => {
   }
   else if (name === 'event') {
     const kind = v('kind') || 'event', date = v('date');
-    if (kind === 'task') { if (!v('title')) { toast('Type what needs doing'); return; } d.todos.push({id:uid('td'), title:v('title'), date, time:v('time'), ...todoArea(v('title'), v('area')), owner:v('owner'), remind:v('remind'), from:MODE==='phone'?'Phone':'Laptop', done:false}); persist(); closeSheet(); toast('Added to your to-dos'); return; }
+    if (kind === 'task') { if (!v('title')) { toast('Type what needs doing'); return; } d.todos.push({id:uid('td'), title:v('title'), date, time:v('time'), ...todoArea(v('title'), v('area'), resolveHosp(v('hosp'), v('newhosp'))), owner:v('owner'), remind:v('remind'), from:MODE==='phone'?'Phone':'Laptop', done:false}); persist(); closeSheet(); toast('Added to your to-dos'); return; }
     const ctT0 = v('ctype') && evTypes().find(x => x.id === v('ctype'));
     const atHosp = ['case','op','duty'].includes(kind) || !!(ctT0 && (ctT0.fields||[]).includes('hosp'));
     if (atHosp && v('hosp')==='__new' && !v('newhosp')) { toast('Type the new hospital name'); return; }
