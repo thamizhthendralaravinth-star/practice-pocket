@@ -1284,7 +1284,11 @@ function pSecurity(){
     <div class="row between"><span>Ask for my pattern every time I open the app<div class="small muted">Off: this phone remembers you. ID documents still ask.</div></span><button class="toggle ${meta.askEvery?'on':''}" data-act="ask-every" aria-pressed="${!!meta.askEvery}" aria-label="Ask for my pattern every time"></button></div>
     <div class="field" ${meta.askEvery?'':'hidden'}><label for="al">Auto-lock after</label><select class="input" id="al" data-act="autolock">${[1,3,5,10].map(m => `<option value="${m}" ${s.autoLock===m?'selected':''}>${m} minute${m===1?'':'s'}</option>`).join('')}</select></div>
     <div class="row between"><span>Hide patient names</span><button class="toggle ${s.hideNames?'on':''}" data-act="names" aria-pressed="${s.hideNames}" aria-label="Hide patient names"></button></div>
-    ${S.profile!=='together'?`<form class="row" data-form="pname"><input class="input" id="pn-v" name="v" maxlength="30" value="${esc(PROFILES[S.profile].name)}" aria-label="Name for ${esc(PROFILES[S.profile].label)}" style="height:40px"><button class="btn sm" type="submit">Rename</button></form>`:''}
+    <div class="card stack" style="padding:12px;border:1px solid #D2DAC4"><b style="font-weight:500">Names</b>
+      <p class="small muted" style="margin:0">This phone belongs to <b>${esc(OWNER()==='me'?'the wife':'the husband')}</b>, ${esc(NAME[OWNER()])}. Here you are "Me".</p>
+      <form class="stack" data-form="names2">${fld('nm-me',"Wife's name",`<input class="input" id="nm-me" name="me" maxlength="30" value="${esc(NAME.me.startsWith('Profile ')?'':NAME.me)}">`)}${fld('nm-husband',"Husband's name",`<input class="input" id="nm-husband" name="husband" maxlength="30" value="${esc(NAME.husband.startsWith('Profile ')?'':NAME.husband)}">`)}
+      <div class="row wrap" style="gap:8px"><button class="btn sm" type="submit">Save names</button><button type="button" class="btn sm ghost" data-act="names-swap">Swap the two names</button></div></form>
+      <button type="button" class="link small" data-act="owner-reset" style="align-self:flex-start">Wrong owner for this phone? Start over</button></div>
     <button class="btn block" data-act="lock-now">${ic('lock')} Lock now</button>
     <button class="btn block ghost" data-act="change-lock">Change ${p.type==='pin'?'PIN':'pattern'}</button>
     <button class="btn block ghost" data-act="wipe">${ic('trash')} Erase everything on this phone</button>
@@ -1648,12 +1652,12 @@ function lockScreen(){
   if (!CRYPTO_OK) return `<div class="lock"><div class="lockbox">${il('il-lock')}<h2>Please open this in Safari or Chrome</h2><p class="muted">This browser cannot encrypt your data, so the app will not store anything here.</p></div></div>`;
   let title, sub, pad;
   if (L.mode === 'owner') {
-    const nv = k => esc(NAME[k].startsWith('Profile ') ? '' : NAME[k]);
+    const nv = k => esc((CFG.names && CFG.names[k]) || '');
     return `<div class="lock"><div class="lockbox">${il('il-family',150,120)}
       <h2 style="font-size:22px">Whose phone is this?</h2>
       <p class="muted" style="margin:0">Choose once. This phone then opens as yours, with your own pattern. Your partner's entries show as "My husband" or "My wife".</p>
-      <div class="field" style="width:100%;text-align:left"><label for="lk-n-me">Wife's name</label><input class="input" id="lk-n-me" maxlength="30" value="${nv('me')}" placeholder="For example: Dr. Name" autocomplete="off"></div>
-      <div class="field" style="width:100%;text-align:left"><label for="lk-n-husband">Husband's name</label><input class="input" id="lk-n-husband" maxlength="30" value="${nv('husband')}" placeholder="For example: Dr. Name" autocomplete="off"></div>
+      <div class="field" style="width:100%;text-align:left"><label for="lk-n-me">Wife's name <span class="muted">(the wife)</span></label><input class="input" id="lk-n-me" maxlength="30" value="${nv('me')}" placeholder="For example: Dr. Name" autocomplete="off"></div>
+      <div class="field" style="width:100%;text-align:left"><label for="lk-n-husband">Husband's name <span class="muted">(the husband)</span></label><input class="input" id="lk-n-husband" maxlength="30" value="${nv('husband')}" placeholder="For example: Dr. Name" autocomplete="off"></div>
       <button class="btn block" data-act="lk-owner" data-o="me">This is the wife's phone</button>
       <button class="btn block ghost" data-act="lk-owner" data-o="husband">This is the husband's phone</button>
       ${!store.ok?'<div class="banner">This preview cannot save to the device. Entries will clear when you close it.</div>':''}</div></div>`;
@@ -1782,6 +1786,9 @@ document.addEventListener('click', async ev => {
     case 'sync-copy-code': copyText(APPS_SCRIPT.replace('__CODE__', S.syncDraft.code), 'Code copied. Paste it into Apps Script.'); break;
     case 'sync-share': { const c = syncCfg(), t = 'mylife-sync|' + c.url + '|' + c.code; if (navigator.share) navigator.share({title:'My Life sharing link', text:t}).catch(() => copyText(t, 'Link copied. Send it on WhatsApp.')); else copyText(t, 'Link copied. Send it on WhatsApp.'); break; }
     case 'sync-off': delete d.settings.sync; delete d._sync; persist(); render(); toast('Sharing stopped on this phone. Your entries stay here.'); break;
+    case 'names-swap': { const w = NAME.me, h = NAME.husband; meta.names = Object.assign({}, meta.names, {me:h, husband:w}); saveMeta(); render(); toast('Names swapped'); break; }
+    case 'owner-reset': confirmSheet('Start over on this phone?', 'This clears the entries saved on this phone and asks again whose phone it is. If sharing is on, you can bring everything back with the sharing link.', 'owner-reset-yes', '', 'Start over'); break;
+    case 'owner-reset-yes': { const o = OWNER(); store.del(dataK(o)); delete meta.profiles[o]; kdb.del(o); delete meta.owner; delete meta.names; meta.last = 'together'; saveMeta(); S.key=null; S.data=null; S.unlocked=false; S.sheet=null; S.afterReset = true; openLock(); break; }
     case 'ask-every': meta.askEvery = !meta.askEvery; saveMeta(); if (meta.askEvery) kdb.del(OWNER()); else kdb.set(OWNER(), S.key); render(); toast(meta.askEvery ? 'The app will ask for your pattern each time' : 'This phone remembers you now'); break;
     case 'lock-now': await saveNow(); lockNow('Locked. Draw your pattern to open.'); break;
     case 'change-lock': verifyThen('Draw your current pattern first', () => { S.lock = {profile:OWNER(), mode:'setup-enter', type:'pattern', entry:'', first:'', change:true, msg:'', err:''}; }); break;
@@ -1915,6 +1922,7 @@ document.addEventListener('submit', ev => {
   }
   else if (name === 'sync-url') { syncConnect(v('url'), S.syncDraft.code); }
   else if (name === 'sync-join') { const p = v('join').split('|'); if (p.length < 3 || p[0] !== 'mylife-sync') { toast('Paste the whole link your partner sent'); return; } syncConnect(p[1], p[2]); }
+  else if (name === 'names2') { const w = v('me'), h = v('husband'); if (!w || !h) { toast('Type both names'); return; } meta.names = Object.assign({}, meta.names, {me:w, husband:h}); saveMeta(); render(); toast('Names saved'); }
   else if (name === 'pname') { const nv = v('v'); if (!nv) return; meta.names = Object.assign({}, meta.names, {[S.profile]: nv}); saveMeta(); render(); toast('Profile renamed'); }
   else if (name === 'email') { const addr = v('addr').toLowerCase(); if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(addr)) { toast('Check the email address'); return; } if ((d.emails||[]).length >= 5) { toast('Up to 5 email accounts'); return; } d.emails = d.emails || []; d.emails.push({id:uid('em'), addr, owner:v('owner'), auto:true, lastTry:''}); persist(); S.page='money'; S.sub.money='accounts'; closeSheet(); toast('Email added. Google sign-in comes in the full version'); }
   else if (name === 'doc') { const dd = S.docDraft || {}; const save = () => { S.data.docs.push({id:uid('dc'), title:v('title'), folder:v('folder'), last4:v('last4'), photo:dd.photo||'', date:today()}); S.docDraft = null; S.page = 'docs'; S.sub.docs = v('folder'); if (v('folder')==='ids') S.idsOpen = Date.now()+120000; persist(); S.sheet = null; render(); toast('Saved to Documents'); };
