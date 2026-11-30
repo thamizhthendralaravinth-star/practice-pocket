@@ -606,12 +606,139 @@ const S = {
 let saveTimer = null;
 const OWNED = ['events','todos','income','expenses'];
 function stampOwners(fallback){ const o = fallback || (S.profile === 'together' ? 'both' : S.profile); OWNED.forEach(k => (S.data[k]||[]).forEach(x => { if (!x.owner) x.owner = o; })); }
+/* ================= family sync: both phones share one Google Sheet ================= */
+// Each item is scrambled with the family code before it leaves the phone, so the Sheet only holds unreadable text.
+const SYNC_LISTS = ['events','todos','income','expenses','notes','hospitals','evTypes','dues'];
+const APPS_SCRIPT = `// My Life - family sync. Paste this whole file into Extensions > Apps Script of a new Google Sheet.
+const FAMILY_CODE = '__CODE__';
+function out_(o){ return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
+function sheet_(){ const ss = SpreadsheetApp.getActive(); let s = ss.getSheetByName('Sync'); if (!s) { s = ss.insertSheet('Sync'); s.appendRow(['id','list','updated','deleted','data (scrambled)','saved at']); s.setFrozenRows(1); } return s; }
+function doGet(){ return out_({ok:true, app:'My Life sync'}); }
+function doPost(e){
+  let b; try { b = JSON.parse(e.postData.contents); } catch(err){ return out_({ok:false, error:'bad request'}); }
+  if (b.code !== FAMILY_CODE) return out_({ok:false, error:'wrong family code'});
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    const s = sheet_(), now = Date.now();
+    const vals = s.getDataRange().getValues(), at = {};
+    for (let i = 1; i < vals.length; i++) at[vals[i][0]] = i + 1;
+    (b.push || []).forEach(it => {
+      const row = [String(it.id), String(it.list), Number(it.updated)||0, it.deleted ? 1 : 0, String(it.data||''), now];
+      const r = at[row[0]];
+      if (r) { if (Number(vals[r-1][2]) <= row[2]) { s.getRange(r, 1, 1, 6).setValues([row]); vals[r-1] = row; } }
+      else { s.appendRow(row); vals.push(row); at[row[0]] = vals.length; }
+    });
+    const since = Number(b.since) || 0;
+    const items = vals.slice(1).filter(r => Number(r[5]) > since).map(r => ({id:String(r[0]), list:String(r[1]), updated:Number(r[2]), deleted:!!Number(r[3]), data:String(r[4])}));
+    return out_({ok:true, now, items});
+  } finally { lock.releaseLock(); }
+}
+`;
+const syncCfg = () => (S.data && S.data.settings.sync) || null;
+let syncKeyCache = null, syncBusy = false, syncTimer = null;
+async function syncKey(code){
+  if (syncKeyCache && syncKeyCache.code === code) return syncKeyCache.key;
+  const key = await deriveKey('mylife-family:' + code, te.encode('mylife-sync-v1'));
+  syncKeyCache = {code, key}; return key;
+}
+const cleanItem = x => { const o = {}; for (const k in x) { const v = x[k]; if (k === '_u') continue; if (typeof v === 'string' && v.startsWith('data:') && v.length > 1500) continue; o[k] = v; } return o; };
+const itemHash = x => { const str = JSON.stringify(cleanItem(x)); let h = 0; for (let i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) | 0; return h + ':' + str.length; };
+function newFamilyCode(){ const a = 'abcdefghjkmnpqrstuvwxyz23456789', r = crypto.getRandomValues(new Uint8Array(20)); return Array.from(r, n => a[n % a.length]).join('').replace(/(.{5})(?!$)/g, '$1-'); }
+function syncSoon(ms){ clearTimeout(syncTimer); if (syncCfg()) syncTimer = setTimeout(syncNow, ms == null ? 2500 : ms); }
+async function syncNow(manual){
+  const cfg = syncCfg(); if (!cfg || !S.unlocked || syncBusy) return;
+  if (!navigator.onLine) { if (manual) toast('No internet. It will sync when you are back online.'); return; }
+  syncBusy = true;
+  const d = S.data, st = d._sync = d._sync || {since:0, known:{}};
+  try {
+    const key = await syncKey(cfg.code), now = Date.now(), push = [], seen = {};
+    for (const list of SYNC_LISTS) for (const x of (d[list] || [])) {
+      if (!x || !x.id) continue;
+      const k = list + ':' + x.id, h = itemHash(x); seen[k] = 1;
+      if (st.known[k] !== h) { x._u = now; push.push({id:k, list, updated:now, deleted:false, data: await seal(key, cleanItem(x))}); st.known[k] = h; }
+    }
+    for (const k of Object.keys(st.known)) if (!seen[k]) { push.push({id:k, list:k.split(':')[0], updated:now, deleted:true, data:''}); delete st.known[k]; }
+    const res = await fetch(cfg.url, {method:'POST', body: JSON.stringify({code: cfg.code, since: st.since, push})});
+    const j = await res.json();
+    if (!j.ok) throw new Error(j.error || 'refused');
+    let changed = 0;
+    for (const it of j.items || []) {
+      const [list, ...rest] = it.id.split(':'), id = rest.join(':');
+      if (!SYNC_LISTS.includes(list)) continue;
+      const arr = d[list] = d[list] || [], i = arr.findIndex(x => x.id === id);
+      if (it.deleted) { if (i >= 0) { arr.splice(i, 1); changed++; } delete st.known[it.id]; continue; }
+      if (i >= 0 && (arr[i]._u || 0) >= it.updated) continue;
+      let obj; try { obj = await unseal(key, it.data); } catch(e){ continue; }
+      obj._u = it.updated;
+      if (i >= 0) { const keep = arr[i]; for (const k in keep) if (typeof keep[k] === 'string' && keep[k].startsWith('data:') && !(k in obj)) obj[k] = keep[k]; arr[i] = obj; } else arr.push(obj);
+      st.known[it.id] = itemHash(obj); changed++;
+    }
+    st.since = j.now || st.since; st.last = Date.now(); st.err = '';
+    stampOwners(OWNER());
+    try { store.set(dataK(OWNER()), await seal(S.key, d)); } catch(e){}
+    if (changed || manual) { if (!S.sheet) render(); else if (manual) render(); }
+    if (manual) toast(changed ? `Synced. ${changed} update${changed===1?'':'s'} from the other phone.` : 'Synced. Everything is up to date.');
+  } catch(e) {
+    st.err = navigator.onLine ? 'Could not reach your Google Sheet. Check the sync link.' : 'No internet.';
+    if (manual) toast(st.err);
+  } finally { syncBusy = false; }
+}
+setInterval(() => { if (S.unlocked && !document.hidden) syncNow(); }, 30000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(() => syncNow(), 800); });
+addEventListener('online', () => syncNow());
+
+function syncCard(){
+  const cfg = syncCfg(), st = (S.data._sync || {}), other = NM[OWNER()==='me'?'husband':'me'];
+  if (!cfg) return `<div class="card stack"><div class="row" style="gap:12px">${il('il-family',90,72)}<div class="grow"><h2 style="font-size:15px">Share with ${esc(other.toLowerCase())}'s phone</h2><p class="small muted" style="margin:2px 0 0">Both phones show the same entries, through a Google Sheet that only you own. It takes about 5 minutes, once.</p></div></div>
+    <button class="btn block" data-act="sync-setup">Set up sharing (use the laptop)</button>
+    <button class="btn block ghost" data-act="sync-join">I got a link from my partner</button></div>`;
+  const when = st.last ? new Date(st.last).toLocaleTimeString([], {hour:'numeric', minute:'2-digit'}) : '';
+  return `<div class="card stack"><div class="row between"><h2 style="font-size:15px">Sharing with ${esc(other.toLowerCase())}</h2><span class="chip ${st.err?'bad':'ok'}">${st.err?'Needs a look':'On'}</span></div>
+    <p class="small muted" style="margin:0">${st.err ? esc(st.err) : when ? 'Last synced at ' + esc(when) + '. It checks every 30 seconds while the app is open.' : 'Syncing for the first time…'}</p>
+    <div class="row wrap" style="gap:8px"><button class="btn sm" data-act="sync-now">Sync now</button><button class="btn sm ghost" data-act="sync-share">Send link to ${esc(other.toLowerCase())}</button><button class="link small" data-act="sync-off" style="margin-left:auto">Stop sharing</button></div></div>`;
+}
+function copyText(t, msg){ (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => toast(msg || 'Copied'), () => { const ta = document.getElementById('sync-ta'); if (ta) { ta.hidden = false; ta.value = t; ta.select(); } toast('Select the text and copy it'); }); }
+function syncSetupSheet(){
+  S.syncDraft = S.syncDraft || {code: newFamilyCode()};
+  const code = S.syncDraft.code;
+  sheet('Set up sharing', `<div class="stack">
+    <p class="small" style="margin:0">Do this on the laptop, signed in to your Google account. You only do it once.</p>
+    <ol class="small" style="margin:0;padding-left:20px;display:grid;gap:8px">
+      <li>Open <b>sheets.new</b> in the browser. A new Google Sheet opens. Name it <b>My Life Sync</b>.</li>
+      <li>In the Sheet, click <b>Extensions</b>, then <b>Apps Script</b>.</li>
+      <li>Delete what is there. Tap <b>Copy the code</b> below and paste it in. Click the save icon.</li>
+      <li>Click <b>Deploy</b>, then <b>New deployment</b>. Click the gear, choose <b>Web app</b>. Set "Execute as" to <b>Me</b> and "Who has access" to <b>Anyone</b>. Click <b>Deploy</b>.</li>
+      <li>Google asks for permission. Click <b>Authorize access</b>, choose your account, then <b>Advanced</b> and <b>Go to project</b>, then <b>Allow</b>. This is your own script.</li>
+      <li>Copy the <b>Web app URL</b> it shows and paste it here.</li>
+    </ol>
+    <button type="button" class="btn block ghost" data-act="sync-copy-code">Copy the code</button>
+    <textarea id="sync-ta" class="input" rows="3" hidden style="height:auto"></textarea>
+    <form class="stack" data-form="sync-url">${fld('sync-url','Web app URL',`<input class="input" id="sync-url" name="url" required placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off">`)}
+    <button class="btn block" type="submit">Connect</button></form>
+    <p class="small muted" style="margin:0">Your family code is <b class="num">${esc(code)}</b>. It is already inside the code you copy. Entries are scrambled with it before they reach the Sheet.</p></div>`);
+}
+function syncJoinSheet(){
+  sheet('Join your partner', `<form class="stack" data-form="sync-join">
+    <p class="small" style="margin:0">On your partner's phone: <b>More, Security, Send link</b>. Paste what they send you here.</p>
+    ${fld('sync-join','Sharing link',`<textarea class="input" id="sync-join" name="join" rows="3" required style="height:auto" placeholder="mylife-sync|https://script.google.com/…|code"></textarea>`)}
+    <button class="btn block" type="submit">Join</button></form>`);
+}
+async function syncConnect(url, code){
+  url = url.trim(); code = code.trim();
+  if (!/^https:\/\/script\.google(usercontent)?\.com\//.test(url)) { toast('That does not look like the Web app URL'); return false; }
+  try {
+    const r = await fetch(url, {method:'POST', body: JSON.stringify({code, since:0, push:[]})}), j = await r.json();
+    if (!j.ok) { toast(j.error === 'wrong family code' ? 'The family code does not match the script' : 'The script answered with an error'); return false; }
+  } catch(e){ toast('Could not reach it. Check the link and that access is set to Anyone.'); return false; }
+  S.data.settings.sync = {url, code}; S.data._sync = {since:0, known:{}}; S.syncDraft = null;
+  persist(); closeSheet(); toast('Connected. Syncing now…'); syncNow(true); return true;
+}
 const normData = data => Object.assign(blank(), data, { settings: Object.assign(blank().settings, data.settings||{}) });
 function persist(){
   clearTimeout(saveTimer);
   saveTimer = setTimeout(async () => {
     if (!S.key || !S.data) return;
-    stampOwners(); try { store.set(dataK(OWNER()), await seal(S.key, S.data)); } catch(e){ toast('Could not save. Try again.'); }
+    stampOwners(); try { store.set(dataK(OWNER()), await seal(S.key, S.data)); } catch(e){ toast('Could not save. Try again.'); } syncSoon();
   }, 120);
 }
 
@@ -629,7 +756,7 @@ function openLock(_profile, reason){ S.lock = newLock(reason); render(); }
 async function finishSetup(profile, type, secret){
   const salt = crypto.getRandomValues(new Uint8Array(16));
   meta.profiles[profile] = { type, salt: b64(salt), fails: 0, until: 0 };
-  meta.last = profile; saveMeta();
+  saveMeta();
   const key = await deriveKey(profile + ':' + secret, salt);
   const data = blank();
   store.set(dataK(profile), await seal(key, data));
@@ -643,7 +770,7 @@ async function tryUnlock(profile, secret){
   try {
     const key = await deriveKey(profile + ':' + secret, unb64(p.salt));
     const data = await unseal(key, store.get(dataK(profile)));
-    p.fails = 0; p.until = 0; meta.last = profile; saveMeta();
+    p.fails = 0; p.until = 0; saveMeta();
     if (S.lock && S.lock.verify) { const cb = S.lock.onOk; S.lock = null; cb && cb(); render(); return; }
     rememberKey(key);
     enter(profile, key, normData(data));
@@ -656,10 +783,11 @@ async function tryUnlock(profile, secret){
   }
 }
 function enter(profile, key, data){
-  S.profile = (meta.last && ['me','husband','together'].includes(meta.last)) ? meta.last : profile; S.key = key; S.data = data;
+  S.profile = (meta.last && ['me','husband','together'].includes(meta.last)) ? meta.last : 'together'; S.key = key; S.data = data;
   stampOwners(OWNER()); S.unlocked = true; S.lock = null; S.sheet = null;
   document.body.classList.toggle('names-hidden', !!data.settings.hideNames);
   bumpActivity(); render();
+  setTimeout(() => syncNow(), 600);
 }
 
 /* auto-lock */
@@ -1160,8 +1288,8 @@ function pSecurity(){
     <button class="btn block ghost" data-act="wipe">${ic('trash')} Erase everything on this phone</button>
     <p class="small muted" style="margin:0">If you forget your pattern, the data cannot be opened by anyone, including us. In the full version, your Google Drive backup will let you restore it.</p></div>`;
   const banner = !store.ok ? `<div class="banner">This preview cannot save to the device, so entries disappear when you close it. The installed app saves them.</div>` : '';
-  if (MODE === 'laptop') return `${header('Security','How your data is protected')}${banner}<div class="cols two">${list}${ctl}</div>`;
-  return `${header('Security')}${banner}${list}${ctl}`;
+  if (MODE === 'laptop') return `${header('Security','How your data is protected')}${banner}<div class="cols two"><div class="stack">${syncCard()}${list}</div>${ctl}</div>`;
+  return `${header('Security')}${banner}${syncCard()}${list}${ctl}`;
 }
 
 function pMore(){
@@ -1615,7 +1743,7 @@ document.addEventListener('click', async ev => {
     else if (a === 'lk-owner') {
       const w = document.getElementById('lk-n-me').value.trim(), h = document.getElementById('lk-n-husband').value.trim();
       if (!w || !h) { toast('Type both names first'); (w ? document.getElementById('lk-n-husband') : document.getElementById('lk-n-me')).focus(); return; }
-      const o = el.dataset.o; meta.names = Object.assign({}, meta.names, {me:w, husband:h}); meta.owner = o; meta.last = o; saveMeta(); S.profile = o; S.lock = newLock(); render();
+      const o = el.dataset.o; meta.names = Object.assign({}, meta.names, {me:w, husband:h}); meta.owner = o; meta.last = 'together'; saveMeta(); S.profile = o; S.lock = newLock(); render();
     }
     else if (a === 'lk-verify-cancel') { S.lock = null; render(); }
     else if (a === 'lk-cancel') { const back = meta.last && meta.profiles[meta.last] ? meta.last : null; if (L.change) { S.lock = null; render(); } else if (back && back !== L.profile) { S.profile = back; openLock(back); } else render(); }
@@ -1634,6 +1762,12 @@ document.addEventListener('click', async ev => {
     case 'names': d.settings.hideNames = !d.settings.hideNames; persist(); render(); toast(d.settings.hideNames?'Patient names hidden':'Patient names shown'); break;
     case 'profiles': profileSheet(); break;
     case 'switch': S.profile = el.dataset.p; meta.last = S.profile; saveMeta(); S.sheet = null; render(); toast('Showing ' + (S.profile==='together' ? 'both of you' : PROFILES[S.profile].label === 'Me' ? 'your entries' : PROFILES[S.profile].name)); break;
+    case 'sync-setup': syncSetupSheet(); break;
+    case 'sync-join': syncJoinSheet(); break;
+    case 'sync-now': syncNow(true); break;
+    case 'sync-copy-code': copyText(APPS_SCRIPT.replace('__CODE__', S.syncDraft.code), 'Code copied. Paste it into Apps Script.'); break;
+    case 'sync-share': { const c = syncCfg(), t = 'mylife-sync|' + c.url + '|' + c.code; if (navigator.share) navigator.share({title:'My Life sharing link', text:t}).catch(() => copyText(t, 'Link copied. Send it on WhatsApp.')); else copyText(t, 'Link copied. Send it on WhatsApp.'); break; }
+    case 'sync-off': delete d.settings.sync; delete d._sync; persist(); render(); toast('Sharing stopped on this phone. Your entries stay here.'); break;
     case 'ask-every': meta.askEvery = !meta.askEvery; saveMeta(); if (meta.askEvery) kdb.del(OWNER()); else kdb.set(OWNER(), S.key); render(); toast(meta.askEvery ? 'The app will ask for your pattern each time' : 'This phone remembers you now'); break;
     case 'lock-now': await saveNow(); lockNow('Locked. Draw your pattern to open.'); break;
     case 'change-lock': S.lock = {profile:S.profile, mode:'setup-enter', type:'pattern', entry:'', first:'', change:true, msg:'', err:''}; render(); break;
@@ -1755,7 +1889,7 @@ document.addEventListener('submit', ev => {
     const title = v('title') || {case:'Case', op:'OP clinic', duty:dutyName, event:evName}[kind];
     const type = {case:'Case', op:'OP clinic', duty:'Duty', event:evName}[kind];
     d.events.push({id:uid('ev'), kind, title, date, time, endDate, endTime, allDay, type, owner:v('owner'), hosp:atHosp?resolveHosp(v('hosp'), v('newhosp')):'', place:kind==='event'?v('place'):'', patient:kind==='case'?v('patient'):'', remind:v('remind'), ctype:ctT?ctT.id:'', person:ctT?v('person'):'', amount:ctT?(Number(v('amount'))||0):0, notes:ctT?v('notes'):'', repeat:ctT?v('repeat'):''});
-    S.sel = date; persist(); closeSheet(); toast('Added to calendar');
+    S.sel = date; persist(); closeSheet(); const ow = v('owner'); toast(S.profile !== 'together' && ow !== S.profile && ow !== 'both' ? 'Added. It shows under ' + (PROFILES[ow]||PROFILES.together).label + ' and Together.' : 'Added to calendar');
   }
   else if (name === 'voice') {
     const text = v('text'), as = ev.submitter ? ev.submitter.value : 'note'; if (!text) return;
@@ -1765,6 +1899,8 @@ document.addEventListener('submit', ev => {
     else if (as === 'event') { const tm = (text.match(/\b(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b/i)); let time=''; if (tm) { let h = Number(tm[1]) % 12 + (/pm/i.test(tm[3])?12:0); time = pad(h)+':'+(tm[2]||'00'); } S.sheet=null; eventSheet({title:text, date:when, time}); }
     else { d.notes.unshift({id:uid('vn'), text, date:today()}); persist(); closeSheet(); toast('Saved to voice inbox'); }
   }
+  else if (name === 'sync-url') { syncConnect(v('url'), S.syncDraft.code); }
+  else if (name === 'sync-join') { const p = v('join').split('|'); if (p.length < 3 || p[0] !== 'mylife-sync') { toast('Paste the whole link your partner sent'); return; } syncConnect(p[1], p[2]); }
   else if (name === 'pname') { const nv = v('v'); if (!nv) return; meta.names = Object.assign({}, meta.names, {[S.profile]: nv}); saveMeta(); render(); toast('Profile renamed'); }
   else if (name === 'email') { const addr = v('addr').toLowerCase(); if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(addr)) { toast('Check the email address'); return; } if ((d.emails||[]).length >= 5) { toast('Up to 5 email accounts'); return; } d.emails = d.emails || []; d.emails.push({id:uid('em'), addr, owner:v('owner'), auto:true, lastTry:''}); persist(); S.page='money'; S.sub.money='accounts'; closeSheet(); toast('Email added. Google sign-in comes in the full version'); }
   else if (name === 'doc') { const dd = S.docDraft || {}; const save = () => { S.data.docs.push({id:uid('dc'), title:v('title'), folder:v('folder'), last4:v('last4'), photo:dd.photo||'', date:today()}); S.docDraft = null; S.page = 'docs'; S.sub.docs = v('folder'); if (v('folder')==='ids') S.idsOpen = Date.now()+120000; persist(); S.sheet = null; render(); toast('Saved to Documents'); };
