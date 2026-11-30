@@ -753,6 +753,14 @@ function syncJoinSheet(){
     ${fld('sync-join','Sharing link',`<textarea class="input" id="sync-join" name="join" rows="3" required style="height:auto" placeholder="mylife-sync|https://script.google.com/…|code"></textarea>`)}
     <button class="btn block" type="submit">Join</button></form>`);
 }
+function parseJoin(t){
+  t = String(t || '').replace(/\s+/g, '');
+  let m = t.match(/join=([A-Za-z0-9_\-=%]+)/);
+  if (m) { try { const b = decodeURIComponent(m[1]).replace(/-/g,'+').replace(/_/g,'/'); t = atob(b + '==='.slice((b.length + 3) % 4)); } catch(e){} }
+  m = t.match(/(https:\/\/script\.google(?:usercontent)?\.com\/macros\/s\/[A-Za-z0-9_\-]+\/exec)[^a-z0-9]*([a-z0-9]{5}(?:-[a-z0-9]{5}){3})/i);
+  return m ? {url:m[1], code:m[2].toLowerCase()} : null;
+}
+let pendingJoin = (() => { try { return /join=/.test(location.hash) ? parseJoin(location.hash) : null; } catch(e){ return null; } })();
 async function syncConnect(url, code){
   url = url.trim(); code = code.trim();
   if (!/^https:\/\/script\.google(usercontent)?\.com\//.test(url)) { toast('That does not look like the Web app URL'); return false; }
@@ -818,7 +826,7 @@ function enter(profile, key, data){
   stampOwners(OWNER()); namesToData(); S.unlocked = true; S.lock = null; S.sheet = null;
   document.body.classList.toggle('names-hidden', !!data.settings.hideNames);
   bumpActivity(); render();
-  setTimeout(() => syncNow(), 600);
+  setTimeout(() => { if (pendingJoin) { const j = pendingJoin; pendingJoin = null; try { history.replaceState(null, '', location.pathname); } catch(e){} const c = syncCfg(); if (!c || c.url !== j.url || c.code !== j.code) { syncConnect(j.url, j.code); return; } } syncNow(); }, 600);
 }
 
 /* auto-lock */
@@ -1846,7 +1854,7 @@ document.addEventListener('click', async ev => {
     case 'sync-join': syncJoinSheet(); break;
     case 'sync-now': syncNow(true); break;
     case 'sync-copy-code': copyText(APPS_SCRIPT.replace('__CODE__', S.syncDraft.code), 'Code copied. Paste it into Apps Script.'); break;
-    case 'sync-share': { const c = syncCfg(), t = 'mylife-sync|' + c.url + '|' + c.code; if (navigator.share) navigator.share({title:'My Life sharing link', text:t}).catch(() => copyText(t, 'Link copied. Send it on WhatsApp.')); else copyText(t, 'Link copied. Send it on WhatsApp.'); break; }
+    case 'sync-share': { const c = syncCfg(), t = 'Open this to join My Life sharing: ' + location.origin + location.pathname.replace(/desk\.html$/,'') + '#join=' + btoa(c.url + '|' + c.code).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'') + '\n\nOr paste this in My Life, More, Security, I got a link: mylife-sync|' + c.url + '|' + c.code; if (navigator.share) navigator.share({title:'My Life sharing link', text:t}).catch(() => copyText(t, 'Link copied. Send it on WhatsApp.')); else copyText(t, 'Link copied. Send it on WhatsApp.'); break; }
     case 'sync-off': delete d.settings.sync; delete d._sync; persist(); render(); toast('Sharing stopped on this phone. Your entries stay here.'); break;
     case 'names-swap': { const w = NAME.me, h = NAME.husband; meta.names = Object.assign({}, meta.names, {me:h, husband:w}); saveMeta(); namesToData(); persist(); render(); toast('Names swapped'); break; }
     case 'owner-reset': confirmSheet('Start over on this phone?', 'This clears the entries saved on this phone and asks again whose phone it is. If sharing is on, you can bring everything back with the sharing link.', 'owner-reset-yes', '', 'Start over'); break;
@@ -1984,7 +1992,7 @@ document.addEventListener('submit', ev => {
     else { d.notes.unshift({id:uid('vn'), text, date:today()}); persist(); closeSheet(); toast('Saved to voice inbox'); }
   }
   else if (name === 'sync-url') { syncConnect(v('url'), S.syncDraft.code); }
-  else if (name === 'sync-join') { const p = v('join').split('|'); if (p.length < 3 || p[0] !== 'mylife-sync') { toast('Paste the whole link your partner sent'); return; } syncConnect(p[1], p[2]); }
+  else if (name === 'sync-join') { const j = parseJoin(v('join')); if (!j) { toast('Paste the whole link your partner sent'); return; } syncConnect(j.url, j.code); }
   else if (name === 'names2') { const w = v('me'), h = v('husband'); if (!w || !h) { toast('Type both names'); return; } meta.names = Object.assign({}, meta.names, {me:w, husband:h}); saveMeta(); namesToData(); persist(); render(); toast('Names saved'); }
   else if (name === 'pname') { const nv = v('v'); if (!nv) return; meta.names = Object.assign({}, meta.names, {[S.profile]: nv}); saveMeta(); render(); toast('Profile renamed'); }
   else if (name === 'email') { const addr = v('addr').toLowerCase(); if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(addr)) { toast('Check the email address'); return; } if ((d.emails||[]).length >= 5) { toast('Up to 5 email accounts'); return; } d.emails = d.emails || []; d.emails.push({id:uid('em'), addr, owner:v('owner'), auto:true, lastTry:''}); persist(); S.page='money'; S.sub.money='accounts'; closeSheet(); toast('Email added. Google sign-in comes in the full version'); }
