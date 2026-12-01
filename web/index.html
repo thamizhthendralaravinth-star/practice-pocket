@@ -649,7 +649,7 @@ const NM = { get me(){ return rel('me'); }, get husband(){ return rel('husband')
 const poss = k => { const l = rel(k); return l === 'Me' ? 'your' : l.startsWith('My ') ? 'your ' + l.slice(3) + "'s" : l + "'s"; };
 
 const blank = () => ({
-  todos:[], events:[], hospitals:[], folders:{}, notes:[], docs:[], emails:[], emailDrafts:[],
+  todos:[], events:[], hospitals:[], folders:{}, notes:[], docs:[], emails:[], emailDrafts:[], stmts:[],
   income:[], expenses:[], budget:{}, dues:[], investments:[], accounts:[],
   settings:{ hideNames:false, autoLock:3, raniLink:'', share:{money:true, appointments:true, counts:true, pharmacy:true}, gcal:false }
 });
@@ -669,7 +669,7 @@ function namesFromData(){ const cur = S.data && (S.data.people || []).find(x => 
 function stampOwners(fallback){ const o = fallback || (S.profile === 'together' ? OWNER() : S.profile); OWNED.forEach(k => (S.data[k]||[]).forEach(x => { if (!x.owner) x.owner = o; })); }
 /* ================= family sync: both phones share one Google Sheet ================= */
 // Each item is scrambled with the family code before it leaves the phone, so the Sheet only holds unreadable text.
-const SYNC_LISTS = ['events','todos','income','expenses','notes','hospitals','evTypes','dues','people','emailDrafts','emails','accounts'];
+const SYNC_LISTS = ['events','todos','income','expenses','notes','hospitals','evTypes','dues','people','emailDrafts','emails','accounts','stmts'];
 const APPS_SCRIPT = `// My Life - family sync. Paste this whole file into Extensions > Apps Script of a new Google Sheet.
 const FAMILY_CODE = '__CODE__';
 function out_(o){ return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
@@ -834,7 +834,7 @@ function refreshSyncBar(){ const el = document.getElementById('syncbar'); if (el
 document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(() => syncNow(), 800); });
 addEventListener('online', () => syncNow());
 
-const APP_V = '22';
+const APP_V = '23';
 function syncCard(){
   const cfg = syncCfg(), st = (S.data._sync || {}), other = NM[OWNER()==='me'?'husband':'me'];
   if (!cfg) return `<div class="card stack"><div class="row" style="gap:12px">${il('il-family',90,72)}<div class="grow"><h2 style="font-size:15px">Share with ${esc(other.toLowerCase())}'s phone</h2><p class="small muted" style="margin:2px 0 0">Both devices show the same entries, through a Google Sheet that only you own. It takes about 5 minutes, once.</p></div></div>
@@ -1290,9 +1290,9 @@ function pClinics(){
   const evCount = h ? D().events.filter(e => e.hosp === h.id && (evEnd(e) >= today() || e.repeat)).length : 0;
   const dueAmt = h ? sum(D().income.filter(i => i.hosp === h.id && i.status !== 'Paid')) : 0;
   const hCard = h ? `<div class="card"><div class="row between"><span class="chip">${esc(h.kind||'Hospital')}</span><span class="small muted">${esc(h.place||'')}</span></div>
-      <h2 style="font-size:19px;margin-top:10px">${esc(h.name)}</h2>
+      <h2 style="font-size:19px;margin-top:10px">${esc(h.name)}</h2><div class="small muted">${esc(termsText(h.terms))}</div>
       <div class="row wrap" style="margin-top:12px;gap:8px"><span class="pill" style="height:30px;border:1px solid var(--line)">${ic('cal')} ${evCount} coming up</span><span class="pill" style="height:30px;border:1px solid var(--line)">${ic('money')} ${inr(dueAmt)} pending</span></div>
-      <div class="row" style="margin-top:12px;gap:8px"><button class="btn sm ghost" data-act="hosp-edit" data-id="${h.id}">${ic('edit')} Rename</button><button class="btn sm ghost" data-act="hosp-del" data-id="${h.id}">${ic('trash')} Remove</button></div></div>` : '';
+      <div class="row" style="margin-top:12px;gap:8px"><button class="btn sm ghost" data-act="hosp-edit" data-id="${h.id}">${ic('edit')} Rename</button><button class="btn sm ghost" data-act="hosp-terms" data-id="${h.id}">${ic('money')} Payment terms</button><button class="btn sm ghost" data-act="hosp-del" data-id="${h.id}">${ic('trash')} Remove</button></div></div>` : '';
   const none = `<div class="card">${empty('il-hospital','Add the places you work','Your hospitals and clinics show up here, each with its own folders.', `<button class="btn sm" data-act="hosp-add">${ic('plus')} Add a hospital</button>`)}
      <div class="small muted" style="text-align:center;margin-top:6px">Quick add your usual places:</div>
      <div class="row wrap" style="justify-content:center;margin-top:8px">${SUGGEST_HOSP.map(n => `<button class="chip" style="padding:6px 10px" data-act="hosp-quick" data-n="${esc(n)}">${ic('plus')} ${esc(n)}</button>`).join('')}</div></div>`;
@@ -1312,7 +1312,7 @@ function raniCard(){
     <form class="row" data-form="rani"><input class="input" id="rani-link" name="link" placeholder="Rani Clinic app address (https://…)" value="${esc(s.raniLink)}" style="height:40px"><button class="btn sm" type="submit">Save</button></form></div>`;
 }
 
-const MONEY_TABS = [['expenses','Expenses'],['income','Income'],['dues','EMIs & bills'],['investments','Investments'],['accounts','Accounts']];
+const MONEY_TABS = [['expenses','Expenses'],['income','Income'],['check','Check payments'],['dues','EMIs & bills'],['investments','Investments'],['accounts','Accounts']];
 function pMoney(){
   if (MODE === 'laptop') return lpMoney();
   const tab = S.sub.money || 'expenses';
@@ -1322,13 +1322,15 @@ function pMoney(){
   const pend = sum(inc.filter(i => i.status!=='Paid'));
   const mOut = sum(exp.filter(i => monthKey(i.date)===mk));
   const kpis = `<div class="kpis"><div class="kpi"><div class="k">Received this month</div><div class="v">${inr(mIn)}</div></div><div class="kpi"><div class="k">Still to come</div><div class="v">${inr(pend)}</div></div><div class="kpi"><div class="k">Spent this month</div><div class="v">${inr(mOut)}</div></div><div class="kpi"><div class="k">Income minus spending</div><div class="v" style="color:${mIn-mOut<0?'var(--bad)':'var(--ink)'}">${mIn-mOut<0?'−':''}${inr(Math.abs(mIn-mOut))}</div></div><div class="kpi"><div class="k">Due in 7 days</div><div class="v">${inr(sum(upcomingDue(7)))}</div></div></div>`;
-  const tabs = emailInboxCard() + `<div class="pills">${MONEY_TABS.map(([k,l]) => `<button class="pill ${tab===k?'on':''}" data-act="sub" data-s="money" data-v="${k}">${l}</button>`).join('')}</div>`;
+  const tabs = chkNudge(tab) + emailInboxCard() + `<div class="pills">${MONEY_TABS.map(([k,l]) => `<button class="pill ${tab===k?'on':''}" data-act="sub" data-s="money" data-v="${k}">${l}</button>`).join('')}</div>`;
   let body = '';
   const addBtn = (what, label) => `<button class="btn sm" data-act="money-add" data-w="${what}">${ic('plus')} ${label}</button>`;
   const del = (w, id) => `<button class="iconbtn" style="width:30px;height:30px;background:transparent" data-act="money-del" data-w="${w}" data-id="${id}" aria-label="Delete">${ic('x')}</button>`;
   if (tab === 'income') {
     const l = [...inc].sort((a,b) => String(b.date||'').localeCompare(String(a.date||'')));
     body = `<div class="card"><div class="sec-h" style="margin-top:0"><h2>Payments</h2>${addBtn('income','Add payment')}</div>${l.length ? `<p class="small muted" style="margin:0 0 6px">Received this month ${inr(mIn)}. Still to come, from all months: ${inr(pend)}. The list shows all months.</p>` : ''}${l.length?`<div class="list">${l.map(i => `<div class="item"><span class="dot">${ic('in')}</span><div class="grow"><div class="t">${esc(hospName(i.hosp)||i.source||'Payment')}</div><div class="small muted">${fmtDay(i.date)} · ${esc(i.mode)}${i.acct?' · '+esc(acctLabel(i.acct)):''}</div></div><span class="chip ${i.status==='Paid'?'ok':i.status==='Overdue'?'bad':'warn'}">${esc(i.status)}</span><span class="amt">${inr(i.amount)}</span>${del('income',i.id)}</div>`).join('')}</div>`:empty('il-piggy','No payments yet','Add what each hospital pays you. Mark it Expected until it reaches the bank.')}</div>`;
+  } else if (tab === 'check') {
+    body = checkBody();
   } else if (tab === 'expenses') {
     body = expensesBody();
   } else if (tab === 'dues') {
@@ -1378,7 +1380,8 @@ function mailParse(from, subject, body, when){
   const pos = (rx) => { const m = t.match(rx); return m ? m.index : 1e9; };
   const pIn = pos(/\b(credited|deposited|received)\b/), pOut = pos(/\b(debited|spent|withdrawn|paid|transferred)\b/);
   if (pIn === 1e9 && pOut === 1e9) return null;
-  const type = pIn < pOut ? 'in' : 'out';
+  const hospSender = !bk && /(hospital|clinic|ivf|fertility|health|medical|nursing|care|maternity|multispeciality|speciality)/.test(f + ' ' + t.slice(0, 300));
+  const type = hospSender ? 'in' : pIn < pOut ? 'in' : 'out';
   let last4 = '';
   // Your own account: the first masked number that is not the sender's or the other person's account.
   const rxA = /(?:ending(?: with| in)?\s*(?:no\.?\s*)?[x*•]*\s*|(?:a\/c|acct|account|card)(?:\s*no\.?)?\s*[:\-]?\s*[x*•]*\s*|\b[x*•]{2,})(\d{3,4})\b/gi;
@@ -1398,7 +1401,55 @@ function mailParse(from, subject, body, when){
   party = party.replace(/[*]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60);
   if (party && party === party.toUpperCase()) party = party.toLowerCase().replace(/\b[a-z]/g, c => c.toUpperCase());
   const mode = /cheque|\bchq\b|\bclg\b|clearing/.test(t) ? 'Cheque' : /\bupi\b|vpa/.test(t) ? 'UPI' : /\bneft\b/.test(t) ? 'NEFT' : /\brtgs\b/.test(t) ? 'RTGS' : /\bimps\b/.test(t) ? 'IMPS' : /\batm\b/.test(t) ? 'ATM' : /\bcard\b/.test(t) ? 'Card' : '';
-  return {type, amount, date, bank: bk ? bk[0] : '', last4, party, mode};
+  if (hospSender) { const dm = f.match(/@([a-z0-9-]+)\./); party = party || (dm ? dm[1] : ''); }
+  return {type, amount, date, bank: bk ? bk[0] : '', last4, party, mode, src: bk ? 'bank' : hospSender ? 'hosp' : 'other'};
+}
+// Rows of the first sheet of an Excel (.xlsx) file, from its two XML parts. Plain text work, nothing is changed.
+function sheetRows(sharedXml, sheetXml){
+  const dec = s => String(s).replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&');
+  const ss = []; (String(sharedXml || '').match(/<si>[\s\S]*?<\/si>/g) || []).forEach(si => ss.push(dec((si.match(/<t[^>]*>[\s\S]*?<\/t>/g) || []).map(x => x.replace(/<[^>]+>/g, '')).join(''))));
+  const rows = [];
+  (String(sheetXml || '').match(/<row[^>]*>[\s\S]*?<\/row>/g) || []).forEach(rx => {
+    const row = [];
+    (rx.match(/<c [^>]*?(?:\/>|>[\s\S]*?<\/c>)/g) || []).forEach(c => {
+      const ref = (c.match(/ r="([A-Z]+)\d+"/) || [])[1] || ''; let col = 0; for (const ch of ref) col = col * 26 + ch.charCodeAt(0) - 64;
+      const ty = (c.match(/ t="(\w+)"/) || [])[1], v = (c.match(/<v>([\s\S]*?)<\/v>/) || [])[1], is = (c.match(/<is>([\s\S]*?)<\/is>/) || [])[1];
+      row[Math.max(0, col - 1)] = ty === 's' ? ss[Number(v)] : ty === 'inlineStr' ? dec(String(is || '').replace(/<[^>]+>/g, '')) : v == null ? '' : (ty === 'str' || ty === 'e' || ty === 'b') ? dec(v) : Number(v);
+    });
+    rows.push(row);
+  });
+  return rows;
+}
+// A hospital's payment statement (one row per patient and service). Returns what the hospital says it pays.
+function stmtParse(rows, subject, from, when){
+  const lc = x => String(x == null ? '' : x).toLowerCase().trim();
+  const hi = rows.findIndex(r => (r || []).some(c => /payable|net amt|amount|sharing|fee/.test(lc(c))) && (r || []).some(c => /patient|name|mr ?no|ip ?no|bill/.test(lc(c))));
+  if (hi < 0) return null;
+  const H = rows[hi].map(lc), col = rx => H.findIndex(h => rx.test(h || ''));
+  let ca = col(/payable/); if (ca < 0) ca = col(/net ?pay|paid amount|amount paid/); if (ca < 0) ca = col(/sharing|share/); if (ca < 0) ca = col(/amount|amt/); if (ca < 0) return null;
+  let cg = col(/sharing amount|sharing|doctor share|dr share/); if (cg < 0) cg = col(/net amt|gross|amount|amt/); if (cg === ca) cg = -1;
+  const ct = col(/^tds|tds$|tds /), cp = col(/patient/), cs = col(/service|procedure|particular|description/), cd = col(/bill ?dt|bill date|date|doa|dos/);
+  const num = v => typeof v === 'number' ? v : Number(String(v || '').replace(/[^\d.\-]/g, '')) || 0;
+  const lines = []; let sumA = 0, totA = 0, sumG = 0, sumT = 0;
+  for (let i = hi + 1; i < rows.length; i++) {
+    const r = rows[i] || [], txt = r.map(lc).join(' '), a = num(r[ca]);
+    if (/\btotal\b|grand ?total/.test(txt)) { if (a > 0) totA = a; break; }
+    if (!(a > 0)) continue;
+    let d = cd >= 0 ? r[cd] : '';
+    if (typeof d === 'number' && d > 20000 && d < 80000) { const x = new Date(Date.UTC(1899, 11, 30) + d * 864e5); d = x.toISOString().slice(0, 10); }
+    else { const m = String(d || '').match(/(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})/); d = m ? (m[3].length === 2 ? '20' + m[3] : m[3]) + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[1]).slice(-2) : ''; }
+    const g = cg >= 0 ? num(r[cg]) : a, tx = ct >= 0 ? num(r[ct]) : 0;
+    sumA += a; sumG += g; sumT += tx;
+    lines.push({p: cp >= 0 ? String(r[cp] || '').trim().slice(0, 60) : '', s: cs >= 0 ? String(r[cs] || '').trim().slice(0, 40) : '', d: d, g: Math.round(g * 100) / 100, t: Math.round(tx * 100) / 100, a: Math.round(a * 100) / 100});
+  }
+  const amount = Math.round((totA || sumA) * 100) / 100; if (!(amount > 0) || !lines.length) return null;
+  const title = String((rows[0] || []).find(c => typeof c === 'string' && c.trim()) || '');
+  const MON = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
+  const pm = title.match(/(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*[\s\-.,]*(20\d\d|\d\d)\b/i) || String(subject || '').match(/(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*[\s\-.,]*(20\d\d|\d\d)\b/i);
+  const period = pm ? (pm[2].length === 2 ? '20' + pm[2] : pm[2]) + '-' + ('0' + (MON.indexOf(pm[1].slice(0, 3).toLowerCase()) + 1)).slice(-2) : '';
+  const w = new Date(Number(when || Date.now()) + 330 * 60000), date = w.toISOString().slice(0, 10);
+  const dm = String(from || '').toLowerCase().match(/@([a-z0-9-]+)\./);
+  return {type: 'stmt', amount, gross: Math.round(sumG * 100) / 100, tds: Math.round(sumT * 100) / 100, date, period, party: (title || String(subject || '')).slice(0, 80), dom: dm ? dm[1] : '', lines: lines.slice(0, 80), src: 'hosp'};
 }
 function mailScript(cfg, owner){
   return `// My Life - email reader. READ ONLY: it can only read email. It cannot send, delete, label or change anything.
@@ -1418,11 +1469,27 @@ function body_(part){
   const d = part.body && part.body.data; if (!d || !/^text\\//.test(part.mimeType || '')) return '';
   return Array.isArray(d) ? Utilities.newBlob(d).getDataAsString('UTF-8') : Utilities.newBlob(Utilities.base64DecodeWebSafe(String(d))).getDataAsString('UTF-8');
 }
+// Reads an Excel statement attached to a hospital's email (only reads it, nothing is saved or changed).
+function xlsx_(id, part, h, at){
+  const files = []; (function walk(p){ if (!p) return; if (p.filename && /\.xlsx$/i.test(p.filename) && p.body && p.body.attachmentId) files.push(p); (p.parts || []).forEach(walk); })(part);
+  for (const f of files.slice(0, 3)) {
+    try {
+      const a = Gmail.Users.Messages.Attachments.get('me', id, f.body.attachmentId).data;
+      const bytes = Array.isArray(a) ? a : Utilities.base64DecodeWebSafe(String(a));
+      const parts = {}; Utilities.unzip(Utilities.newBlob(bytes, 'application/zip')).forEach(b => parts[b.getName()] = b);
+      const sheet = parts['xl/worksheets/sheet1.xml']; if (!sheet) continue;
+      const shared = parts['xl/sharedStrings.xml'];
+      const s = stmtParse(sheetRows(shared ? shared.getDataAsString('UTF-8') : '', sheet.getDataAsString('UTF-8')), h.subject, h.from, at);
+      if (s) return s;
+    } catch(e){}
+  }
+  return null;
+}
 function check(){
   const p = PropertiesService.getScriptProperties(), now = Date.now();
   const since = Number(p.getProperty('since') || (now - 45 * 864e5)), done = JSON.parse(p.getProperty('done') || '{}');
   const days = Math.max(2, Math.ceil((now - since) / 864e5) + 1);
-  const q = 'newer_than:' + days + 'd (debited OR credited OR spent OR withdrawn OR UPI OR NEFT OR IMPS OR RTGS OR cheque) -in:spam -in:trash';
+  const q = 'newer_than:' + days + 'd (debited OR credited OR spent OR withdrawn OR UPI OR NEFT OR IMPS OR RTGS OR cheque OR remittance OR payment OR consultation OR "payment details") -in:spam -in:trash';
   const me = String(Gmail.Users.getProfile('me').emailAddress || '').toLowerCase(), push = [];
   let page = '', n = 0;
   do {
@@ -1433,7 +1500,8 @@ function check(){
       if (at && at < since - 6 * 3600000) return;
       done[x.id] = at || now;
       const h = {}; ((m.payload && m.payload.headers) || []).forEach(y => h[String(y.name).toLowerCase()] = y.value);
-      const r = mailParse(h.from, h.subject, body_(m.payload) || m.snippet || '', at);
+      let r = mailParse(h.from, h.subject, body_(m.payload) || m.snippet || '', at);
+      if (!/bank|upi|npci|paytm|phonepe/i.test(h.from || '')) { const s = xlsx_(x.id, m.payload, h, at); if (s) r = s; }
       if (r) { n++; push.push({id: 'mailin:' + x.id, list: 'mailin', updated: now, deleted: false, data: 'plain:' + JSON.stringify(Object.assign(r, {acct: me, owner: OWNER}))}); }
     });
     page = res.nextPageToken || '';
@@ -1445,6 +1513,8 @@ function check(){
   p.setProperty('done', JSON.stringify(done)); p.setProperty('since', String(now));
 }
 ${mailParse.toString()}
+${sheetRows.toString()}
+${stmtParse.toString()}
 `;
 }
 const MAIL_MANIFEST = `{
@@ -1469,9 +1539,17 @@ function takeMail(id, it, d, st){
   if (addr && !acc) { acc = {id: uid('em'), addr, owner: ['me','husband','together'].includes(r.owner) ? r.owner : 'me'}; d.emails.push(acc); }
   if (r.hb) { if (!acc || (acc.lastRun || 0) >= Number(r.t)) return false; acc.lastRun = Number(r.t) || Date.now(); acc.found = Number(r.n) || 0; return true; }
   st.mailClean = st.mailClean || {}; st.mailClean[id] = it.updated;
+  if (r.type === 'stmt' || r.src === 'hosp') {
+    // A hospital's statement or "we have credited" email: kept as what the hospital says it paid, checked against the bank.
+    d.stmts = d.stmts || []; const sid = 's' + id, n2 = v => Math.round((Number(v) || 0) * 100) / 100, s2 = (v, k) => String(v || '').slice(0, k);
+    const s = {id: sid, kind: r.type === 'stmt' ? 'stmt' : 'notice', amount: n2(r.amount), gross: n2(r.gross || r.amount), tds: n2(r.tds), date: /^\d{4}-\d{2}-\d{2}$/.test(r.date) ? r.date : today(), period: /^\d{4}-\d{2}$/.test(r.period) ? r.period : '',
+      party: s2(r.party, 80), dom: s2(r.dom, 40), lines: (Array.isArray(r.lines) ? r.lines : []).slice(0, 80).map(l => ({p: s2(l.p, 60), s: s2(l.s, 40), d: /^\d{4}-\d{2}-\d{2}$/.test(l.d) ? l.d : '', g: n2(l.g), t: n2(l.t), a: n2(l.a)})), acct: addr, owner: acc ? acc.owner : 'me', got: Date.now()};
+    if (!s.amount || d.stmts.some(y => y.id === sid || (y.kind === s.kind && y.amount === s.amount && y.date === s.date && y.dom === s.dom))) return false;
+    d.stmts.push(s); return true;
+  }
   const did = 'm' + id;
   const x = {id: did, status: 'new', got: Date.now(), type: r.type === 'in' ? 'in' : 'out', amount: Number(r.amount) || 0, date: /^\d{4}-\d{2}-\d{2}$/.test(r.date) ? r.date : today(),
-    bank: String(r.bank || '').slice(0, 30), last4: String(r.last4 || '').replace(/\D/g, '').slice(-4), party: String(r.party || '').slice(0, 60), mode: String(r.mode || '').slice(0, 12), acct: addr, owner: acc ? acc.owner : 'me'};
+    bank: String(r.bank || '').slice(0, 30), last4: String(r.last4 || '').replace(/\D/g, '').slice(-4), party: String(r.party || '').slice(0, 60), mode: String(r.mode || '').slice(0, 12), src: r.src === 'bank' ? 'bank' : '', acct: addr, owner: acc ? acc.owner : 'me'};
   if (!x.amount || d.emailDrafts.some(y => y.id === did || mailKey(y) === mailKey(x))) return false;
   const cut = addDays(today(), -120); d.emailDrafts = d.emailDrafts.filter(y => y.status === 'new' || (y.date || '') >= cut);
   d.emailDrafts.push(x); return true;
@@ -1507,6 +1585,8 @@ function mailAdd(x){
   const d = D(), chq = mailCheque(x);
   if (chq) { chq.cleared = x.date; x.status = 'matched'; x.to = chq.id; return 'Cheque marked as cleared'; }
   if (x.type === 'in') {
+    const exp = (d.income || []).find(i => i.status !== 'Paid' && Math.abs(Number(i.amount) - x.amount) <= 1 && i.date && dayGap(i.date, x.date) <= 60);
+    if (exp) { exp.status = 'Paid'; exp.date = x.date; exp.acct = exp.acct || mailAcct(x); exp.mail = x.id; x.status = 'matched'; x.to = exp.id; return 'Marked as received: ' + (hospName(exp.hosp) || exp.source || 'payment'); }
     d.income.push({id: uid('in'), hosp: mailHosp(x.party), source: x.party || 'From ' + (x.bank || 'bank') + ' email', amount: x.amount, date: x.date, mode: x.mode === 'Cheque' ? 'Cheque' : x.mode === 'UPI' ? 'BHIM UPI' : x.mode ? 'Bank transfer' : '', status: 'Paid', acct: mailAcct(x), mail: x.id, owner: x.owner === 'husband' ? 'husband' : 'me'});
     x.status = 'added'; return 'Added to income';
   }
@@ -1545,6 +1625,210 @@ function mailAccountsHtml(){
   const whoL = o => o === 'husband' ? NM.husband : o === 'together' ? 'Together' : NM.me;
   const ago = t => t ? agoText(t) : 'not yet';
   return em.length ? `<div class="list">${em.map(e => `<div class="item"><span class="dot">${ic('chat')}</span><div class="grow"><div class="t">${esc(e.addr)}</div><div class="small muted">${whoL(e.owner)} · ${e.lastRun ? 'Read only · last checked ' + ago(e.lastRun) + (Date.now() - e.lastRun > 3 * 3600000 ? ' · <b style="color:var(--warn)">not checking, open the reader and press Run on start</b>' : '') : 'Waiting for the first check'}</div></div><button class="iconbtn" style="width:30px;height:30px;background:transparent" data-act="em-del" data-id="${e.id}" aria-label="Remove from this list">${ic('x')}</button></div>`).join('')}</div>` : '';
+}
+
+/* ---------- payment check: amount you expect → what the hospital says it paid → what reached the bank ---------- */
+const TERMS = [['','Not set (I check after 45 days)'],['next','On a set day of the next month'],['days','A number of days after the case'],['ins','Only when insurance pays them']];
+const ordN = n => n + ((n % 100 >= 11 && n % 100 <= 13) ? 'th' : ({1:'st',2:'nd',3:'rd'})[n % 10] || 'th');
+const hospTerms = id => ((S.data.hospitals || []).find(x => x.id === id) || {}).terms || {};
+function termsText(t){ t = t || {}; return t.type === 'next' ? 'Pays on the ' + ordN(Number(t.day) || 1) + ' of the next month' : t.type === 'days' ? 'Pays about ' + (Number(t.days) || 40) + ' days after the case' : t.type === 'ins' ? 'Pays when insurance pays them' : 'Payment terms not set'; }
+// The day a case's money should have come, from that hospital's terms. Empty when it waits for insurance.
+function caseDue(e){
+  const t = hospTerms(e.hosp);
+  if (t.type === 'ins') return '';
+  if (t.type === 'next') { const d = parseD(e.date); return ymd(new Date(d.getFullYear(), d.getMonth() + 1, Math.min(28, Math.max(1, Number(t.day) || 1)))); }
+  return addDays(e.date, t.type === 'days' ? (Number(t.days) || 40) : 45);
+}
+const NAME_STOP = /^(mrs|miss|ms|mr|dr|baby|devi|kumari|smt|wife|lscs|case|surgery|delivery|tlh|lap|hysterectomy|iui|ivf|op)$/;
+const nameToks = s => String(s || '').toLowerCase().replace(/[^a-z]+/g, ' ').split(' ').filter(w => w.length >= 3 && !NAME_STOP.test(w));
+function nameScore(a, b){ const B = nameToks(b); return nameToks(a).filter(x => B.some(y => y === x || (x.length >= 5 && y.length >= 5 && (x.startsWith(y) || y.startsWith(x))))).length; }
+const stmtHosp = s => s.hosp || mailHosp(s.party) || mailHosp(s.dom);
+// Money that reached a bank: credits read from bank emails, and payments you marked Paid by hand.
+function bankCredits(){
+  const l = [];
+  (D().emailDrafts || []).forEach(x => { if (x.type === 'in' && x.src !== 'hosp' && x.status !== 'skipped') l.push({id: x.id, amount: Number(x.amount) || 0, date: x.date, label: mailBankLabel(x)}); });
+  (D().income || []).forEach(i => { if (i.status === 'Paid' && !i.mail && i.date) l.push({id: i.id, amount: Number(i.amount) || 0, date: i.date, label: acctLabel(i.acct) || i.mode || 'marked paid'}); });
+  return l.sort((a, b) => String(a.date).localeCompare(String(b.date)));
+}
+function payChain(){
+  const d = D(), t = today(), credits = bankCredits(), used = new Set();
+  const all = (d.stmts || []).filter(s => mailMine(s)).map(s => Object.assign({}, s, {hosp: stmtHosp(s)})).sort((a, b) => String(a.date).localeCompare(String(b.date)));
+  const st = all.filter(s => !(s.kind === 'notice' && all.some(o => o !== s && o.kind !== 'notice' && Math.abs(o.amount - s.amount) <= 1 && dayGap(o.date, s.date) <= 10)));
+  st.forEach(s => {
+    s.bank = credits.find(c => !used.has(c.id) && Math.abs(c.amount - s.amount) <= 1 && c.date >= addDays(s.date, -20) && c.date <= addDays(s.date, 30)) || null;
+    if (s.bank) used.add(s.bank.id);
+    s.late = !s.bank && s.date <= addDays(t, -7);
+  });
+  const groups = [];
+  st.forEach(s => (s.lines || []).forEach(l => {
+    const k = nameToks(l.p).join(' ') || l.p; let g = groups.find(g => g.s === s && g.k === k);
+    if (!g) groups.push(g = {s, k, p: l.p, d: '', g: 0, t: 0, a: 0, svc: []});
+    g.g += Number(l.g) || 0; g.t += Number(l.t) || 0; g.a += Number(l.a) || 0; if (l.s) g.svc.push(l.s); if (l.d && (!g.d || l.d < g.d)) g.d = l.d;
+  }));
+  const prevMon = p => { const d0 = parseD(p + '-01'); d0.setMonth(d0.getMonth() - 1); return ymd(d0).slice(0, 7); };
+  const cases = d.events.filter(e => e.kind === 'case' && e.date && e.date <= t && e.date >= addDays(t, -400)).sort((a, b) => a.date.localeCompare(b.date));
+  const rows = cases.map(e => {
+    let best = null, bs = 0;
+    groups.forEach(g => {
+      if (g.used || (e.hosp && g.s.hosp && g.s.hosp !== e.hosp)) return;
+      if (g.d) { if (g.d < addDays(e.date, -5) || g.d > addDays(e.date, 45)) return; }
+      else if (g.s.period && ![g.s.period, prevMon(g.s.period)].includes(monthKey(e.date))) return;
+      const sc = nameScore(e.patient || e.title, g.p); if (sc > bs) { bs = sc; best = g; }
+    });
+    if (best) best.used = true;
+    const fee = Number(e.fee) || 0, due = caseDue(e), r = {e, fee, due, g: best, hosp: e.hosp || (best && best.s.hosp) || ''};
+    if (e.paid) { r.got = Number(e.paid.amount) || 0; r.short = fee && r.got < fee - 1 ? fee - r.got : 0; r.st = r.short ? 'short' : 'ok'; }
+    else if (best) {
+      r.short = fee && best.g < fee - 1 ? Math.round(fee - best.g) : 0;
+      r.st = best.s.late ? 'notbank' : r.short ? 'short' : best.s.bank ? 'ok' : 'waitbank';
+    }
+    else if (!fee) r.st = e.date <= addDays(t, -3) ? 'nofee' : 'new';
+    else if (hospTerms(e.hosp).type === 'ins') r.st = 'ins';
+    else r.st = due && t > due ? 'late' : 'wait';
+    r.lateDays = !best && !e.paid && due && t > due ? Math.round(dayGap(t, due)) : 0;
+    return r;
+  });
+  return {rows, st, extra: groups.filter(g => !g.used)};
+}
+const CHK = {ok:['ok','Matched'], short:['bad','Short'], notbank:['bad','Hospital says paid, not in bank'], waitbank:['warn','Waiting for bank'], late:['bad','Not paid yet'], wait:['', 'Not due yet'], ins:['warn','Waiting for insurance'], nofee:['warn','Amount to add'], new:['','Amount to add after discharge']};
+const whoName = o => o === 'husband' ? NM.husband : o === 'both' || o === 'together' ? 'Together' : NM.me;
+function chkRow(r){
+  const e = r.e, [cls, lab] = CHK[r.st], g = r.g, s = g && g.s;
+  const label = r.st === 'short' ? 'Short by ' + inr(r.short) : r.st === 'late' ? 'Not paid yet · ' + r.lateDays + ' day' + (r.lateDays === 1 ? '' : 's') + ' late' : lab;
+  const bits = [];
+  bits.push(r.fee ? 'You expect ' + inr(r.fee) : '<b style="font-weight:500;color:var(--warn)">Expected amount not added</b>');
+  if (e.paid) bits.push('You marked ' + inr(e.paid.amount) + ' received' + (e.paid.date ? ' on ' + fmtDay(e.paid.date) : ''));
+  else if (g) {
+    bits.push('Hospital statement ' + inr(g.g) + (g.t ? ' (TDS ' + inr(g.t) + ', so ' + inr(g.a) + ' to you)' : '') + (r.short ? ' · <b style="font-weight:500;color:var(--bad)">' + inr(r.short) + ' less than you expect</b>' : ''));
+    bits.push(s.bank ? 'In bank ' + fmtDay(s.bank.date) + (s.bank.label ? ' · ' + esc(s.bank.label) : '') + ' (the hospital paid ' + inr(s.amount) + ' in all)' : s.late ? '<b style="font-weight:500;color:var(--bad)">Hospital says it paid ' + inr(s.amount) + ' on ' + fmtDay(s.date) + '. Not found in your bank emails.</b>' : 'Hospital sent the statement on ' + fmtDay(s.date) + '. Waiting for it to reach the bank.');
+  }
+  else if (r.st === 'ins') bits.push('Waiting for insurance · ' + Math.round(dayGap(today(), e.date)) + ' days since the case');
+  else if (r.fee && r.due) bits.push((r.lateDays ? 'Was due ' : 'Due ') + fmtDay(r.due));
+  if (teamOf(e).length) bits.push('Team ' + inr(teamTot(e)) + (teamPend(e) ? ' · <b style="font-weight:500;color:var(--warn)">' + inr(teamPend(e)) + ' not paid yet</b>' : ' · all paid') + (r.fee ? ' · your share ' + inr(r.fee - teamTot(e)) : ''));
+  const sub = [fmtDay(e.date), hospName(r.hosp), S.profile === 'together' ? whoName(e.owner) : ''].filter(Boolean).map(esc).join(' · ');
+  const btns = (!r.fee ? `<button class="btn sm" data-act="chk-fee" data-id="${e.id}">Add amount</button>` : `<button class="btn sm ghost" data-act="chk-fee" data-id="${e.id}">Amount and team</button>`)
+    + (!g && !e.paid && r.fee ? `<button class="btn sm ghost" data-act="chk-got" data-id="${e.id}">Got it</button>` : '')
+    + (e.paid ? `<button class="btn sm ghost" data-act="chk-unpaid" data-id="${e.id}">Not received</button>` : '');
+  return `<div class="item" style="flex-wrap:wrap;align-items:flex-start"><span class="dot">${ic('money')}</span>
+    <div class="grow" style="min-width:170px"><div class="t">${e.patient ? `<span class="pname">${pname(e.patient)}</span> · ` : ''}${esc(e.title || 'Case')}</div><div class="small muted">${sub}</div>${bits.map(b => `<div class="small" style="margin-top:2px">${b}</div>`).join('')}</div>
+    <span class="chip ${cls}">${esc(label)}</span><div class="row" style="gap:6px;margin-left:auto">${btns}</div></div>`;
+}
+// Totals per hospital: expected but not yet paid, overdue, short, and paid-but-not-in-bank.
+function chkByHosp(ch){
+  const m = {}, k = r => r.hosp || '';
+  const get = id => m[id] = m[id] || {id, name: hospName(id) || 'No hospital set', pend: 0, n: 0, late: 0, nl: 0, short: 0, notbank: 0, nofee: 0};
+  ch.rows.forEach(r => {
+    const h = get(k(r));
+    if (['wait','late','ins'].includes(r.st)) { h.pend += r.fee; h.n++; }
+    if (r.st === 'late') { h.late += r.fee; h.nl++; }
+    if (r.short) h.short += r.short;
+    if (r.st === 'nofee') h.nofee++;
+  });
+  ch.st.forEach(s => { if (s.late) get(s.hosp || '').notbank += s.amount; });
+  return Object.values(m).filter(h => h.pend || h.short || h.notbank || h.nofee).sort((a, b) => (b.late + b.notbank + b.short) - (a.late + a.notbank + a.short) || b.pend - a.pend);
+}
+function chkHospHtml(ch){
+  const l = chkByHosp(ch);
+  return l.length ? `<div class="list">${l.map(h => `<div class="item" style="flex-wrap:wrap;align-items:flex-start"><span class="dot">${ic('clinic')}</span><div class="grow" style="min-width:160px"><div class="t">${esc(h.name)}</div>
+    <div class="small muted">${esc(h.id ? termsText(hospTerms(h.id)) : 'Set the hospital on these cases')}</div>
+    <div class="small" style="margin-top:2px">${[h.n ? inr(h.pend) + ' pending from ' + h.n + ' case' + (h.n === 1 ? '' : 's') : '', h.late ? '<b style="font-weight:500;color:var(--bad)">' + inr(h.late) + ' overdue (' + h.nl + ')</b>' : '', h.short ? '<b style="font-weight:500;color:var(--bad)">Short by ' + inr(h.short) + '</b>' : '', h.notbank ? '<b style="font-weight:500;color:var(--bad)">' + inr(h.notbank) + ' said paid, not in bank</b>' : '', h.nofee ? h.nofee + ' amount' + (h.nofee === 1 ? '' : 's') + ' to add' : ''].filter(Boolean).join(' · ')}</div></div>
+    ${h.id ? `<button class="btn sm ghost" data-act="hosp-terms" data-id="${h.id}">Payment terms</button>` : ''}</div>`).join('')}</div>` : '<p class="small muted" style="margin:0">Nothing pending. Cases show here once you add the amount you expect.</p>';
+}
+function chkStmtHtml(ch){
+  const l = [...ch.st].reverse().slice(0, 20);
+  return l.length ? `<div class="list">${l.map(s => `<div class="item" style="flex-wrap:wrap"><span class="dot">${ic('in')}</span><div class="grow" style="min-width:160px"><div class="t">${esc(hospName(s.hosp) || s.party || 'Hospital')}</div>
+    <div class="small muted">${s.kind === 'notice' ? 'Payment email' : 'Statement' + (s.period ? ' for ' + MON[Number(s.period.slice(5)) - 1] + ' ' + s.period.slice(0, 4) : '') + ' · ' + (s.lines || []).length + ' line' + ((s.lines || []).length === 1 ? '' : 's')} · ${fmtDay(s.date)}${s.tds ? ' · TDS ' + inr(s.tds) : ''}</div>
+    <div class="small">${s.bank ? '<span style="color:var(--ok)">In bank ' + fmtDay(s.bank.date) + (s.bank.label ? ' · ' + esc(s.bank.label) : '') + '</span>' : s.late ? '<b style="font-weight:500;color:var(--bad)">Not found in your bank emails</b>' : 'Waiting for the bank'}</div></div>
+    <span class="chip ${s.bank ? 'ok' : s.late ? 'bad' : 'warn'}">${s.bank ? 'Matched' : s.late ? 'Not in bank' : 'Waiting'}</span><span class="amt">${inr(s.amount)}</span></div>`).join('')}</div>` : '<p class="small muted" style="margin:0">None yet. When a hospital emails a payment statement (Excel) or a "credited" email, the Gmail reader puts it here and checks it against your bank.</p>';
+}
+function chkCounts(ch){ const c = {}; ch.rows.forEach(r => c[r.st] = (c[r.st] || 0) + 1); return c; }
+const chkAlerts = ch => { const c = chkCounts(ch); return (c.short || 0) + (c.notbank || 0) + (c.late || 0) + (c.nofee || 0); };
+function checkParts(){
+  const ch = payChain(), c = chkCounts(ch), rows = ch.rows;
+  const amt = st => sum(rows.filter(r => r.st === st), r => st === 'short' ? r.short : r.fee);
+  const nb = sum(ch.st.filter(s => s.late));
+  const tile = (k, n, v, cls) => `<div class="kpi"><div class="k">${k}</div><div class="v" ${cls ? `style="color:var(--${cls})"` : ''}>${n}</div><div class="small muted">${v}</div></div>`;
+  const summary = `<div class="kpis">${tile('Matched', c.ok || 0, 'expected = statement = bank', '')}${tile('Short', c.short || 0, inr(amt('short')) + ' less', c.short ? 'bad' : '')}${tile('Said paid, not in bank', ch.st.filter(s => s.late).length, inr(nb), nb ? 'bad' : '')}${tile('Not paid yet, overdue', c.late || 0, inr(amt('late')), c.late ? 'bad' : '')}${tile('Pending, not due yet', (c.wait || 0) + (c.ins || 0) + (c.waitbank || 0), inr(amt('wait') + amt('ins') + amt('waitbank')), '')}</div>`;
+  const ord = {notbank: 0, short: 1, late: 2, nofee: 3, waitbank: 4, ins: 5, wait: 6, new: 7, ok: 8};
+  const l = [...rows].sort((a, b) => ord[a.st] - ord[b.st] || b.e.date.localeCompare(a.e.date));
+  const need = l.filter(r => ord[r.st] <= 3), rest = l.filter(r => ord[r.st] > 3).slice(0, 40);
+  const cases = `${need.length ? `<div class="list">${need.map(chkRow).join('')}</div>` : '<p class="small muted" style="margin:0 0 6px">Nothing needs a look right now.</p>'}${rest.length ? `<div class="small muted" style="margin:12px 0 4px">Pending and matched</div><div class="list">${rest.map(chkRow).join('')}</div>` : ''}${rows.length ? '' : empty('il-piggy', 'No cases yet', 'Add each case to the calendar on the day of surgery. After discharge, open it and add the amount you expect. The app then follows it to the hospital statement and your bank.')}`;
+  const extra = ch.extra.length ? `<div class="list">${ch.extra.slice(0, 20).map(g => `<div class="item"><span class="dot">${ic('report')}</span><div class="grow"><div class="t"><span class="pname">${pname(g.p)}</span></div><div class="small muted">${esc(hospName(g.s.hosp) || g.s.party || '')}${g.d ? ' · ' + fmtDay(g.d) : ''}${g.svc.length ? ' · ' + esc(g.svc.slice(0, 2).join(', ')) : ''}</div></div><span class="amt">${inr(g.g)}</span></div>`).join('')}</div>` : '';
+  return {summary, cases, hosp: chkHospHtml(ch), stmts: chkStmtHtml(ch), team: teamPendHtml(), extra, need: need.length};
+}
+function chkNudge(tab){
+  if (tab === 'check') return '';
+  const ch = payChain(), c = chkCounts(ch), nb = ch.st.filter(s => s.late).length;
+  const bits = [c.short ? c.short + ' short' : '', nb ? nb + ' said paid, not in bank' : '', c.late ? c.late + ' overdue' : '', c.nofee ? c.nofee + ' amount' + (c.nofee === 1 ? '' : 's') + ' to add' : ''].filter(Boolean);
+  return bits.length ? `<div class="banner" style="margin-bottom:10px;display:flex;align-items:center;gap:8px;flex-wrap:wrap">${ic('money')}<span class="grow">Hospital payments: ${bits.join(', ')}.</span><button class="btn sm" data-act="sub" data-s="money" data-v="check">Check payments</button></div>` : '';
+}
+function checkBody(){
+  const p = checkParts();
+  return `<div class="stack">${p.summary}
+    <div class="card"><div class="sec-h" style="margin-top:0"><h2>Pending by hospital</h2></div>${p.hosp}</div>
+    <div class="card"><div class="sec-h" style="margin-top:0"><h2>Cases</h2><span class="chip ${p.need ? 'warn' : ''}">${p.need} to look at</span></div>${p.cases}</div>
+    <div class="card"><div class="sec-h" style="margin-top:0"><h2>Team payments not paid yet</h2></div>${p.team}</div>
+    <div class="card"><div class="sec-h" style="margin-top:0"><h2>What hospitals say they paid</h2></div>${p.stmts}</div>
+    ${p.extra ? `<div class="card"><div class="sec-h" style="margin-top:0"><h2>On a hospital statement, not in your calendar</h2></div><p class="small muted" style="margin:0 0 6px">Check the name, or add the case to the calendar so it matches next time.</p>${p.extra}</div>` : ''}</div>`;
+}
+function termsSheet(id){
+  const h = D().hospitals.find(x => x.id === id); if (!h) return; const t = h.terms || {};
+  sheet('Payment terms · ' + h.name, `<form class="stack" data-form="hosp-terms"><input type="hidden" name="id" value="${h.id}">
+    ${fld('ht-type', 'When does ' + esc(h.name) + ' pay you?', sel('ht-type', TERMS, t.type || ''))}
+    <div class="row wrap">${fld('ht-day', 'Day of next month', `<input class="input" id="ht-day" name="day" inputmode="numeric" value="${esc(t.day || 1)}">`)}${fld('ht-days', 'Or: days after the case', `<input class="input" id="ht-days" name="days" inputmode="numeric" value="${esc(t.days || 40)}">`)}</div>
+    <p class="small muted" style="margin:0">For example, some hospitals pay on the 1st of the next month for the previous month's cases. A case shows as overdue only after this date. Hospitals that pay after insurance never show as overdue, only as waiting.</p>
+    <button class="btn block" type="submit">Save</button></form>`);
+}
+const TEAM_ROLES = ['Anaesthetist','Assisting surgeon','Paediatrician','Other'];
+const TEAM_ROUTES = ['Cash','GPay','BHIM UPI','Bank transfer (NEFT/IMPS)','Cheque','Hospital paid them directly'];
+const teamOf = e => Array.isArray(e.team) ? e.team : [];
+const teamTot = e => sum(teamOf(e)), teamPend = e => sum(teamOf(e).filter(t => t.status !== 'paid'));
+// Team members she has paid before, newest first, for quick picking.
+function teamNames(){ const m = {}; (S.data.events || []).forEach(e => teamOf(e).forEach(t => { if (t.name) m[t.name] = t.role; })); return Object.keys(m).sort(); }
+function teamRowHtml(e, t){
+  const paid = t.status === 'paid';
+  return `<div class="item" style="flex-wrap:wrap"><span class="dot">${ic('user')}</span><div class="grow" style="min-width:150px"><div class="t">${esc(t.name || t.role)}</div>
+    <div class="small muted">${esc(t.role)}${paid ? ' · paid ' + (t.paidOn ? fmtDay(t.paidOn) : '') + (t.payer === 'hospital' ? ' by the hospital' : t.payer === 'me' ? ' by you' : '') + (t.route ? ' · ' + esc(t.route) : '') : ' · not paid yet'}${t.note ? ' · ' + esc(t.note) : ''}</div></div>
+    <span class="chip ${paid ? 'ok' : 'warn'}">${paid ? 'Paid' : 'Pending'}</span><span class="amt">${inr(t.amount)}</span>
+    <div class="row" style="gap:6px"><button class="btn sm ghost" data-act="tm-edit" data-id="${e.id}" data-t="${t.id}">Edit</button><button class="iconbtn" style="width:30px;height:30px;background:transparent" data-act="tm-del" data-id="${e.id}" data-t="${t.id}" aria-label="Delete">${ic('x')}</button></div></div>`;
+}
+function feeSheet(id){
+  const e = D().events.find(x => x.id === id); if (!e) return;
+  const tm = teamOf(e), net = (Number(e.fee) || 0) - teamTot(e);
+  sheet('Case money', `<div class="stack"><p class="small muted" style="margin:0">${esc(e.title || 'Case')}${e.patient ? ' · ' + pname(e.patient) : ''} · ${fmtDay(e.date)}${e.hosp ? ' · ' + esc(hospName(e.hosp)) : ''}</p>
+    <form class="stack" data-form="case-fee"><input type="hidden" name="id" value="${e.id}">
+    ${fld('cf-fee', 'Amount you expect from the hospital (₹), before TDS', `<input class="input" id="cf-fee" name="fee" inputmode="decimal" value="${e.fee ? esc(e.fee) : ''}" placeholder="For example: 35000">`)}
+    <button class="btn block" type="submit">Save amount</button></form>
+    <div class="sec-h"><h2>Team payments</h2><button class="btn sm" data-act="tm-add" data-id="${e.id}">${ic('plus')} Add</button></div>
+    <p class="small muted" style="margin:-6px 0 0">Anaesthetist, assisting surgeon, paediatrician (normal delivery) or anyone else you pay for this case.</p>
+    ${tm.length ? `<div class="list">${tm.map(t => teamRowHtml(e, t)).join('')}</div><div class="row between small"><span>Team total ${inr(teamTot(e))}${teamPend(e) ? ' · <b style="font-weight:500;color:var(--warn)">' + inr(teamPend(e)) + ' not paid yet</b>' : ''}</span>${e.fee ? `<span>Your share <b>${inr(net)}</b></span>` : ''}</div>` : '<p class="small muted" style="margin:0">None added.</p>'}</div>`);
+}
+function teamSheet(eid, tid){
+  const e = D().events.find(x => x.id === eid); if (!e) return;
+  const t = teamOf(e).find(x => x.id === tid) || {role: /normal|nvd|vaginal/i.test(e.title || '') ? 'Paediatrician' : 'Anaesthetist', status: 'pending', payer: 'me'};
+  const names = teamNames();
+  sheet(tid ? 'Edit team payment' : 'Add team payment', `<form class="stack" data-form="team-pay"><input type="hidden" name="eid" value="${e.id}"><input type="hidden" name="tid" value="${esc(tid || '')}">
+    <div class="row wrap">${fld('tp-role', 'Role', sel('tp-role', TEAM_ROLES, t.role))}${fld('tp-name', 'Name', `<input class="input" id="tp-name" name="name" maxlength="60" list="tp-names" value="${esc(t.name || '')}" placeholder="For example: Dr. Kumar"><datalist id="tp-names">${names.map(n => `<option value="${esc(n)}">`).join('')}</datalist>`)}</div>
+    ${fld('tp-amount', 'Amount (₹)', `<input class="input" id="tp-amount" name="amount" inputmode="decimal" value="${t.amount ? esc(t.amount) : ''}">`)}
+    ${fld('tp-status', 'Paid yet?', sel('tp-status', [['pending','Not paid yet'],['paid','Paid']], t.status))}
+    <div class="row wrap">${fld('tp-paidon', 'Paid on', `<input class="input" type="date" id="tp-paidon" name="paidon" value="${esc(t.paidOn || '')}">`)}${fld('tp-payer', 'Paid by', sel('tp-payer', [['me','Me'],['hospital','The hospital']], t.payer))}</div>
+    ${fld('tp-route', 'How', sel('tp-route', [['','Not set'], ...TEAM_ROUTES], t.route || ''))}
+    ${fld('tp-note', 'Note <span class="muted">(optional)</span>', `<input class="input" id="tp-note" name="note" maxlength="120" value="${esc(t.note || '')}" placeholder="For example: hospital office said paid with October bills">`)}
+    <button class="btn block" type="submit">Save</button></form>`);
+}
+function teamPendHtml(){
+  const l = []; D().events.forEach(e => { if (e.kind === 'case') teamOf(e).forEach(t => { if (t.status !== 'paid') l.push({e, t}); }); });
+  if (!l.length) return '<p class="small muted" style="margin:0">Nothing pending. Add team payments from a case with "Amount and team".</p>';
+  const by = {}; l.forEach(x => { const k = x.t.name || x.t.role; (by[k] = by[k] || {k, role: x.t.role, amt: 0, l: []}).amt += Number(x.t.amount) || 0; by[k].l.push(x); });
+  return `<div class="list">${Object.values(by).sort((a, b) => b.amt - a.amt).map(g => `<div class="item" style="flex-wrap:wrap;align-items:flex-start"><span class="dot">${ic('user')}</span><div class="grow" style="min-width:160px"><div class="t">${esc(g.k)}</div><div class="small muted">${esc(g.role)} · ${g.l.length} case${g.l.length === 1 ? '' : 's'}</div>
+    ${g.l.sort((a, b) => a.e.date.localeCompare(b.e.date)).map(x => `<div class="small" style="margin-top:2px">${fmtDay(x.e.date)} · ${x.e.patient ? `<span class="pname">${pname(x.e.patient)}</span> · ` : ''}${esc(hospName(x.e.hosp) || x.e.title || '')} · ${inr(x.t.amount)} <button class="link small" data-act="tm-edit" data-id="${x.e.id}" data-t="${x.t.id}">Mark paid</button></div>`).join('')}</div><span class="amt">${inr(g.amt)}</span></div>`).join('')}</div>`;
+}
+function gotSheet(id){
+  const e = D().events.find(x => x.id === id); if (!e) return;
+  sheet('Mark as received', `<form class="stack" data-form="case-got"><input type="hidden" name="id" value="${e.id}">
+    <p class="small muted" style="margin:0">Use this when the hospital paid by cash or cheque, or the bank email is missing.</p>
+    <div class="row wrap">${fld('cg-amount', 'Amount received (₹)', `<input class="input" id="cg-amount" name="amount" inputmode="decimal" value="${esc(e.fee || '')}">`)}${fld('cg-date', 'On', `<input class="input" type="date" id="cg-date" name="date" value="${today()}">`)}</div>
+    <button class="btn block" type="submit">Save</button></form>`);
 }
 function gmailBox(){ return emailAccountsCard(); }
 function emailAccountsCard(){
@@ -1892,7 +2176,11 @@ function lpMoney(){
   const delB = (w, id) => `<button class="iconbtn sm" data-act="money-del" data-w="${w}" data-id="${id}" aria-label="Delete">${ic('x')}</button>`;
   const addB = (w, l) => `<button class="btn sm" data-act="money-add" data-w="${w}">${ic('plus')} ${l}</button>`;
   let main = '', side = '';
-  if (tab === 'expenses') {
+  if (tab === 'check') {
+    const p = checkParts();
+    main = `<div class="stack">${p.summary}${panel('Cases', 'Expected, hospital statement and bank, side by side', `<span class="chip ${p.need?'warn':''}">${p.need} to look at</span>`, p.cases)}${p.extra ? panel('Statements', 'On a hospital statement, not in your calendar', '', p.extra) : ''}</div>`;
+    side = panel('Pending', 'By hospital', '', p.hosp) + panel('Team', 'Payments not paid yet', '', p.team) + panel('Hospitals', 'What they say they paid', '', p.stmts);
+  } else if (tab === 'expenses') {
     const l = [...exp].sort((a,b) => b.date.localeCompare(a.date));
     main = panel('Expenses', 'All spending', `<button class="btn sm" data-act="xp-start" data-v="1">${ic('mic')} Speak an expense</button><button class="btn sm ghost" data-act="xp-start">Type it</button><button class="btn sm ghost" data-act="voice-cam">${ic('camera')} Bill photo</button>`,
       lpTable([{h:'Date'},{h:'What'},{h:'Category'},{h:'Bucket'},{h:'Paid by'},{h:'Account'},{h:'Amount',r:1},{h:''}],
@@ -1932,7 +2220,7 @@ function lpMoney(){
         lpTable([{h:'Bank'},{h:'Last 4'},{h:'Used for'},{h:''}], l.map(a => `<tr><td>${esc(a.bank)}</td><td class="num">••${esc(a.last4)}</td><td>${esc(a.use||'')}</td><td>${delB('accounts',a.id)}</td></tr>`), `<p class="small muted" style="margin:0">No bank accounts added yet.</p>`));
     side = panel('From email', 'Banks found in your emails', `<span class="chip">${mailBanks().length}</span>`, mailBanks().length ? mailBanks().map(b => `<div class="item"><span class="dot">${ic('bank')}</span><div class="grow"><div class="t">${esc(b.label)}</div><div class="small muted">${b.n} email${b.n===1?'':'s'}${b.added ? '' : ' · not in your bank list yet'}</div></div>${b.added || !b.last4 ? '' : `<button class="btn sm ghost" data-act="mb-add" data-b="${esc(b.bank)}" data-l="${esc(b.last4)}">Add</button>`}</div>`).join('') : `<div class="empty compact">${il('il-piggy',90,72)}<p>After Gmail is connected, each bank that sends you alerts shows here as its name and last digits.</p></div>`);
   }
-  return `${lpHeader('Money', 'Spending, income, bills and investments')}${kpis}${emailInboxCard()}<div class="row between">${tabs}</div><div class="lp-grid money"><div class="stack">${main}</div><div class="stack">${side}</div></div>`;
+  return `${lpHeader('Money', 'Spending, income, bills and investments')}${kpis}${chkNudge(tab)}${emailInboxCard()}<div class="row between">${tabs}</div><div class="lp-grid money"><div class="stack">${main}</div><div class="stack">${side}</div></div>`;
 }
 
 /* ================= sheets (forms) ================= */
@@ -1987,6 +2275,7 @@ function eventSheet(prefill){
     <div class="field" id="ev-newhosp-wrap" hidden><label for="ev-newhosp">New hospital name</label><input class="input" id="ev-newhosp" name="newhosp" maxlength="60" placeholder="For example: Kauvery Hospital"></div></div>
     <div data-show="event" data-f="place">${fld('ev-place','Where <span class="muted">(optional)</span>',`<input class="input" id="ev-place" name="place" maxlength="60" placeholder="For example: home, school, Chennai">`)}</div>
     <div data-show="case">${fld('ev-patient','Patient name (optional)',`<input class="input" id="ev-patient" name="patient" placeholder="Shown as initials when names are hidden" autocomplete="off">`)}</div>
+    <div data-show="case">${fld('ev-fee','Expected amount (₹) <span class="muted">(optional, add after discharge)</span>',`<input class="input" id="ev-fee" name="fee" inputmode="decimal" placeholder="What the hospital should pay you, before TDS">`)}</div>
     <div data-f="person" data-ctonly>${fld('ev-person','Person or contact',`<input class="input" id="ev-person" name="person" maxlength="60" placeholder="Name or phone number">`)}</div>
     <div data-f="amount" data-ctonly>${fld('ev-amount','Amount (₹)',`<input class="input" id="ev-amount" name="amount" inputmode="decimal" placeholder="For example: 500">`)}</div>
     <div data-f="notes" data-ctonly>${fld('ev-notes','Notes',`<textarea class="input" id="ev-notes" name="notes" rows="2" maxlength="300" style="height:auto;padding-top:10px"></textarea>`)}</div>
@@ -1999,7 +2288,7 @@ function eventSheet(prefill){
     if (e.ctype) { const b = f.querySelector(`[data-ct="${e.ctype}"]`); if (b) b.click(); }
     if (e.kind === 'duty') set('dlen', 'custom');
     if (e.kind === 'event' && !e.ctype) set('cat', e.type);
-    ['enddate','endtime','place','patient','person','notes','repeat','remind'].forEach(n => set(n, e[{enddate:'endDate', endtime:'endTime'}[n] || n]));
+    ['enddate','endtime','place','patient','fee','person','notes','repeat','remind'].forEach(n => set(n, e[{enddate:'endDate', endtime:'endTime'}[n] || n]));
     if (e.amount) set('amount', e.amount);
     if (e.allDay) { f.elements.allday.value = '1'; const tg = f.querySelector('[data-act=ev-allday]'); if (tg) { tg.classList.add('on'); tg.setAttribute('aria-pressed', 'true'); } }
   }
@@ -2090,7 +2379,7 @@ function captureSheet(mode){
   }
   sheet('Capture', tabs + `<div class="row" style="justify-content:center">${il('il-mic',150,120)}</div>
     <form class="stack" data-form="voice">
-      <textarea class="input" id="vc-text" name="text" placeholder="Speak with the mic key on your keyboard, or type. For example: paid 500 for fuel, or call Mehta about payment tomorrow" required></textarea>
+      <textarea class="input" id="vc-text" name="text" placeholder="Speak with the mic key on your keyboard, or type. For example: paid 500 for fuel, or call the hospital about payment tomorrow" required></textarea>
       ${SR ? `<button class="btn block ghost" type="button" data-act="listen">${ic('mic')} Listen</button>` : `<p class="small muted" style="margin:0">Tip: on iPhone, the mic key on the keyboard turns your speech into text.</p>`}
       <button class="btn block" type="submit" name="as" value="auto">${ic('check')} Save. The app files it for you.</button>
       <div class="small muted">Or choose yourself</div>
@@ -2381,6 +2670,13 @@ document.addEventListener('click', async ev => {
     case 'owner': S.ownerFilter = el.dataset.v; render(); break;
     case 'hosp-add': textSheet('Add a hospital or clinic','Name','', 'hosp-new'); break;
     case 'hosp-quick': { const id = addHosp(el.dataset.n); S.sub.hosp = id; persist(); render(); toast('Added ' + el.dataset.n); break; }
+    case 'hosp-terms': termsSheet(el.dataset.id); break;
+    case 'chk-fee': feeSheet(el.dataset.id); break;
+    case 'chk-got': gotSheet(el.dataset.id); break;
+    case 'tm-add': teamSheet(el.dataset.id); break;
+    case 'tm-edit': teamSheet(el.dataset.id, el.dataset.t); break;
+    case 'tm-del': { const e = d.events.find(x => x.id === el.dataset.id); if (!e) break; const t = teamOf(e).find(x => x.id === el.dataset.t); e.team = teamOf(e).filter(x => x.id !== el.dataset.t); persist(); feeSheet(e.id); if (t) toast('Removed ' + (t.name || t.role)); break; }
+    case 'chk-unpaid': { const e = d.events.find(x => x.id === el.dataset.id); if (e) { delete e.paid; persist(); render(); toast('Marked as not received'); } break; }
     case 'hosp-edit': { const h = d.hospitals.find(x => x.id === el.dataset.id); textSheet('Rename', 'Name', h.name, 'hosp-rename', `data-id="${h.id}"`); break; }
     case 'hosp-del': { const h = d.hospitals.find(x => x.id === el.dataset.id); confirmSheet('Remove '+h.name+'?', 'Its folders are removed too. Calendar entries and payments stay, without the hospital name.', 'hosp-del-yes', h.id, 'Remove'); break; }
     case 'hosp-del-yes': d.hospitals = d.hospitals.filter(x => x.id !== el.dataset.id); delete d.folders[el.dataset.id]; S.sub.hosp = null; persist(); closeSheet(); toast('Removed'); break;
@@ -2455,7 +2751,7 @@ document.addEventListener('submit', ev => {
     const evName = ctT ? ctT.name : (v('cat') || 'Event');
     const title = v('title') || {case:'Case', op:'OP clinic', duty:dutyName, event:evName}[kind];
     const type = {case:'Case', op:'OP clinic', duty:'Duty', event:evName}[kind];
-    const obj = {kind, title, date, time, endDate, endTime, allDay, type, owner:v('owner'), hosp:atHosp?resolveHosp(v('hosp'), v('newhosp')):'', place:kind==='event'?v('place'):'', patient:kind==='case'?v('patient'):'', remind:v('remind'), ctype:ctT?ctT.id:'', person:ctT?v('person'):'', amount:ctT?(Number(v('amount'))||0):0, notes:ctT?v('notes'):'', repeat:v('repeat')};
+    const obj = {kind, title, date, time, endDate, endTime, allDay, type, owner:v('owner'), hosp:atHosp?resolveHosp(v('hosp'), v('newhosp')):'', place:kind==='event'?v('place'):'', patient:kind==='case'?v('patient'):'', fee:kind==='case'?(Number(String(v('fee')).replace(/[^\d.]/g,''))||0):0, remind:v('remind'), ctype:ctT?ctT.id:'', person:ctT?v('person'):'', amount:ctT?(Number(v('amount'))||0):0, notes:ctT?v('notes'):'', repeat:v('repeat')};
     if (v('remind')) askNotify();
     const old = editId && d.events.find(x => x.id === editId);
     if (old) { Object.assign(old, obj); S.sel = date; persist(); closeSheet(); toast('Changes saved'); return; }
@@ -2471,6 +2767,16 @@ document.addEventListener('submit', ev => {
     else if (as === 'event') { const tm = (text.match(/\b(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b/i)); let time=''; if (tm) { let h = Number(tm[1]) % 12 + (/pm/i.test(tm[3])?12:0); time = pad(h)+':'+(tm[2]||'00'); } S.sheet=null; eventSheet({title:text, date:when, time}); }
     else { d.notes.unshift({id:uid('vn'), text, date:today()}); persist(); closeSheet(); toast('Saved to voice inbox'); }
   }
+  else if (name === 'hosp-terms') { const h = d.hospitals.find(x => x.id === v('id')); if (!h) return; const ty = v('type'); h.terms = ty ? {type: ty, day: Math.min(28, Math.max(1, Number(v('day')) || 1)), days: Math.min(365, Math.max(1, Number(v('days')) || 40))} : {}; persist(); closeSheet(); toast('Saved · ' + termsText(h.terms)); }
+  else if (name === 'team-pay') {
+    const e = d.events.find(x => x.id === v('eid')); if (!e) return; const a = Number(String(v('amount')).replace(/[^\d.]/g, '')) || 0; if (!a) { toast('Type the amount'); return; }
+    const paid = v('status') === 'paid', o = {role: v('role') || 'Other', name: v('name'), amount: a, status: paid ? 'paid' : 'pending', paidOn: paid ? (v('paidon') || today()) : '', payer: v('payer') === 'hospital' ? 'hospital' : 'me', route: paid ? v('route') : '', note: v('note')};
+    e.team = teamOf(e).slice(); const old = e.team.find(x => x.id === v('tid'));
+    if (old) Object.assign(old, o); else e.team.push(Object.assign({id: uid('tm')}, o));
+    persist(); feeSheet(e.id); toast(old ? 'Saved' : 'Added ' + (o.name || o.role));
+  }
+  else if (name === 'case-fee') { const e = d.events.find(x => x.id === v('id')); if (!e) return; e.fee = Number(String(v('fee')).replace(/[^\d.]/g, '')) || 0; persist(); feeSheet(e.id); toast(e.fee ? 'Expected amount saved' : 'Expected amount removed'); }
+  else if (name === 'case-got') { const e = d.events.find(x => x.id === v('id')); const a = Number(String(v('amount')).replace(/[^\d.]/g, '')) || 0; if (!e || !a) { toast('Type the amount'); return; } e.paid = {amount: a, date: v('date') || today()}; persist(); closeSheet(); toast('Marked as received'); }
   else if (name === 'sync-url') { const j = parseJoin(v('url')); if (j) syncConnect(j.url, j.code); else syncConnect(v('url'), S.syncDraft.code); }
   else if (name === 'sync-join') { const raw = v('join'), j = parseJoin(raw); if (!j) { const t = raw.trim(); toast(t ? 'Link not recognised (' + t.length + ' letters, starts "' + t.slice(0,14) + '"). Copy the whole line again.' : 'Paste the link first'); return; } syncConnect(j.url, j.code); }
   else if (name === 'names2') { const w = v('me'), h = v('husband'); if (!w || !h) { toast('Type both names'); return; } meta.names = Object.assign({}, meta.names, {me:w, husband:h}); saveMeta(); namesToData(); persist(); render(); toast('Names saved'); }
