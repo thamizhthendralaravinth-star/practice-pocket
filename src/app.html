@@ -484,6 +484,7 @@ const P = {
   heart:'<path d="M12 20s-8-5-8-11a4 4 0 0 1 8-1 4 4 0 0 1 8 1c0 6-8 11-8 11z"/>',
   edit:'<path d="M4 20h4L19 9l-4-4L4 16z"/>',
   trash:'<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
+  copy:'<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/>',
   link:'<path d="M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1"/>',
   bell:'<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/>',
   bank:'<path d="M3 10l9-6 9 6M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 21h18"/>',
@@ -667,7 +668,7 @@ function namesFromData(){ const cur = S.data && (S.data.people || []).find(x => 
 function stampOwners(fallback){ const o = fallback || (S.profile === 'together' ? OWNER() : S.profile); OWNED.forEach(k => (S.data[k]||[]).forEach(x => { if (!x.owner) x.owner = o; })); }
 /* ================= family sync: both phones share one Google Sheet ================= */
 // Each item is scrambled with the family code before it leaves the phone, so the Sheet only holds unreadable text.
-const SYNC_LISTS = ['events','todos','income','expenses','notes','hospitals','evTypes','dues','people'];
+const SYNC_LISTS = ['events','todos','income','expenses','notes','hospitals','evTypes','dues','people','emailDrafts','emails','accounts'];
 const APPS_SCRIPT = `// My Life - family sync. Paste this whole file into Extensions > Apps Script of a new Google Sheet.
 const FAMILY_CODE = '__CODE__';
 function out_(o){ return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
@@ -738,6 +739,7 @@ async function applyRemote(items, key, d, st){
   let changed = 0, bad = 0; const ed = st.edit = st.edit || {};
   for (const it of items || []) {
     const [list, ...rest] = it.id.split(':'), id = rest.join(':');
+    if (list === 'mailin') { if (!it.deleted && takeMail(id, it, d, st)) changed++; continue; }
     if (!SYNC_LISTS.includes(list)) continue;
     const arr = d[list] = d[list] || [], cur = arr.find(x => x && x.id === id);
     if (cur) {
@@ -782,6 +784,8 @@ async function syncNow(manual){
       }
     }
     for (const k of Object.keys(st.known)) if (!seen[k]) { push.push({id:k, list:k.split(':')[0], updated:now, deleted:true, data:''}); sent[k] = null; }
+    // Payments read from email are kept here as drafts, so remove their plain copy from the Sheet.
+    const mc = Object.assign({}, st.mailClean || {}); for (const k in mc) push.push({id:'mailin:' + k, list:'mailin', updated:(Number(mc[k]) || 0) + 1, deleted:true, data:''});
     const cal = [];
     if (d.settings.gcal) {
       const who = o => o === 'both' ? 'Together' : NAME[o] || '';
@@ -796,6 +800,7 @@ async function syncNow(manual){
       if (sent[k] === null) { delete st.known[k]; delete st.edit[k]; }
       else { st.known[k] = sent[k]; if (st.edit[k] && st.edit[k].h === sent[k]) delete st.edit[k]; }
     }
+    for (const k in mc) if (st.mailClean && st.mailClean[k] === mc[k]) delete st.mailClean[k];
     changed += await applyRemote(j.items, key, d, st);
     if (namesFromData()) changed++;
     st.since = j.now || st.since; st.last = Date.now(); st.err = '';
@@ -828,7 +833,7 @@ function refreshSyncBar(){ const el = document.getElementById('syncbar'); if (el
 document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(() => syncNow(), 800); });
 addEventListener('online', () => syncNow());
 
-const APP_V = '21';
+const APP_V = '22';
 function syncCard(){
   const cfg = syncCfg(), st = (S.data._sync || {}), other = NM[OWNER()==='me'?'husband':'me'];
   if (!cfg) return `<div class="card stack"><div class="row" style="gap:12px">${il('il-family',90,72)}<div class="grow"><h2 style="font-size:15px">Share with ${esc(other.toLowerCase())}'s phone</h2><p class="small muted" style="margin:2px 0 0">Both devices show the same entries, through a Google Sheet that only you own. It takes about 5 minutes, once.</p></div></div>
@@ -1333,7 +1338,7 @@ function pMoney(){
     body = `<div class="card"><div class="sec-h" style="margin-top:0"><h2>Investments</h2>${addBtn('investments','Add investment')}</div>${l.length?`<div class="row between small" style="margin-bottom:8px"><span class="muted">Put in ${inr(inv)}</span><span>Worth now <b>${inr(cur)}</b></span></div><div class="list">${l.map(i => `<div class="item"><span class="dot">${ic('grow')}</span><div class="grow"><div class="t">${esc(i.name)}</div><div class="small muted">${esc(i.type)}</div></div><span class="amt">${inr(i.current||i.amount)}</span>${del('investments',i.id)}</div>`).join('')}</div>`:empty('il-plant','No investments yet','Add fixed deposits, mutual funds, gold or PPF to watch them grow.')}</div>`;
   } else {
     const l = D().accounts;
-    body = `<div class="stack">${emailAccountsCard()}<div class="card"><div class="sec-h" style="margin-top:0"><h2>Banks found in your emails</h2><span class="chip">${(D().detectedBanks||[]).length}</span></div>${empty('il-piggy','None found yet','After Gmail is connected, each bank that sends you alerts shows up here as its name and last 4 digits, for example Canara ••5678.')}</div><div class="card"><div class="sec-h" style="margin-top:0"><h2>Bank accounts you added</h2>${addBtn('accounts','Add bank')}</div>
+    body = `<div class="stack">${emailAccountsCard()}<div class="card"><div class="sec-h" style="margin-top:0"><h2>Banks found in your emails</h2><span class="chip">${mailBanks().length}</span></div>${mailBanks().length ? `<div class="list">${mailBanks().map(b => `<div class="item"><span class="dot">${ic('bank')}</span><div class="grow"><div class="t">${esc(b.label)}</div><div class="small muted">${b.n} email${b.n===1?'':'s'}${b.added ? '' : ' · not in your bank list yet'}</div></div>${b.added || !b.last4 ? '' : `<button class="btn sm ghost" data-act="mb-add" data-b="${esc(b.bank)}" data-l="${esc(b.last4)}">Add</button>`}</div>`).join('')}</div>` : empty('il-piggy','None found yet','After Gmail is connected, each bank that sends you alerts shows up here as its name and last digits, for example Canara ••5678.')}</div><div class="card"><div class="sec-h" style="margin-top:0"><h2>Bank accounts you added</h2>${addBtn('accounts','Add bank')}</div>
       <div class="banner" style="margin-bottom:10px">${ic('shield')} For safety, this app keeps only the bank name and the last 4 digits. Never type a full account number, card number or password here.</div>
       ${l.length?`<div class="list">${l.map(a => `<div class="item"><span class="dot">${ic('bank')}</span><div class="grow"><div class="t">${esc(acctLabel(a.id))}</div><div class="small muted">${esc(a.use||'')}</div></div>${del('accounts',a.id)}</div>`).join('')}</div>`:empty('il-piggy','No accounts added','Add each bank as a name and its last 4 digits, for example HDFC ••4321.')}</div></div>`;
   }
@@ -1350,40 +1355,214 @@ function expensesBody(){
       <div class="row wrap"><button class="btn sm" data-act="xp-start" data-v="1">${ic('mic')} Speak an expense</button><button class="btn sm ghost" data-act="xp-start">Type it</button></div></div>${il('il-mic')}</div></div>`;
   const month = mon.length ? `<div class="card stack"><div class="row between"><h2 style="font-size:15px">This month</h2><span class="amt">${inr(tot)}</span></div>
       <div class="small muted">By bucket</div>${bars(by('bucket'))}<div class="small muted" style="margin-top:6px">By category</div>${bars(by('category'))}</div>` : '';
-  const list = `<div class="card"><div class="sec-h" style="margin-top:0"><h2>Recent expenses</h2><button class="link" data-act="money-add" data-w="expenses">Full form</button></div>${exp.length ? `<p class="small muted" style="margin:0 0 6px">This month: ${mon.length} ${mon.length === 1 ? 'entry' : 'entries'}, ${inr(tot)}. The list shows the latest ${Math.min(60, exp.length)} of ${exp.length}, from all months.</p>` : ''}${l.length?`<div class="list">${l.map(e => `<div class="item">${e.photo?`<img src="${e.photo}" alt="Bill photo" style="width:34px;height:34px;border-radius:8px;object-fit:cover">`:`<span class="dot">${ic('out')}</span>`}<div class="grow"><div class="t">${esc(e.note||e.category)}</div><div class="small muted">${fmtDay(e.date)} · ${esc(e.category||'')} · ${esc(e.bucket||'')} · ${esc(e.mode||'')}${e.acct?' · '+esc(acctLabel(e.acct)):''}</div></div><span class="amt">${inr(e.amount)}</span><button class="iconbtn" style="width:30px;height:30px;background:transparent" data-act="money-del" data-w="expenses" data-id="${e.id}" aria-label="Delete">${ic('x')}</button></div>`).join('')}</div>`:empty('il-piggy','No expenses yet','Speak your first one above. It takes about ten seconds.')}</div>`;
-  const email = `<div class="card"><div class="sec-h" style="margin-top:0"><h2>From email, to confirm</h2><span class="chip warn">Full version</span></div>
-      ${empty('il-chat','Nothing to confirm yet', S.profile==='husband' ? 'Claude will read bank debit, UPI and receipt emails from your own Gmail and list each one here for you to confirm.' : 'Claude will read bank debit, UPI and receipt emails from your Gmail and list each one here. ' + (S.profile==='me' ? 'Your husband connects his' : S.profile==='husband' ? 'Your wife connects her' : 'Each of you connects your') + ' own Gmail in ' + (S.profile==='me' ? 'his' : S.profile==='husband' ? 'her' : 'your own') + ' profile.')}
-      <button class="btn sm ghost" data-act="em-goto">${ic('link')} Manage email accounts</button>
-      <p class="small muted" style="margin:0">Each email becomes a draft. You tap Confirm, or answer one short question such as which bucket. If you already said the same expense by voice, it is marked as a possible repeat so it is not counted twice. When the bank email carries the UPI note you typed in GPay, Claude uses it as the purpose. Once you tag a shop or person with a bucket and category, the app remembers and fills it in next time.</p></div>`;
+  const list = `<div class="card"><div class="sec-h" style="margin-top:0"><h2>Recent expenses</h2><button class="link" data-act="money-add" data-w="expenses">Full form</button></div>${exp.length ? `<p class="small muted" style="margin:0 0 6px">This month: ${mon.length} ${mon.length === 1 ? 'entry' : 'entries'}, ${inr(tot)}. The list shows the latest ${Math.min(60, exp.length)} of ${exp.length}, from all months.</p>` : ''}${l.length?`<div class="list">${l.map(e => `<div class="item">${e.photo?`<img src="${e.photo}" alt="Bill photo" style="width:34px;height:34px;border-radius:8px;object-fit:cover">`:`<span class="dot">${ic('out')}</span>`}<div class="grow"><div class="t">${esc(e.note||e.category)}</div><div class="small muted">${fmtDay(e.date)} · ${esc(e.category||'')} · ${esc(e.bucket||'')} · ${esc(e.mode||'')}${e.acct?' · '+esc(acctLabel(e.acct)):''}${e.mode==='Cheque' ? (e.cleared ? ' · <b style="font-weight:500;color:var(--ok)">Cheque cleared '+fmtDay(e.cleared)+'</b>' : ' · Cheque not yet debited') : ''}</div></div><span class="amt">${inr(e.amount)}</span><button class="iconbtn" style="width:30px;height:30px;background:transparent" data-act="money-del" data-w="expenses" data-id="${e.id}" aria-label="Delete">${ic('x')}</button></div>`).join('')}</div>`:empty('il-piggy','No expenses yet','Speak your first one above. It takes about ten seconds.')}</div>`;
+  const email = '';
   const tog = '';
   return `<div class="stack">${tog}${add}${month}${list}${email}</div>`;
 }
 
+/* ---------- bank emails: a read-only reader in each Gmail sends found payments to the family Sheet ---------- */
+// Reads one bank or payment email and returns {type:'in'|'out', amount, date, bank, last4, party, mode}, or null.
+// This same function also runs inside the Gmail reader script, so keep it plain JavaScript.
+function mailParse(from, subject, body, when){
+  const txt = (String(subject || '') + ' . ' + String(body || '')).replace(/<[^>]+>/g, ' ').replace(/&nbsp;|&#160;/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ');
+  const t = txt.toLowerCase(), f = String(from || '').toLowerCase();
+  const BANKS = [['HDFC', /hdfc/], ['Canara', /canara/], ['Indian Bank', /indianbank|indian bank/], ['IOB', /\biob\b|iob\.|indian overseas/], ['IDBI', /idbi/], ['CUB', /cityunion|city union|\bcub\b/], ['SBI', /\bsbi\b|sbi\.|state bank/], ['ICICI', /icici/], ['Axis', /axis ?bank|axisbank/], ['Kotak', /kotak/]];
+  const bk = BANKS.find(b => b[1].test(f)) || BANKS.find(b => b[1].test(t.slice(0, 400)));
+  if (!bk && !/@/.test(f)) return null;
+  if (!/\b(credited|debited|spent|withdrawn|deposited|received|transferred|paid)\b/.test(t)) return null;
+  if (/upcoming|will be (debited|credited|deducted)|is due|due (on|date|amount)|payment due|minimum amount|statement (is|for)|one time password|\botp\b|failed|declined|unsuccessful|not been (debited|processed)|reversed|reversal|request(ed)? (money|payment)|collect request|offer|cashback|reward points|pre-?approved|apply now/.test(t)) return null;
+  const am = txt.match(/(?:rs\.?|inr|₹)\s*([\d,]+(?:\.\d{1,2})?)/i); if (!am) return null;
+  const amount = Math.round(parseFloat(am[1].replace(/,/g, '')) * 100) / 100; if (!(amount > 0)) return null;
+  const pos = (rx) => { const m = t.match(rx); return m ? m.index : 1e9; };
+  const pIn = pos(/\b(credited|deposited|received)\b/), pOut = pos(/\b(debited|spent|withdrawn|paid|transferred)\b/);
+  if (pIn === 1e9 && pOut === 1e9) return null;
+  const type = pIn < pOut ? 'in' : 'out';
+  let last4 = '';
+  // Your own account: the first masked number that is not the sender's or the other person's account.
+  const rxA = /(?:ending(?: with| in)?\s*(?:no\.?\s*)?[x*•]*\s*|(?:a\/c|acct|account|card)(?:\s*no\.?)?\s*[:\-]?\s*[x*•]*\s*|\b[x*•]{2,})(\d{3,4})\b/gi;
+  let ma; while ((ma = rxA.exec(txt))) { if (/(sender|remitter|beneficiary|payee|to a\/c|from a\/c)[^.,]{0,12}$/i.test(txt.slice(Math.max(0, ma.index - 30), ma.index + ma[0].length - ma[1].length))) continue; last4 = ma[1]; break; }
+  let date = '';
+  const MONS = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
+  const p2 = n => (n < 10 ? '0' : '') + n;
+  const d1 = txt.match(/\b(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})\b/);
+  const d2 = txt.match(/\b(\d{1,2})[ \-]?(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*[ ,\-]*(\d{2,4})\b/i);
+  const mk = (dd, mm, yy) => { yy = Number(yy); if (yy < 100) yy += 2000; dd = Number(dd); mm = Number(mm); return (dd >= 1 && dd <= 31 && mm >= 1 && mm <= 12 && yy > 2000 && yy < 2100) ? yy + '-' + p2(mm) + '-' + p2(dd) : ''; };
+  if (d1 && (!d2 || d1.index <= d2.index)) date = mk(d1[1], d1[2], d1[3]);
+  if (!date && d2) date = mk(d2[1], MONS.indexOf(d2[2].toLowerCase()) + 1, d2[3]);
+  if (!date && when) { const w = new Date(Number(when) + 330 * 60000); date = w.getUTCFullYear() + '-' + p2(w.getUTCMonth() + 1) + '-' + p2(w.getUTCDate()); }
+  let party = '';
+  const tries = [/by sender\s+([^,.]+)/i, /(?:sender|remitter)(?: name)?\s*[:\-]\s*([^,.]+)/i, /\bat\s+(.+?)\s+on\s+\d/i, /\b(?:to|from)\s+vpa\s+([^\s,]+)/i, /\bvpa\s+([^\s,]+)/i, /(?:info|remarks?|narration)\s*[:\-]\s*([^.,]+)/i, /\b(?:to|towards)\s+([A-Z][A-Za-z0-9 &.'-]{2,40}?)\s+(?:on|via|ref|upi)\b/, /\bfrom\s+([A-Z][A-Za-z0-9 &.'-]{2,40}?)\s+(?:on|via|ref|upi)\b/];
+  for (const rx of tries) { const m = txt.match(rx); if (m && m[1] && !/^(your|a\/c|ac|account|xx)/i.test(m[1].trim())) { party = m[1].trim(); break; } }
+  party = party.replace(/[*]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60);
+  if (party && party === party.toUpperCase()) party = party.toLowerCase().replace(/\b[a-z]/g, c => c.toUpperCase());
+  const mode = /cheque|\bchq\b|\bclg\b|clearing/.test(t) ? 'Cheque' : /\bupi\b|vpa/.test(t) ? 'UPI' : /\bneft\b/.test(t) ? 'NEFT' : /\brtgs\b/.test(t) ? 'RTGS' : /\bimps\b/.test(t) ? 'IMPS' : /\batm\b/.test(t) ? 'ATM' : /\bcard\b/.test(t) ? 'Card' : '';
+  return {type, amount, date, bank: bk ? bk[0] : '', last4, party, mode};
+}
+function mailScript(cfg, owner){
+  return `// My Life - email reader. READ ONLY: it can only read email. It cannot send, delete, label or change anything.
+// It looks for bank alerts (credited, debited, UPI, NEFT, cheque) and sends only the amount, date, bank,
+// last digits of the account and who paid, to your own My Life Google Sheet.
+const SYNC_URL = '${cfg.url}';
+const FAMILY_CODE = '${cfg.code}';
+const OWNER = '${owner}';
+function start(){
+  ScriptApp.getProjectTriggers().forEach(t => ScriptApp.deleteTrigger(t));
+  ScriptApp.newTrigger('check').timeBased().everyMinutes(30).create();
+  check();
+}
+function body_(part){
+  if (!part) return '';
+  if (part.parts && part.parts.length) { let html = ''; for (const p of part.parts) { const t = body_(p); if (t && p.mimeType === 'text/plain') return t; if (t && !html) html = t; } return html; }
+  const d = part.body && part.body.data; if (!d || !/^text\\//.test(part.mimeType || '')) return '';
+  return Array.isArray(d) ? Utilities.newBlob(d).getDataAsString('UTF-8') : Utilities.newBlob(Utilities.base64DecodeWebSafe(String(d))).getDataAsString('UTF-8');
+}
+function check(){
+  const p = PropertiesService.getScriptProperties(), now = Date.now();
+  const since = Number(p.getProperty('since') || (now - 45 * 864e5)), done = JSON.parse(p.getProperty('done') || '{}');
+  const days = Math.max(2, Math.ceil((now - since) / 864e5) + 1);
+  const q = 'newer_than:' + days + 'd (debited OR credited OR spent OR withdrawn OR UPI OR NEFT OR IMPS OR RTGS OR cheque) -in:spam -in:trash';
+  const me = String(Gmail.Users.getProfile('me').emailAddress || '').toLowerCase(), push = [];
+  let page = '', n = 0;
+  do {
+    const res = Gmail.Users.Messages.list('me', {q: q, maxResults: 100, pageToken: page || undefined});
+    (res.messages || []).forEach(x => {
+      if (done[x.id]) return;
+      const m = Gmail.Users.Messages.get('me', x.id, {format: 'full'}), at = Number(m.internalDate || 0);
+      if (at && at < since - 6 * 3600000) return;
+      done[x.id] = at || now;
+      const h = {}; ((m.payload && m.payload.headers) || []).forEach(y => h[String(y.name).toLowerCase()] = y.value);
+      const r = mailParse(h.from, h.subject, body_(m.payload) || m.snippet || '', at);
+      if (r) { n++; push.push({id: 'mailin:' + x.id, list: 'mailin', updated: now, deleted: false, data: 'plain:' + JSON.stringify(Object.assign(r, {acct: me, owner: OWNER}))}); }
+    });
+    page = res.nextPageToken || '';
+  } while (page && push.length < 300);
+  push.push({id: 'mailin:hb-' + me.replace(/[^a-z0-9]/g, ''), list: 'mailin', updated: now, deleted: false, data: 'plain:' + JSON.stringify({hb: 1, acct: me, owner: OWNER, t: now, n: n})});
+  const out = UrlFetchApp.fetch(SYNC_URL, {method: 'post', contentType: 'text/plain', payload: JSON.stringify({code: FAMILY_CODE, since: 9e15, push: push}), muteHttpExceptions: true});
+  const j = JSON.parse(out.getContentText()); if (!j.ok) throw new Error('My Life Sheet refused: ' + j.error);
+  for (const k in done) if (now - done[k] > 3 * 864e5) delete done[k];
+  p.setProperty('done', JSON.stringify(done)); p.setProperty('since', String(now));
+}
+${mailParse.toString()}
+`;
+}
+const MAIL_MANIFEST = `{
+  "timeZone": "Asia/Kolkata",
+  "runtimeVersion": "V8",
+  "exceptionLogging": "STACKDRIVER",
+  "dependencies": { "enabledAdvancedServices": [ { "userSymbol": "Gmail", "serviceId": "gmail", "version": "v1" } ] },
+  "oauthScopes": [
+    "https://www.googleapis.com/auth/gmail.readonly",
+    "https://www.googleapis.com/auth/script.external_request",
+    "https://www.googleapis.com/auth/script.scriptapp"
+  ]
+}`;
+const mailKey = x => [x.type, Math.round(Number(x.amount) || 0), x.date, x.last4 || ''].join('|');
+// A payment that came in from the reader. Drafts sync to the other device; the plain copy in the Sheet is then removed.
+function takeMail(id, it, d, st){
+  let r; try { r = JSON.parse(String(it.data || '').replace(/^plain:/, '')); } catch(e){ return false; }
+  if (!r || typeof r !== 'object') return false;
+  d.emails = d.emails || []; d.emailDrafts = d.emailDrafts || [];
+  const addr = String(r.acct || '').toLowerCase().slice(0, 120);
+  let acc = addr && d.emails.find(x => x.addr === addr);
+  if (addr && !acc) { acc = {id: uid('em'), addr, owner: ['me','husband','together'].includes(r.owner) ? r.owner : 'me'}; d.emails.push(acc); }
+  if (r.hb) { if (!acc || (acc.lastRun || 0) >= Number(r.t)) return false; acc.lastRun = Number(r.t) || Date.now(); acc.found = Number(r.n) || 0; return true; }
+  st.mailClean = st.mailClean || {}; st.mailClean[id] = it.updated;
+  const did = 'm' + id;
+  const x = {id: did, status: 'new', got: Date.now(), type: r.type === 'in' ? 'in' : 'out', amount: Number(r.amount) || 0, date: /^\d{4}-\d{2}-\d{2}$/.test(r.date) ? r.date : today(),
+    bank: String(r.bank || '').slice(0, 30), last4: String(r.last4 || '').replace(/\D/g, '').slice(-4), party: String(r.party || '').slice(0, 60), mode: String(r.mode || '').slice(0, 12), acct: addr, owner: acc ? acc.owner : 'me'};
+  if (!x.amount || d.emailDrafts.some(y => y.id === did || mailKey(y) === mailKey(x))) return false;
+  const cut = addDays(today(), -120); d.emailDrafts = d.emailDrafts.filter(y => y.status === 'new' || (y.date || '') >= cut);
+  d.emailDrafts.push(x); return true;
+}
+function mailAcct(x){
+  const l = String(x.last4 || ''); if (!l) return '';
+  const a = (D().accounts || []).find(a => String(a.last4 || '').endsWith(l.slice(-3)) && (!x.bank || !a.bank || String(a.bank).toLowerCase().includes(x.bank.toLowerCase().split(' ')[0]) || x.bank.toLowerCase().includes(String(a.bank).toLowerCase().split(' ')[0])));
+  return a ? a.id : '';
+}
+const mailBankLabel = x => { const a = mailAcct(x); return a ? acctLabel(a) : [x.bank, x.last4 ? '••' + x.last4 : ''].filter(Boolean).join(' '); };
+const dayGap = (a, b) => Math.abs((parseD(a) - parseD(b)) / 864e5);
+// A cheque you gave (an expense paid by cheque) that this bank debit clears.
+function mailCheque(x){
+  if (x.type !== 'out') return null;
+  const ac = mailAcct(x);
+  return (D().expenses || []).find(e => e.mode === 'Cheque' && !e.cleared && Math.round(Number(e.amount)) === Math.round(x.amount) && (!e.acct || !ac || e.acct === ac) && e.date && e.date <= addDays(x.date, 1) && e.date >= addDays(x.date, -90)) || null;
+}
+// Possibly the same money already typed in by hand.
+function mailDup(x){
+  const l = x.type === 'in' ? D().income : D().expenses;
+  return (l || []).find(e => !e.mail && Math.round(Number(e.amount)) === Math.round(x.amount) && e.date && dayGap(e.date, x.date) <= 3) || null;
+}
+function mailHosp(party){
+  const k = hospKey(party); if (!k) return '';
+  const GEN = /^(the|dr|sri|shri|new|hospital|hospitals|clinic|multispeciality|multi|speciality|centre|center|ivf)$/i;
+  const h = D().hospitals.find(h => { const w = String(h.name).split(/\s+/).find(w => w.length >= 4 && !GEN.test(w)); return w && k.includes(hospKey(w)); });
+  return h ? h.id : '';
+}
+function mailBanks(){ const m = {}; (D().emailDrafts || []).forEach(x => { if (!x.bank && !x.last4) return; const k = x.bank + '|' + x.last4; m[k] = m[k] || {bank:x.bank, last4:x.last4, n:0, label: mailBankLabel(x), added: !!mailAcct(x)}; m[k].n++; }); return Object.values(m).sort((a, b) => b.n - a.n); }
+function mailMine(x){ return S.profile === 'together' || !x.owner || x.owner === 'together' || x.owner === S.profile; }
+function mailNew(){ return (D().emailDrafts || []).filter(x => x.status === 'new' && mailMine(x)).sort((a, b) => String(b.date).localeCompare(String(a.date))); }
+function mailAdd(x){
+  const d = D(), chq = mailCheque(x);
+  if (chq) { chq.cleared = x.date; x.status = 'matched'; x.to = chq.id; return 'Cheque marked as cleared'; }
+  if (x.type === 'in') {
+    d.income.push({id: uid('in'), hosp: mailHosp(x.party), source: x.party || 'From ' + (x.bank || 'bank') + ' email', amount: x.amount, date: x.date, mode: x.mode === 'Cheque' ? 'Cheque' : x.mode === 'UPI' ? 'BHIM UPI' : x.mode ? 'Bank transfer' : '', status: 'Paid', acct: mailAcct(x), mail: x.id, owner: x.owner === 'husband' ? 'husband' : 'me'});
+    x.status = 'added'; return 'Added to income';
+  }
+  const lo = String(x.party || '').toLowerCase(), pay = (d.payees || {})[lo] || {}, c = CAT_RX.find(([, r]) => r.test(' ' + lo + ' '));
+  const cat = pay.category || (c ? c[0] : '');
+  d.expenses.push({id: uid('ex'), note: x.party || 'From ' + (x.bank || 'bank') + ' email', amount: x.amount, date: x.date, category: cat, bucket: pay.bucket || CAT_BUCKET[cat] || '', mode: x.mode === 'UPI' ? 'BHIM UPI' : x.mode === 'Card' ? 'Card' : x.mode === 'Cheque' ? 'Cheque' : x.mode ? 'Bank transfer' : '', acct: mailAcct(x), photo: '', src: 'email', mail: x.id, owner: x.owner === 'husband' ? 'husband' : 'me'});
+  x.status = 'added'; return 'Added to expenses';
+}
+function mailRow(x){
+  const chq = mailCheque(x), dup = !chq && mailDup(x);
+  const note = chq ? `<b style="font-weight:500;color:var(--ok)">Clears your cheque: ${esc(chq.note || '')}, ${fmtDay(chq.date)}</b>` : dup ? `<b style="font-weight:500;color:var(--warn)">Maybe already added: ${esc(dup.note || dup.source || hospName(dup.hosp) || '')}, ${fmtDay(dup.date)}</b>` : '';
+  return `<div class="item" style="flex-wrap:wrap"><span class="dot">${ic(x.type === 'in' ? 'in' : 'out')}</span>
+    <div class="grow" style="min-width:150px"><div class="t">${esc(x.party || (x.type === 'in' ? 'Money received' : 'Money spent'))}</div>
+    <div class="small muted">${x.type === 'in' ? 'Credited' : 'Debited'} · ${fmtDay(x.date)}${mailBankLabel(x) ? ' · ' + esc(mailBankLabel(x)) : ''}${x.mode ? ' · ' + esc(x.mode) : ''}</div>${note ? `<div class="small">${note}</div>` : ''}</div>
+    <span class="amt" style="${x.type === 'in' ? 'color:var(--ok)' : ''}">${x.type === 'in' ? '+' : '−'}${inr(x.amount)}</span>
+    <div class="row" style="gap:6px;margin-left:auto"><button class="btn sm" data-act="md-add" data-id="${x.id}">${chq ? 'Mark cleared' : 'Add'}</button><button class="btn sm ghost" data-act="md-skip" data-id="${x.id}">${dup ? 'Skip, already added' : 'Skip'}</button></div></div>`;
+}
+function mailSetupSheet(){
+  const cfg = syncCfg();
+  if (!cfg) { toast('First set up family sharing. The email reader sends to the same Google Sheet.'); S.page = 'security'; S.sheet = null; render(); return; }
+  sheet('Read bank emails', `<div class="stack">
+    <div class="banner">${ic('shield')} Read only. Google will show "View your email messages and settings". The reader cannot send, delete, label or change any email. It sends only the amount, date, bank, last digits and who paid to your own Google Sheet.</div>
+    ${fld('ms-owner', 'Whose Gmail is this?', sel('ms-owner', [['me', NM.me], ['husband', NM.husband]], S.profile === 'husband' ? 'husband' : 'me'))}
+    <ol class="small" style="margin:0;padding-left:20px;line-height:1.6">
+      <li>On a computer, open <b>script.google.com</b>, signed in to the Gmail you want to read. If you have several Gmails, pick the right one with the round photo at the top right.</li>
+      <li>Press <b>New project</b>. Click "Untitled project" and name it <b>My Life email reader</b>.</li>
+      <li>Delete the few lines already there. Press <b>Copy part 1</b> below and paste it in.</li>
+      <li>Click the gear (<b>Project Settings</b>) on the left, and tick <b>Show "appsscript.json"</b>. Go back to the editor (the &lt;&gt; icon), open <b>appsscript.json</b>, delete everything, press <b>Copy part 2</b> and paste it.</li>
+      <li>Press the save icon. At the top, choose <b>start</b> and press <b>Run</b>. Google asks for permission: press Review permissions, choose the account, then Advanced, then Go to My Life email reader, then <b>Allow</b>.</li>
+      <li>That's all. It checks every 30 minutes. In a minute or two the account shows here, with any payments to confirm.</li></ol>
+    <div class="row wrap"><button class="btn" data-act="ms-copy" data-p="1">${ic('copy')} Copy part 1</button><button class="btn ghost" data-act="ms-copy" data-p="2">${ic('copy')} Copy part 2</button></div>
+    <p class="small muted" style="margin:0">Do the same once in each Gmail, up to 5. Keep these two parts private, like the family code.</p></div>`);
+}
+function mailAccountsHtml(){
+  const em = (D().emails || []).filter(e => e.addr);
+  const whoL = o => o === 'husband' ? NM.husband : o === 'together' ? 'Together' : NM.me;
+  const ago = t => t ? agoText(t) : 'not yet';
+  return em.length ? `<div class="list">${em.map(e => `<div class="item"><span class="dot">${ic('chat')}</span><div class="grow"><div class="t">${esc(e.addr)}</div><div class="small muted">${whoL(e.owner)} · ${e.lastRun ? 'Read only · last checked ' + ago(e.lastRun) + (Date.now() - e.lastRun > 3 * 3600000 ? ' · <b style="color:var(--warn)">not checking, open the reader and press Run on start</b>' : '') : 'Waiting for the first check'}</div></div><button class="iconbtn" style="width:30px;height:30px;background:transparent" data-act="em-del" data-id="${e.id}" aria-label="Remove from this list">${ic('x')}</button></div>`).join('')}</div>` : '';
+}
 function gmailBox(){ return emailAccountsCard(); }
 function emailAccountsCard(){
-  const em = D().emails || [];
-  const whoL = o => o==='husband'?NM.husband:o==='together'?'Together':NM.me;
-  const rows = em.map(e => `<div class="item" style="flex-wrap:wrap"><span class="dot">${ic('chat')}</span><div class="grow" style="min-width:160px"><div class="t">${esc(e.addr)}</div><div class="small muted">${whoL(e.owner)} · ${e.lastTry?'Last tried '+esc(e.lastTry):'Not synced yet'} · email reading comes in a later update</div></div>
-      <div class="row" style="gap:6px;margin-left:auto"><span class="small muted">Auto-sync</span><button class="toggle ${e.auto?'on':''}" data-act="em-auto" data-id="${e.id}" aria-label="Auto-sync ${esc(e.addr)}" aria-pressed="${!!e.auto}"></button></div>
-      <button class="btn sm ghost" data-act="em-sync" data-id="${e.id}">Sync now</button><button class="iconbtn" style="width:30px;height:30px;background:transparent" data-act="em-del" data-id="${e.id}" aria-label="Remove">${ic('x')}</button></div>`).join('');
-  return `<div class="card"><div class="sec-h" style="margin-top:0"><h2>Email accounts</h2><button class="btn sm" data-act="em-add">${ic('plus')} Add account</button></div>
-    ${em.length ? `<div class="list">${rows}</div>` : `<div class="hero"><div class="grow"><b style="font-weight:500">Connect Gmail for automatic tracking</b><p class="small muted" style="margin:4px 0 0">Add ${S.profile==='together'?esc(NAME.me)+"'s and "+esc(NAME.husband)+"'s":S.profile==='me'?"your Gmail and your husband's":"your Gmail and your wife's"} Gmail, and up to 3 more later. Claude then reads debit, UPI and credit alerts and receipts by itself, and adds expenses and income for you to confirm.</p></div>${il('il-chat',90,72)}</div>`}
-    <p class="small muted" style="margin:10px 0 0">You sign in with Google and allow read-only access. No passwords or bank details are typed into or stored in this app. Password-protected statement PDFs are skipped.</p></div>`;
+  const has = (D().emails || []).some(e => e.addr);
+  return `<div class="card"><div class="sec-h" style="margin-top:0"><h2>Email accounts</h2><button class="btn sm" data-act="em-add">${ic('plus')} Add Gmail</button></div>
+    ${has ? mailAccountsHtml() : `<div class="hero"><div class="grow"><b style="font-weight:500">Read bank emails, read only</b><p class="small muted" style="margin:4px 0 0">Add each Gmail once, up to 5. A small reader in that Gmail finds credit, debit, UPI, NEFT and cheque alerts every 30 minutes and lists them here for you to add with one tap.</p></div>${il('il-chat',90,72)}</div>`}
+    <p class="small muted" style="margin:10px 0 0">Google's own page asks you to allow "View your email messages". The reader cannot send, delete or change email. No passwords or full account numbers are kept.</p></div>`;
 }
 function emailInboxCard(){
-  const n = (D().emailDrafts||[]).length, em = (D().emails||[]).length;
-  return `<div class="card row" style="gap:12px;flex-wrap:wrap"><span class="dot" style="width:40px;height:40px;border-radius:14px;background:var(--sage-l);display:grid;place-items:center">${ic('chat')}</span>
-    <div class="grow" style="min-width:150px"><b style="font-weight:600">From email: ${n} to confirm</b><div class="small muted">${em ? em + ' email account' + (em===1?'':'s') + ' added · auto-sync on' : 'No email connected yet'}</div></div>
-    <div class="row" style="gap:8px">${em?`<button class="btn sm ghost" data-act="em-sync-all">Sync now</button>`:''}<button class="btn sm" data-act="${em?'em-review':'em-goto'}">${em?'Review':'Connect Gmail'}</button></div></div>`;
+  const l = mailNew(), em = (D().emails || []).filter(e => e.addr).length;
+  if (!l.length) return `<div class="card row" style="gap:12px;flex-wrap:wrap"><span class="dot" style="width:40px;height:40px;border-radius:14px;background:var(--sage-l);display:grid;place-items:center">${ic('chat')}</span>
+    <div class="grow" style="min-width:150px"><b style="font-weight:600">From bank emails: nothing to add</b><div class="small muted">${em ? em + ' Gmail' + (em === 1 ? '' : 's') + ' read only · checked every 30 minutes' : 'No Gmail connected yet'}</div></div>
+    <div class="row" style="gap:8px">${em ? `<button class="btn sm ghost" data-act="em-sync-all">Check now</button>` : ''}<button class="btn sm ${em ? 'ghost' : ''}" data-act="${em ? 'em-goto' : 'em-add'}">${em ? 'Accounts' : 'Connect Gmail'}</button></div></div>`;
+  const tin = sum(l.filter(x => x.type === 'in')), tout = sum(l.filter(x => x.type === 'out'));
+  return `<div class="card" id="mail-drafts"><div class="sec-h" style="margin-top:0"><h2>From bank emails: ${l.length} to add</h2><button class="btn sm" data-act="md-all">Add all</button></div>
+    <p class="small muted" style="margin:0 0 6px">Money in ${inr(tin)} · money out ${inr(tout)}. Tap Add to put each one in Income or Expenses, or Skip it. Cheques you gave are matched to the debit on the same account.</p>
+    <div class="list">${l.slice(0, 12).map(mailRow).join('')}</div>${l.length > 12 ? `<p class="small muted" style="margin:6px 0 0">${l.length - 12} more after these.</p>` : ''}</div>`;
 }
-function emailSheet(){
-  sheet('Add an email account', `<div class="row" style="justify-content:center">${il('il-chat',120,96)}</div>
-    <form class="stack" data-form="email">
-      ${fld('em-addr','Email address',`<input class="input" type="email" id="em-addr" name="addr" required placeholder="name@gmail.com" autocomplete="off">`)}
-      ${fld('em-owner','Whose email is it?',sel('em-owner',[['me',NM.me],['husband',NM.husband],['together','Together']], S.profile))}
-      <div class="banner">${ic('shield')} The next step is Google's own sign-in page, where you allow read-only access. This app never sees or keeps the password. Reading emails comes in a later update.</div>
-      <button class="btn block" type="submit">Add account</button></form>`);
-}
+function emailSheet(){ mailSetupSheet(); }
 /* ---------- smart expense fill (rule based) ---------- */
 const CAT_RX = [['Groceries',/grocer|vegetable|veggies|supermarket|provision|milk|fruit|basket|zepto|blinkit|dmart|kirana/],['Fuel',/fuel|petrol|diesel|bunk/],['School fees',/school|tuition|\bfees?\b/],['Staff salary',/salary|staff|maid|driver|nurse|wage/],['Rent',/\brent\b/],['Utilities',/electric|eb bill|current bill|water bill|internet|wifi|broadband|phone bill|recharge|cylinder|lpg/],['Medical supplies',/medical|medicine|surgical|gloves|suture|drug|pharma|supplies|consumable/],['EMI',/\bemi\b|loan/],['Insurance',/insurance|premium|\blic\b/],['Food and dining',/restaurant|hotel|food|swiggy|zomato|lunch|dinner|coffee|snack/],['Shopping',/amazon|flipkart|cloth|dress|saree|shopping|myntra/],['Travel',/uber|ola|taxi|\bauto\b|train|flight|\bbus\b|travel|toll|parking/]];
 const BUCKET_RX = [['Rani Polyclinic',/poly ?clinic/],['Rani Bone & Women Clinic',/bone|women'?s? clinic/],['Clinic',/clinic|hospital|\bot\b|practice/],['Home',/\bhome\b|house|kids|household/],['Personal',/personal|myself|for me\b/]];
@@ -1653,7 +1832,7 @@ function lpToday(){
   const pend = sum(D().income.filter(i => i.status!=='Paid'));
   const mOut = sum(D().expenses.filter(i => monthKey(i.date)===mk));
   const due7 = upcomingDue(7);
-  const drafts = (D().emailDrafts||[]).length;
+  const drafts = mailNew().length;
   const stat = (k, v, sub) => `<div class="stat"><div class="k">${k}</div><div class="v num">${v}</div>${sub?`<div class="small muted">${sub}</div>`:''}</div>`;
   const money = panel('Money', MON[parseD(t).getMonth()], plink('go','Money','data-p="money"'),
     stat('Money in', inr(mIn), 'Marked as received this month')
@@ -1661,7 +1840,7 @@ function lpToday(){
     + stat('In minus spent', (mIn-mOut<0?'−':'') + inr(Math.abs(mIn-mOut)))
     + stat('Still to come', inr(pend), 'Expected from hospitals')
     + stat('Due in the next 7 days', inr(sum(due7)), due7.length ? due7.map(d => esc(d.name)).slice(0,3).join(', ') : 'No EMIs or bills due')
-    + `<div class="stat"><div class="row between"><div class="k">From email to confirm</div><span class="chip ${drafts?'warn':''}">${drafts}</span></div><div class="small muted">${(D().emails||[]).length ? (D().emails||[]).length + ' email account(s) added' : 'No email connected yet'}</div><button class="plink" data-act="em-goto" style="margin-top:6px">${(D().emails||[]).length?'Manage email':'Connect Gmail'} ${ic('next')}</button></div>`, 'money');
+    + `<div class="stat"><div class="row between"><div class="k">From bank emails to add</div><span class="chip ${drafts?'warn':''}">${drafts}</span></div><div class="small muted">${(D().emails||[]).length ? (D().emails||[]).length + ' email account(s) added' : 'No email connected yet'}</div><button class="plink" data-act="${drafts?'em-review':'em-goto'}" style="margin-top:6px">${drafts?'Review':(D().emails||[]).length?'Email accounts':'Connect Gmail'} ${ic('next')}</button></div>`, 'money');
   return `${lpHeader()}<div class="lp-grid three">${cal}${todo}<div class="stack">${money}${raniDaily()}</div></div>`;
 }
 
@@ -1722,7 +1901,7 @@ function lpMoney(){
     const by = key => { const m = {}; mon.forEach(e => { const k = e[key]||'Not set'; m[k] = (m[k]||0) + Number(e.amount); }); return Object.entries(m).sort((a,b) => b[1]-a[1]); };
     const bars = rows => rows.length ? rows.map(([n,v]) => `<div style="margin-bottom:8px"><div class="row between small"><span>${esc(n)}</span><span class="num">${inr(v)}</span></div><div class="bar" style="margin-top:4px"><i style="width:${Math.max(3,v/tot*100)}%"></i></div></div>`).join('') : '<p class="small muted" style="margin:0">Fills in as you add expenses.</p>';
     side = panel('This month', 'By bucket', `<span class="amt">${inr(tot)}</span>`, bars(by('bucket'))) + panel('This month', 'By category', '', bars(by('category')))
-      + panel('Email', `From email: ${(D().emailDrafts||[]).length} to confirm`, plink('em-goto','Accounts'), `<p class="small muted" style="margin:0 0 8px">Debit, UPI and receipt emails from ${S.profile==='together'?esc(NAME.me)+"'s and "+esc(NAME.husband)+"'s Gmail":S.profile==='me'?"your Gmail and your husband's":"your Gmail and your wife's"} appear here as drafts to confirm. Possible repeats of voice entries are marked. The UPI note is used as the purpose when the email has it.</p>${(D().emails||[]).length?'':`<button class="btn sm" data-act="em-goto">${ic('plus')} Connect Gmail</button>`}`);
+      + panel('Email', `From bank emails: ${mailNew().length} to add`, plink('em-goto','Accounts'), `<p class="small muted" style="margin:0">${(D().emails||[]).filter(e=>e.addr).length ? 'Read only. Payments found in your Gmail show at the top of this page for you to add.' : 'Connect Gmail (read only) and payments found in bank emails show at the top of this page for you to add.'}</p>${(D().emails||[]).length?'':`<button class="btn sm" data-act="em-add" style="margin-top:8px">${ic('plus')} Connect Gmail</button>`}`);
   } else if (tab === 'income') {
     const l = [...inc].sort((a,b) => String(b.date||'').localeCompare(String(a.date||'')));
     main = panel('Income', 'Payments from hospitals and clinics', addB('income','Add payment'),
@@ -1750,7 +1929,7 @@ function lpMoney(){
     main = emailAccountsCard().replace('<div class="card">','<section class="panel"><div class="pb">').replace(/<\/div>$/,'</div></section>')
       + panel('Bank accounts', 'Added by you', addB('accounts','Add bank'), `<div class="banner" style="margin-bottom:10px">${ic('shield')} Only the bank name and the last 4 digits are kept. Never type a full account number, card number or password.</div>` +
         lpTable([{h:'Bank'},{h:'Last 4'},{h:'Used for'},{h:''}], l.map(a => `<tr><td>${esc(a.bank)}</td><td class="num">••${esc(a.last4)}</td><td>${esc(a.use||'')}</td><td>${delB('accounts',a.id)}</td></tr>`), `<p class="small muted" style="margin:0">No bank accounts added yet.</p>`));
-    side = panel('From email', 'Banks found in your emails', `<span class="chip">0</span>`, `<div class="empty compact">${il('il-piggy',90,72)}<p>After Gmail is connected, each bank that sends you alerts shows here as its name and last 4 digits.</p></div>`);
+    side = panel('From email', 'Banks found in your emails', `<span class="chip">${mailBanks().length}</span>`, mailBanks().length ? mailBanks().map(b => `<div class="item"><span class="dot">${ic('bank')}</span><div class="grow"><div class="t">${esc(b.label)}</div><div class="small muted">${b.n} email${b.n===1?'':'s'}${b.added ? '' : ' · not in your bank list yet'}</div></div>${b.added || !b.last4 ? '' : `<button class="btn sm ghost" data-act="mb-add" data-b="${esc(b.bank)}" data-l="${esc(b.last4)}">Add</button>`}</div>`).join('') : `<div class="empty compact">${il('il-piggy',90,72)}<p>After Gmail is connected, each bank that sends you alerts shows here as its name and last digits.</p></div>`);
   }
   return `${lpHeader('Money', 'Spending, income, bills and investments')}${kpis}${emailInboxCard()}<div class="row between">${tabs}</div><div class="lp-grid money"><div class="stack">${main}</div><div class="stack">${side}</div></div>`;
 }
@@ -2127,12 +2306,19 @@ document.addEventListener('click', async ev => {
     case 'scrim': closeSheet(); break;
     case 'voice': S.capMode = 'voice'; S.xp = null; voiceSheet(); { const tb = document.getElementById('vc-text'); if (tb) tb.focus(); } break;
     case 'listen': startListening(el, el.dataset.t || 'vc-text'); break;
-    case 'em-add': emailSheet(); break;
+    case 'em-add': mailSetupSheet(); break;
+    case 'ms-copy': { const cfg = syncCfg(); if (!cfg) break; const o = (document.getElementById('ms-owner') || {}).value || 'me'; const txt = el.dataset.p === '2' ? MAIL_MANIFEST : mailScript(cfg, o);
+      const done = () => toast(el.dataset.p === '2' ? 'Part 2 copied. Paste it into appsscript.json.' : 'Part 1 copied. Paste it into the script editor.');
+      const fall = () => { const ta = document.createElement('textarea'); ta.value = txt; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); done(); } catch(e){ toast('Could not copy. Try on a computer.'); } ta.remove(); };
+      try { navigator.clipboard.writeText(txt).then(done, fall); } catch(e){ fall(); } break; }
+    case 'md-add': { const x = (d.emailDrafts || []).find(y => y.id === el.dataset.id); if (!x) break; const msg = mailAdd(x); persist(); render(); toast(msg); break; }
+    case 'md-skip': { const x = (d.emailDrafts || []).find(y => y.id === el.dataset.id); if (!x) break; x.status = 'skipped'; persist(); render(); undoable('Skipped', [], [['emailDrafts', x.id, {status:'new'}]]); break; }
+    case 'md-all': { const l = mailNew(); let a = 0, c = 0, s = 0; l.forEach(x => { if (!mailCheque(x) && mailDup(x)) { s++; return; } const m = mailAdd(x); if (/Cheque/.test(m)) c++; else a++; }); persist(); render(); toast(`Added ${a}` + (c ? `, ${c} cheque${c===1?'':'s'} cleared` : '') + (s ? `. ${s} that look already added are left for you to check.` : '')); break; }
+    case 'mb-add': { d.accounts = d.accounts || []; d.accounts.push({id:uid('ac'), bank:el.dataset.b, last4:el.dataset.l, use:'Found in email'}); persist(); render(); toast('Bank added'); break; }
     case 'em-goto': S.page = 'money'; S.sub.money = 'accounts'; S.sheet = null; render(); scrollTo(0,0); break;
-    case 'em-review': S.page = 'money'; S.sub.money = 'expenses'; render(); toast((d.emailDrafts||[]).length ? 'Showing drafts to confirm' : 'Nothing to confirm yet'); break;
-    case 'em-auto': { const e = d.emails.find(x => x.id === el.dataset.id); if (e) { e.auto = !e.auto; persist(); render(); } break; }
+    case 'em-review': S.page = 'money'; render(); scrollTo(0,0); break;
     case 'em-del': d.emails = d.emails.filter(x => x.id !== el.dataset.id); persist(); render(); break;
-    case 'em-sync': case 'em-sync-all': { const now = new Date(); const t = `${pad(now.getHours())}:${pad(now.getMinutes())}`; d.emails.forEach(e => { if (a==='em-sync-all' || e.id === el.dataset.id) e.lastTry = 'today ' + t; }); persist(); render(); toast('Reading emails comes in a later update'); break; }
+    case 'em-sync': case 'em-sync-all': if (!syncCfg()) { toast('Set up family sharing first'); break; } syncNow(true); break;
     case 'cap-mode': captureSheet(el.dataset.v); break;
     case 'cap-to': { const ph = S.cap && S.cap.photo; const to = el.dataset.v; S.cap = null;
       if (to === 'expense') { S.xp = {started:true, src:'photo', f:{photo:ph, date:today(), note:'Bill photo'}}; expenseSheet(); toast('Bill photo attached. Now fill in the amount.'); }
