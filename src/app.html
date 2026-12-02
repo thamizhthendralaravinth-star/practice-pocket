@@ -3,16 +3,17 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="My Life">
-<meta name="theme-color" content="#E3E9D6">
+<meta name="theme-color" content="#FFFFFF">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap">
 <script>window.APP_MODE='__MODE__';window.APP_CFG=__CFG__;</script>
 <style>
 /* Layout: sage ground, white rounded cards, black pill buttons. Phone = one column + bottom bar. Laptop = sidebar + multi-column grid. */
 :root{
-  --bg:#E3E9D6; --bg2:#D6DFC6; --card:#FFFFFF; --ink:#151515; --muted:#687060; --line:#E5E9DD;
-  --sage:#A9BE95; --sage-d:#5E7A4E; --sage-l:#EEF2E6; --peach:#F2C9AC; --butter:#F3DF93;
-  --ok:#4C7A37; --warn:#B9811A; --bad:#BE5038; --soft-ok:#E6F0DC; --soft-warn:#FBF0D6; --soft-bad:#F8E1DA;
+  --bg:#FFFFFF; --bg2:#F3EBDD; --card:#FFFFFF; --ink:#1B3358; --muted:#6B6F76; --line:#ECE8DF;
+  --sage:#9CC28A; --sage-d:#4F8A3C; --sage-l:#F2EFE8; --peach:#F3EBDD; --butter:#E9C46A;
+  --leaf:#4F8A3C; --leaf-d:#3C6E2D; --fen:#C9962A; --fen-d:#8F6A14; --beige:#F3EBDD;
+  --ok:#4F8A3C; --warn:#A87A1C; --bad:#BE5038; --soft-ok:#E6F0DE; --soft-warn:#FBF0D6; --soft-bad:#F8E1DA;
   --font:'Outfit',ui-sans-serif,system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
   --r:18px; --r-s:12px;
   color-scheme:light;
@@ -33,7 +34,7 @@ h1,h2,h3{margin:0;font-weight:600;text-wrap:balance}
 .wrap{flex-wrap:wrap}
 .grow{flex:1;min-width:0}
 .stack{display:flex;flex-direction:column;gap:12px}
-.card{background:var(--card);border-radius:var(--r);padding:16px;min-width:0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px;min-width:0}
 .card.flat{background:transparent;padding:0}
 .sec-h{display:flex;justify-content:space-between;align-items:center;margin:6px 2px 8px}
 .sec-h h2{font-size:16px}
@@ -82,7 +83,7 @@ textarea.input{height:auto;min-height:90px;padding:12px 14px;resize:vertical}
 .bar>i{display:block;height:100%;background:var(--ink);border-radius:999px}
 .bar>i.over{background:var(--bad)}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
-.kpi{background:var(--card);border-radius:var(--r);padding:14px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px}
 .kpis>.kpi:last-child:nth-child(odd){grid-column:auto}
 @media (max-width:480px){.kpis>.kpi:last-child:nth-child(odd){grid-column:1/-1}}
 .kpi .k{font-size:12px;color:var(--muted)}
@@ -107,7 +108,7 @@ textarea.input{height:auto;min-height:90px;padding:12px 14px;resize:vertical}
 .avatar .lk svg{width:9px;height:9px;stroke-width:2.4}
 .tabbar{position:fixed;left:0;right:0;bottom:0;padding:0 max(16px,env(safe-area-inset-left,0px)) calc(12px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-right,0px));z-index:20;pointer-events:none}
 .tabbar nav{pointer-events:auto;max-width:448px;margin:0 auto;background:var(--ink);border-radius:999px;height:62px;display:flex;align-items:center;justify-content:space-around;padding:0 8px}
-.tabbar button{color:#9aa394;width:52px;height:46px;display:grid;place-items:center;border-radius:999px}
+.tabbar button{color:#9A9CA3;width:52px;height:46px;display:grid;place-items:center;border-radius:999px}
 .tabbar button.on{color:#fff}
 .tabbar button.on::after{content:"";position:absolute;width:4px;height:4px;border-radius:50%;background:#fff;margin-top:34px}
 .tabbar .mic{width:56px;height:56px;border-radius:50%;background:var(--sage);color:var(--ink);margin-top:-22px;box-shadow:0 0 0 5px var(--bg)}
@@ -116,7 +117,7 @@ textarea.input{height:auto;min-height:90px;padding:12px 14px;resize:vertical}
 .week{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
 .day{background:var(--card);border-radius:14px;padding:8px 0;display:flex;flex-direction:column;align-items:center;font-size:11px;color:var(--muted);gap:1px}
 .day b{font-size:16px;color:var(--ink);font-weight:600}
-.day.on{background:var(--ink);color:#c9d1c2}
+.day.on{background:var(--ink);color:#E8EEF7}
 .day.on b{color:#fff}
 .day .ev{width:4px;height:4px;border-radius:50%;background:currentColor;margin-top:2px;opacity:0}
 .day .ev.has{opacity:1}
@@ -133,7 +134,7 @@ textarea.input{height:auto;min-height:90px;padding:12px 14px;resize:vertical}
 .mcell i{width:5px;height:5px;border-radius:50%;background:var(--sage-d)}
 /* sheets */
 .scrim{position:fixed;inset:0;background:rgba(21,21,21,.35);z-index:50;display:flex;align-items:flex-end;justify-content:center}
-.sheet{background:var(--bg);width:100%;max-width:520px;max-height:92vh;overflow:auto;border-radius:24px 24px 0 0;padding:10px max(18px,env(safe-area-inset-left,0px)) calc(22px + env(safe-area-inset-bottom,0px)) max(18px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:14px;animation:up .22s ease-out}
+.sheet{background:var(--beige);width:100%;max-width:520px;max-height:92vh;overflow:auto;border-radius:24px 24px 0 0;padding:10px max(18px,env(safe-area-inset-left,0px)) calc(22px + env(safe-area-inset-bottom,0px)) max(18px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:14px;animation:up .22s ease-out}
 .sheet .grab{width:44px;height:5px;border-radius:9px;background:var(--bg2);margin:0 auto 2px}
 @keyframes up{from{transform:translateY(30px);opacity:.6}to{transform:none;opacity:1}}
 @media (prefers-reduced-motion:reduce){.sheet{animation:none}}
@@ -162,9 +163,9 @@ textarea.input{height:auto;min-height:90px;padding:12px 14px;resize:vertical}
 .secure-li .s.todo{background:var(--soft-warn);color:var(--warn)}
 .secure-li svg{width:13px;height:13px;stroke-width:2.4}
 [hidden]{display:none!important}
-#ct-fields .pill{border:1px solid #C9D3BA}
+#ct-fields .pill{border:1px solid #E3DED3}
 .mev.span{background:var(--sage)}
-.toggle{width:46px;height:28px;border-radius:999px;background:var(--bg2);position:relative;flex:none;transition:background .15s}
+.toggle{width:46px;height:28px;border-radius:999px;background:#C9C3B6;position:relative;flex:none;transition:background .15s}
 .toggle::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:left .15s}
 .toggle.on{background:var(--ink)}
 .toggle.on::after{left:21px}
@@ -190,7 +191,7 @@ body.laptop .cols.four{grid-template-columns:repeat(4,minmax(0,1fr))}
 body.laptop .top h1{font-size:26px}
 body.laptop .mcell{aspect-ratio:auto;height:78px;align-items:flex-start;justify-content:flex-start;padding:8px;font-size:13px}
 body.laptop .mcell .evs{font-size:10.5px;width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:var(--muted)}
-body.laptop .mcell.on .evs{color:#d6ddd0}
+body.laptop .mcell.on .evs{color:#E3DED3}
 body.laptop .toast{bottom:28px}
 body.laptop .scrim{align-items:center}
 body.laptop .sheet{border-radius:24px;max-width:540px;padding:18px 22px 22px}
@@ -207,7 +208,7 @@ body.laptop .sheet .grab{display:none}
 
 /* ---------- desktop look (laptop) ---------- */
 body.laptop{font-size:14px}
-body.laptop .side{background:#D3DCC2;border-right:1px solid #C6D1B3;width:auto}
+body.laptop .side{background:#FFFFFF;border-right:1px solid #ECE8DF;width:auto}
 body.laptop .side button.nav{border-radius:10px;height:38px}
 body.laptop .side button.nav.on{background:var(--ink);color:#fff}
 body.laptop .side .side-note{display:flex;gap:8px;font-size:12px;color:var(--muted);padding:10px 12px;background:rgba(255,255,255,.5);border-radius:10px;margin:8px 0}
@@ -216,16 +217,16 @@ body.laptop .lp-top{display:flex;gap:16px;align-items:flex-end;justify-content:s
 body.laptop .eyebrow{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:500}
 body.laptop .lp-top h1{font-size:30px;margin-top:4px}
 body.laptop .lp-sum{margin:4px 0 0;color:var(--muted)}
-body.laptop .lp-search{border:1px solid #D2DAC4;height:40px;border-radius:10px}
-.seg{display:inline-flex;background:#fff;border:1px solid #D2DAC4;border-radius:10px;padding:3px;gap:2px;flex-wrap:wrap}
+body.laptop .lp-search{border:1px solid #E3DED3;height:40px;border-radius:10px}
+.seg{display:inline-flex;background:#fff;border:1px solid #E3DED3;border-radius:10px;padding:3px;gap:2px;flex-wrap:wrap}
 .seg button{height:30px;padding:0 12px;border-radius:7px;font-size:13px;font-weight:500;display:inline-flex;align-items:center;gap:6px;color:var(--ink)}
 .seg button.on{background:var(--ink);color:#fff}
 .seg.sm button{height:26px;padding:0 10px;font-size:12.5px}
 .seg .ini{width:20px;height:20px;border-radius:50%;background:var(--sage-l);color:var(--ink);font-size:10.5px;display:grid;place-items:center;font-weight:600}
 .seg button.on .ini{background:var(--sage)}
-.tbtn{height:36px;padding:0 12px;border-radius:10px;border:1px solid #D2DAC4;background:#fff;display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:500}
+.tbtn{height:36px;padding:0 12px;border-radius:10px;border:1px solid #E3DED3;background:#fff;display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:500}
 .iconbtn.sm{width:28px;height:28px;background:transparent}
-.panel{background:#fff;border:1px solid #D7DECB;border-radius:14px;min-width:0;overflow:hidden}
+.panel{background:#fff;border:1px solid #E3DED3;border-radius:14px;min-width:0;overflow:hidden}
 .panel .ph{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:14px 18px;border-bottom:1px solid var(--line);flex-wrap:wrap}
 .panel .ph h2{font-size:15.5px}
 .panel .pb{padding:14px 18px}
@@ -250,12 +251,12 @@ body.laptop .lp-search{border:1px solid #D2DAC4;height:40px;border-radius:10px}
 .lp-grid.cal{grid-template-columns:minmax(0,1fr) 340px}
 .lp-grid.money{grid-template-columns:minmax(0,1fr) 320px}
 .lp-kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}
-.kpi.lp{border:1px solid #D7DECB;border-radius:14px}
+.kpi.lp{border:1px solid #E3DED3;border-radius:14px}
 .mgrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border-top:1px solid var(--line);border-left:1px solid var(--line)}
 .mgrid .mh{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:8px;border-right:1px solid var(--line);border-bottom:1px solid var(--line);background:var(--sage-l)}
 .mc{min-height:96px;padding:6px 8px;border-right:1px solid var(--line);border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:3px;text-align:left;align-items:stretch;min-width:0}
-.mc:hover{background:#F7F9F3}
-.mc.out{background:#FAFBF7;color:#A7AE9F}
+.mc:hover{background:#FAFAF8}
+.mc.out{background:#FAFAF8;color:#A3A6AD}
 .mc .dn{font-size:12.5px;font-weight:500;width:24px;height:24px;border-radius:50%;display:grid;place-items:center}
 .mc.today .dn{background:var(--ink);color:#fff}
 .mc.on{outline:2px solid var(--ink);outline-offset:-2px}
@@ -277,9 +278,9 @@ body.laptop .lp-search{border:1px solid #D2DAC4;height:40px;border-radius:10px}
 .tbl tr:last-child td{border-bottom:0}
 .tbl .r{text-align:right}
 .tbl .thumb{width:28px;height:28px;border-radius:6px;object-fit:cover;vertical-align:middle;margin-right:8px}
-body.laptop .card{border:1px solid #D7DECB;border-radius:14px}
-body.laptop .kpi{border:1px solid #D7DECB;border-radius:14px}
-body.laptop .pill{height:30px;border-radius:9px;border:1px solid #D2DAC4;font-size:13px}
+body.laptop .card{border:1px solid #E3DED3;border-radius:14px}
+body.laptop .kpi{border:1px solid #E3DED3;border-radius:14px}
+body.laptop .pill{height:30px;border-radius:9px;border:1px solid #E3DED3;font-size:13px}
 body.laptop .pill.on{border-color:var(--ink)}
 body.laptop .kpis.rani{grid-template-columns:1fr!important;gap:6px}
 body.laptop .kpis.rani .kpi{display:flex;justify-content:space-between;align-items:center;padding:10px 14px}
@@ -288,158 +289,226 @@ body.laptop .empty svg.il{width:110px;height:88px}
 body.laptop .lp-top>.grow{min-width:min(100%,380px)}
 @media (max-width:1200px){.lp-grid.three{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.lp-grid.three>.stack{grid-column:1/-1}.panel.money .pb{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));column-gap:24px}.panel.money .stat:nth-child(-n+3){border-top:0;padding-top:0}.lp-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (max-width:900px){.lp-grid.three,.lp-grid.cal,.lp-grid.money{grid-template-columns:1fr}.lp-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.mc{min-height:64px}}
+/* ===== My day page and brand colours (v25) ===== */
+.md-grid{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:18px;align-items:start}
+@media (max-width:1100px){.md-grid{grid-template-columns:1fr}}
+.md-sec{border:2px solid var(--ink);border-radius:20px;padding:14px;display:flex;flex-direction:column;gap:12px;background:var(--card);min-width:0}
+.md-eye{font-size:11.5px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--fen-d)}
+.md-sec h2{font-size:20px;color:var(--ink)}
+.md-nav{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.md-nav button{height:32px;min-width:32px;padding:0 10px;border-radius:9px;border:1px solid var(--line);background:#fff;font-size:13px;font-weight:500;color:var(--ink);display:inline-flex;align-items:center;justify-content:center;gap:4px}
+.md-nav button svg{width:16px;height:16px}
+.md-card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:4px;min-width:0}
+.md-card h3{font-size:15px;font-weight:600;color:var(--ink);margin:0}
+.md-chips{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.wg{--tw:46px;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#fff}
+body:not(.laptop) .wg{--tw:28px}
+.wg-head,.wg-body{display:grid;grid-template-columns:var(--tw) repeat(var(--cols),minmax(0,1fr))}
+.wg-head{border-bottom:1px solid var(--line)}
+.wg-d{padding:7px 1px;font-size:12px;text-align:center;color:var(--ink);display:flex;flex-direction:column;align-items:center;line-height:1.15;border-left:1px solid var(--line);min-width:0}
+body.laptop .wg-d{flex-direction:row;justify-content:center;gap:5px;font-size:13px;padding:9px 2px}
+.wg-d b{font-weight:600;font-size:14px}
+.wg-d.today b{color:var(--fen-d)}
+.wg-d.on{background:var(--ink);color:#fff}.wg-d.on b{color:#fff}
+.wg-t{font-size:10px;color:var(--muted);padding:2px 3px;border-bottom:1px solid #F3F0EA;line-height:1.1}
+.wg-ad{border-left:1px solid var(--line);padding:2px;display:flex;flex-direction:column;gap:2px;min-width:0}
+.wg-adi{font-size:10.5px;border-radius:5px;padding:2px 4px;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink);min-width:0}
+.wg-c{position:relative;border-left:1px solid var(--line);min-width:0}
+.wg-c.on{background:#FBF8F2}
+.wg-slot{display:block;width:100%;border-bottom:1px solid #F3F0EA}
+.wg-slot:hover{background:rgba(27,51,88,.05)}
+.wg-ev{position:absolute;border-radius:6px;padding:3px 5px 3px 7px;font-size:11.5px;line-height:1.2;overflow:hidden;text-align:left;display:flex;flex-direction:column;gap:1px;color:var(--ink);justify-content:flex-start;align-items:flex-start}
+.wg-ev b{font-weight:600}
+body:not(.laptop) .wg-ev{font-size:9.5px;padding:2px 2px 2px 5px;word-break:break-word;hyphens:auto}
+.wg-ev span{font-size:10.5px;opacity:.75}
+.k-case{background:#E3E8F0;box-shadow:inset 3px 0 0 var(--ink)}
+.k-op{background:#E6F0DE;box-shadow:inset 3px 0 0 var(--leaf)}
+.k-duty{background:#D9E0EC;box-shadow:inset 3px 0 0 #0F213D}
+.k-task{background:#FFF6E0;box-shadow:inset 3px 0 0 var(--fen)}
+.k-oth{background:#F8EDD2;box-shadow:inset 3px 0 0 var(--fen)}
+.wg-now{position:absolute;left:0;right:0;height:2px;background:var(--bad);pointer-events:none}
+.ptag{font-size:11px;padding:2px 8px;border-radius:999px;border:1px solid var(--line);white-space:nowrap;flex:none}
+.ptag.H{background:var(--ink);color:#fff;border-color:var(--ink)}
+.ptag.M{background:#F8EDD2;color:#6E5210;border-color:#E2C47E}
+.ptag.L{background:#E6F0DE;color:var(--leaf-d);border-color:#BFD6B2}
+.pgrp{font-size:11px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--fen-d);margin:10px 0 0}
+.mvbtn{font-size:12.5px;font-weight:600;color:var(--leaf-d);white-space:nowrap;padding:6px 2px;flex:none}
+.md-acts{display:flex;flex-direction:column;gap:8px}
+.md-acts .act{display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:11px 14px;font-weight:600;font-size:15px;color:var(--ink);text-align:left;width:100%}
+.md-acts .act .ai{width:34px;height:34px;border-radius:10px;background:var(--beige);display:grid;place-items:center;flex:none}
+.md-acts .act svg{width:18px;height:18px}
+.act-sub{display:flex;gap:8px;flex-wrap:wrap;padding-left:46px}
+.act-sub button{display:inline-flex;gap:6px;align-items:center;border:1px solid var(--leaf);color:var(--leaf-d);background:#F3F8EF;border-radius:10px;padding:8px 12px;font-size:13.5px;font-weight:500}
+.act-sub button svg{width:16px;height:16px}
+.rseg{display:flex;flex-wrap:wrap;gap:6px}
+.rseg label{position:relative;display:inline-flex;margin:0}
+.rseg input{position:absolute;left:50%;bottom:0;opacity:0;width:1px;height:1px;margin:0}
+.rseg span{display:inline-flex;align-items:center;height:36px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:#fff;font-size:14px;font-weight:500;color:var(--ink);cursor:pointer}
+.rseg input:checked+span{background:var(--ink);color:#fff;border-color:var(--ink)}
+.rseg .r-M input:checked+span{background:#F8EDD2;color:#6E5210;border-color:var(--fen);font-weight:600}
+.rseg .r-L input:checked+span{background:var(--leaf);color:#fff;border-color:var(--leaf)}
+.rseg input:focus-visible+span{outline:2px solid var(--ink);outline-offset:2px}
+form:has(input[name=when][value=any]:checked) .when-d{display:none}
+form:has(input[name=when][value=day]:checked) .when-t{display:none}
+form:has(input[name=dpick][value=pick]:not(:checked)) .mv-date{display:none}
+form:has(input[name=mt][value=time]:not(:checked)) .mv-time{display:none}
+.btn.leaf{background:var(--leaf);color:#fff}
+.ptag.inl{display:none}
+body:not(.laptop) .item > .ptag.rt{display:none}
+body:not(.laptop) .ptag.inl{display:inline-block;margin-right:6px;font-size:10.5px;padding:1px 7px}
+body:not(.laptop) .md-sec .item .iconbtn{width:28px!important;height:28px!important}
 </style>
 
 <!-- Original illustrations: small, friendly, sage/black/peach -->
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
 <defs>
 <symbol id="il-doctor" viewBox="0 0 150 120">
-  <ellipse cx="75" cy="112" rx="52" ry="6" fill="#C9D4B7"/>
-  <path d="M38 112c2-26 16-40 37-40s35 14 37 40z" fill="#fff" stroke="#151515" stroke-width="2.2"/>
-  <path d="M68 74l7 14 7-14" fill="#A9BE95" stroke="#151515" stroke-width="2"/>
-  <path d="M58 80c-4 10-4 18 2 22 5 3 11 0 11-6" fill="none" stroke="#151515" stroke-width="2.2" stroke-linecap="round"/>
-  <circle cx="71" cy="96" r="4" fill="#A9BE95" stroke="#151515" stroke-width="2"/>
-  <circle cx="75" cy="46" r="24" fill="#F2C9AC" stroke="#151515" stroke-width="2.2"/>
-  <path d="M51 46c-1-17 10-28 24-28s26 10 24 28c-6-9-14-13-24-13s-18 4-24 13z" fill="#151515"/>
-  <circle cx="75" cy="15" r="9" fill="#151515"/>
-  <circle cx="66" cy="49" r="2.4" fill="#151515"/><circle cx="84" cy="49" r="2.4" fill="#151515"/>
-  <path d="M69 57c4 4 8 4 12 0" fill="none" stroke="#151515" stroke-width="2.2" stroke-linecap="round"/>
-  <circle cx="61" cy="56" r="3.5" fill="#EFA58C" opacity=".7"/><circle cx="89" cy="56" r="3.5" fill="#EFA58C" opacity=".7"/>
-  <path d="M118 28l3 7 7 3-7 3-3 7-3-7-7-3 7-3z" fill="#F3DF93" stroke="#151515" stroke-width="1.6"/>
-  <path d="M26 48l2 4 4 2-4 2-2 4-2-4-4-2 4-2z" fill="#A9BE95"/>
+  <ellipse cx="75" cy="112" rx="52" ry="6" fill="#DCE9D3"/>
+  <path d="M38 112c2-26 16-40 37-40s35 14 37 40z" fill="#fff" stroke="#1B3358" stroke-width="2.2"/>
+  <path d="M68 74l7 14 7-14" fill="#9CC28A" stroke="#1B3358" stroke-width="2"/>
+  <path d="M58 80c-4 10-4 18 2 22 5 3 11 0 11-6" fill="none" stroke="#1B3358" stroke-width="2.2" stroke-linecap="round"/>
+  <circle cx="71" cy="96" r="4" fill="#9CC28A" stroke="#1B3358" stroke-width="2"/>
+  <circle cx="75" cy="46" r="24" fill="#F3EBDD" stroke="#1B3358" stroke-width="2.2"/>
+  <path d="M51 46c-1-17 10-28 24-28s26 10 24 28c-6-9-14-13-24-13s-18 4-24 13z" fill="#1B3358"/>
+  <circle cx="75" cy="15" r="9" fill="#1B3358"/>
+  <circle cx="66" cy="49" r="2.4" fill="#1B3358"/><circle cx="84" cy="49" r="2.4" fill="#1B3358"/>
+  <path d="M69 57c4 4 8 4 12 0" fill="none" stroke="#1B3358" stroke-width="2.2" stroke-linecap="round"/>
+  <circle cx="61" cy="56" r="3.5" fill="#D9A441" opacity=".7"/><circle cx="89" cy="56" r="3.5" fill="#D9A441" opacity=".7"/>
+  <path d="M118 28l3 7 7 3-7 3-3 7-3-7-7-3 7-3z" fill="#E9C46A" stroke="#1B3358" stroke-width="1.6"/>
+  <path d="M26 48l2 4 4 2-4 2-2 4-2-4-4-2 4-2z" fill="#9CC28A"/>
 </symbol>
 <symbol id="il-plant" viewBox="0 0 120 96">
-  <ellipse cx="60" cy="90" rx="34" ry="5" fill="#C9D4B7"/>
-  <path d="M40 60h40l-5 28H45z" fill="#151515"/>
-  <path d="M60 60V30" stroke="#151515" stroke-width="2.2"/>
-  <path d="M60 42c-14 0-22-8-22-20 12 0 22 8 22 20z" fill="#A9BE95" stroke="#151515" stroke-width="2"/>
-  <path d="M60 34c12 0 20-8 20-20-12 0-20 8-20 20z" fill="#5E7A4E" stroke="#151515" stroke-width="2"/>
-  <path d="M60 52c10 0 17-5 18-14-10 0-17 5-18 14z" fill="#A9BE95" stroke="#151515" stroke-width="2"/>
+  <ellipse cx="60" cy="90" rx="34" ry="5" fill="#DCE9D3"/>
+  <path d="M40 60h40l-5 28H45z" fill="#1B3358"/>
+  <path d="M60 60V30" stroke="#1B3358" stroke-width="2.2"/>
+  <path d="M60 42c-14 0-22-8-22-20 12 0 22 8 22 20z" fill="#9CC28A" stroke="#1B3358" stroke-width="2"/>
+  <path d="M60 34c12 0 20-8 20-20-12 0-20 8-20 20z" fill="#4F8A3C" stroke="#1B3358" stroke-width="2"/>
+  <path d="M60 52c10 0 17-5 18-14-10 0-17 5-18 14z" fill="#9CC28A" stroke="#1B3358" stroke-width="2"/>
   <circle cx="54" cy="73" r="1.8" fill="#fff"/><circle cx="66" cy="73" r="1.8" fill="#fff"/>
   <path d="M56 79c2.5 2 5.5 2 8 0" stroke="#fff" stroke-width="1.8" fill="none" stroke-linecap="round"/>
-  <path d="M96 22l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" fill="#F3DF93" stroke="#151515" stroke-width="1.4"/>
+  <path d="M96 22l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" fill="#E9C46A" stroke="#1B3358" stroke-width="1.4"/>
 </symbol>
 <symbol id="il-calendar" viewBox="0 0 120 96">
-  <ellipse cx="60" cy="90" rx="38" ry="5" fill="#C9D4B7"/>
-  <rect x="24" y="18" width="72" height="66" rx="12" fill="#fff" stroke="#151515" stroke-width="2.2"/>
-  <path d="M24 30a12 12 0 0 1 12-12h48a12 12 0 0 1 12 12v8H24z" fill="#151515"/>
-  <rect x="40" y="10" width="6" height="16" rx="3" fill="#A9BE95" stroke="#151515" stroke-width="2"/>
-  <rect x="74" y="10" width="6" height="16" rx="3" fill="#A9BE95" stroke="#151515" stroke-width="2"/>
-  <circle cx="50" cy="56" r="2.6" fill="#151515"/><circle cx="70" cy="56" r="2.6" fill="#151515"/>
-  <path d="M53 66c4 4 10 4 14 0" stroke="#151515" stroke-width="2.2" fill="none" stroke-linecap="round"/>
-  <circle cx="44" cy="64" r="3.4" fill="#F2C9AC"/><circle cx="76" cy="64" r="3.4" fill="#F2C9AC"/>
-  <path d="M104 40l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" fill="#F3DF93" stroke="#151515" stroke-width="1.4"/>
+  <ellipse cx="60" cy="90" rx="38" ry="5" fill="#DCE9D3"/>
+  <rect x="24" y="18" width="72" height="66" rx="12" fill="#fff" stroke="#1B3358" stroke-width="2.2"/>
+  <path d="M24 30a12 12 0 0 1 12-12h48a12 12 0 0 1 12 12v8H24z" fill="#1B3358"/>
+  <rect x="40" y="10" width="6" height="16" rx="3" fill="#9CC28A" stroke="#1B3358" stroke-width="2"/>
+  <rect x="74" y="10" width="6" height="16" rx="3" fill="#9CC28A" stroke="#1B3358" stroke-width="2"/>
+  <circle cx="50" cy="56" r="2.6" fill="#1B3358"/><circle cx="70" cy="56" r="2.6" fill="#1B3358"/>
+  <path d="M53 66c4 4 10 4 14 0" stroke="#1B3358" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+  <circle cx="44" cy="64" r="3.4" fill="#F3EBDD"/><circle cx="76" cy="64" r="3.4" fill="#F3EBDD"/>
+  <path d="M104 40l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" fill="#E9C46A" stroke="#1B3358" stroke-width="1.4"/>
 </symbol>
 <symbol id="il-piggy" viewBox="0 0 120 96">
-  <ellipse cx="60" cy="90" rx="38" ry="5" fill="#C9D4B7"/>
-  <circle cx="62" cy="14" r="9" fill="#F3DF93" stroke="#151515" stroke-width="2"/><path d="M62 10v8" stroke="#151515" stroke-width="2"/>
-  <ellipse cx="58" cy="56" rx="34" ry="26" fill="#A9BE95" stroke="#151515" stroke-width="2.2"/>
-  <path d="M40 34l-4-10 12 6" fill="#A9BE95" stroke="#151515" stroke-width="2.2" stroke-linejoin="round"/>
-  <rect x="86" y="48" width="12" height="14" rx="6" fill="#F2C9AC" stroke="#151515" stroke-width="2"/>
-  <circle cx="90" cy="55" r="1.3" fill="#151515"/><circle cx="94" cy="55" r="1.3" fill="#151515"/>
-  <circle cx="74" cy="48" r="2.6" fill="#151515"/>
-  <path d="M50 32h16" stroke="#151515" stroke-width="3" stroke-linecap="round"/>
-  <path d="M38 78v8M74 78v8" stroke="#151515" stroke-width="5" stroke-linecap="round"/>
-  <path d="M24 56c-6 0-8-6-4-8" stroke="#151515" stroke-width="2" fill="none" stroke-linecap="round"/>
+  <ellipse cx="60" cy="90" rx="38" ry="5" fill="#DCE9D3"/>
+  <circle cx="62" cy="14" r="9" fill="#E9C46A" stroke="#1B3358" stroke-width="2"/><path d="M62 10v8" stroke="#1B3358" stroke-width="2"/>
+  <ellipse cx="58" cy="56" rx="34" ry="26" fill="#9CC28A" stroke="#1B3358" stroke-width="2.2"/>
+  <path d="M40 34l-4-10 12 6" fill="#9CC28A" stroke="#1B3358" stroke-width="2.2" stroke-linejoin="round"/>
+  <rect x="86" y="48" width="12" height="14" rx="6" fill="#F3EBDD" stroke="#1B3358" stroke-width="2"/>
+  <circle cx="90" cy="55" r="1.3" fill="#1B3358"/><circle cx="94" cy="55" r="1.3" fill="#1B3358"/>
+  <circle cx="74" cy="48" r="2.6" fill="#1B3358"/>
+  <path d="M50 32h16" stroke="#1B3358" stroke-width="3" stroke-linecap="round"/>
+  <path d="M38 78v8M74 78v8" stroke="#1B3358" stroke-width="5" stroke-linecap="round"/>
+  <path d="M24 56c-6 0-8-6-4-8" stroke="#1B3358" stroke-width="2" fill="none" stroke-linecap="round"/>
 </symbol>
 <symbol id="il-clipboard" viewBox="0 0 120 96">
-  <ellipse cx="60" cy="90" rx="34" ry="5" fill="#C9D4B7"/>
-  <rect x="30" y="14" width="60" height="72" rx="10" fill="#fff" stroke="#151515" stroke-width="2.2"/>
-  <rect x="46" y="8" width="28" height="14" rx="6" fill="#151515"/>
-  <path d="M42 40l5 5 9-9M42 60l5 5 9-9" stroke="#5E7A4E" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M62 42h16M62 62h12" stroke="#151515" stroke-width="2.2" stroke-linecap="round"/>
-  <path d="M96 30c0-5 7-5 7 0 0-5 7-5 7 0 0 6-7 10-7 10s-7-4-7-10z" fill="#F2C9AC" stroke="#151515" stroke-width="1.8"/>
+  <ellipse cx="60" cy="90" rx="34" ry="5" fill="#DCE9D3"/>
+  <rect x="30" y="14" width="60" height="72" rx="10" fill="#fff" stroke="#1B3358" stroke-width="2.2"/>
+  <rect x="46" y="8" width="28" height="14" rx="6" fill="#1B3358"/>
+  <path d="M42 40l5 5 9-9M42 60l5 5 9-9" stroke="#4F8A3C" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M62 42h16M62 62h12" stroke="#1B3358" stroke-width="2.2" stroke-linecap="round"/>
+  <path d="M96 30c0-5 7-5 7 0 0-5 7-5 7 0 0 6-7 10-7 10s-7-4-7-10z" fill="#F3EBDD" stroke="#1B3358" stroke-width="1.8"/>
 </symbol>
 <symbol id="il-mic" viewBox="0 0 120 96">
-  <ellipse cx="60" cy="90" rx="30" ry="5" fill="#C9D4B7"/>
-  <rect x="44" y="10" width="32" height="50" rx="16" fill="#A9BE95" stroke="#151515" stroke-width="2.2"/>
-  <circle cx="54" cy="32" r="2.4" fill="#151515"/><circle cx="66" cy="32" r="2.4" fill="#151515"/>
-  <path d="M55 41c3 3 7 3 10 0" stroke="#151515" stroke-width="2" fill="none" stroke-linecap="round"/>
-  <path d="M36 46c0 14 11 24 24 24s24-10 24-24M60 70v14M48 86h24" stroke="#151515" stroke-width="2.4" fill="none" stroke-linecap="round"/>
-  <path d="M22 30c-4 6-4 14 0 20M14 24c-7 10-7 22 0 32M98 30c4 6 4 14 0 20M106 24c7 10 7 22 0 32" stroke="#5E7A4E" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+  <ellipse cx="60" cy="90" rx="30" ry="5" fill="#DCE9D3"/>
+  <rect x="44" y="10" width="32" height="50" rx="16" fill="#9CC28A" stroke="#1B3358" stroke-width="2.2"/>
+  <circle cx="54" cy="32" r="2.4" fill="#1B3358"/><circle cx="66" cy="32" r="2.4" fill="#1B3358"/>
+  <path d="M55 41c3 3 7 3 10 0" stroke="#1B3358" stroke-width="2" fill="none" stroke-linecap="round"/>
+  <path d="M36 46c0 14 11 24 24 24s24-10 24-24M60 70v14M48 86h24" stroke="#1B3358" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+  <path d="M22 30c-4 6-4 14 0 20M14 24c-7 10-7 22 0 32M98 30c4 6 4 14 0 20M106 24c7 10 7 22 0 32" stroke="#4F8A3C" stroke-width="2.4" fill="none" stroke-linecap="round"/>
 </symbol>
 <symbol id="il-lock" viewBox="0 0 150 120">
-  <ellipse cx="75" cy="112" rx="44" ry="6" fill="#C9D4B7"/>
-  <path d="M52 52V38a23 23 0 0 1 46 0v14" fill="none" stroke="#151515" stroke-width="7" stroke-linecap="round"/>
-  <rect x="38" y="50" width="74" height="56" rx="16" fill="#A9BE95" stroke="#151515" stroke-width="2.4"/>
-  <circle cx="64" cy="74" r="3" fill="#151515"/><circle cx="86" cy="74" r="3" fill="#151515"/>
-  <path d="M68 85c4 4 10 4 14 0" stroke="#151515" stroke-width="2.4" fill="none" stroke-linecap="round"/>
-  <circle cx="57" cy="83" r="4" fill="#F2C9AC"/><circle cx="93" cy="83" r="4" fill="#F2C9AC"/>
-  <path d="M122 36l3 7 7 3-7 3-3 7-3-7-7-3 7-3z" fill="#F3DF93" stroke="#151515" stroke-width="1.6"/>
-  <path d="M24 60l2 4 4 2-4 2-2 4-2-4-4-2 4-2z" fill="#5E7A4E"/>
+  <ellipse cx="75" cy="112" rx="44" ry="6" fill="#DCE9D3"/>
+  <path d="M52 52V38a23 23 0 0 1 46 0v14" fill="none" stroke="#1B3358" stroke-width="7" stroke-linecap="round"/>
+  <rect x="38" y="50" width="74" height="56" rx="16" fill="#9CC28A" stroke="#1B3358" stroke-width="2.4"/>
+  <circle cx="64" cy="74" r="3" fill="#1B3358"/><circle cx="86" cy="74" r="3" fill="#1B3358"/>
+  <path d="M68 85c4 4 10 4 14 0" stroke="#1B3358" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+  <circle cx="57" cy="83" r="4" fill="#F3EBDD"/><circle cx="93" cy="83" r="4" fill="#F3EBDD"/>
+  <path d="M122 36l3 7 7 3-7 3-3 7-3-7-7-3 7-3z" fill="#E9C46A" stroke="#1B3358" stroke-width="1.6"/>
+  <path d="M24 60l2 4 4 2-4 2-2 4-2-4-4-2 4-2z" fill="#4F8A3C"/>
 </symbol>
 <symbol id="il-hospital" viewBox="0 0 120 96">
-  <ellipse cx="60" cy="90" rx="44" ry="5" fill="#C9D4B7"/>
-  <circle cx="96" cy="20" r="10" fill="#F3DF93" stroke="#151515" stroke-width="1.8"/>
-  <rect x="26" y="30" width="62" height="56" rx="8" fill="#fff" stroke="#151515" stroke-width="2.2"/>
-  <rect x="48" y="40" width="18" height="18" rx="4" fill="#151515"/>
+  <ellipse cx="60" cy="90" rx="44" ry="5" fill="#DCE9D3"/>
+  <circle cx="96" cy="20" r="10" fill="#E9C46A" stroke="#1B3358" stroke-width="1.8"/>
+  <rect x="26" y="30" width="62" height="56" rx="8" fill="#fff" stroke="#1B3358" stroke-width="2.2"/>
+  <rect x="48" y="40" width="18" height="18" rx="4" fill="#1B3358"/>
   <path d="M57 43v12M51 49h12" stroke="#fff" stroke-width="3" stroke-linecap="round"/>
-  <rect x="34" y="64" width="10" height="10" rx="2" fill="#A9BE95"/><rect x="70" y="64" width="10" height="10" rx="2" fill="#A9BE95"/>
-  <path d="M50 86V70h14v16" fill="#5E7A4E" stroke="#151515" stroke-width="2"/>
-  <path d="M14 86c0-10 6-16 12-16" stroke="#5E7A4E" stroke-width="2.4" fill="none" stroke-linecap="round"/><circle cx="16" cy="68" r="7" fill="#A9BE95" stroke="#151515" stroke-width="1.8"/>
+  <rect x="34" y="64" width="10" height="10" rx="2" fill="#9CC28A"/><rect x="70" y="64" width="10" height="10" rx="2" fill="#9CC28A"/>
+  <path d="M50 86V70h14v16" fill="#4F8A3C" stroke="#1B3358" stroke-width="2"/>
+  <path d="M14 86c0-10 6-16 12-16" stroke="#4F8A3C" stroke-width="2.4" fill="none" stroke-linecap="round"/><circle cx="16" cy="68" r="7" fill="#9CC28A" stroke="#1B3358" stroke-width="1.8"/>
 </symbol>
 <symbol id="il-chart" viewBox="0 0 120 96">
-  <ellipse cx="60" cy="90" rx="40" ry="5" fill="#C9D4B7"/>
-  <rect x="26" y="56" width="16" height="30" rx="5" fill="#A9BE95" stroke="#151515" stroke-width="2"/>
-  <rect x="52" y="38" width="16" height="48" rx="5" fill="#151515"/>
-  <rect x="78" y="22" width="16" height="64" rx="5" fill="#5E7A4E" stroke="#151515" stroke-width="2"/>
-  <path d="M86 4l3 6 6 3-6 3-3 6-3-6-6-3 6-3z" fill="#F3DF93" stroke="#151515" stroke-width="1.5"/>
+  <ellipse cx="60" cy="90" rx="40" ry="5" fill="#DCE9D3"/>
+  <rect x="26" y="56" width="16" height="30" rx="5" fill="#9CC28A" stroke="#1B3358" stroke-width="2"/>
+  <rect x="52" y="38" width="16" height="48" rx="5" fill="#1B3358"/>
+  <rect x="78" y="22" width="16" height="64" rx="5" fill="#4F8A3C" stroke="#1B3358" stroke-width="2"/>
+  <path d="M86 4l3 6 6 3-6 3-3 6-3-6-6-3 6-3z" fill="#E9C46A" stroke="#1B3358" stroke-width="1.5"/>
   <circle cx="60" cy="52" r="1.8" fill="#fff"/>
 </symbol>
 <symbol id="il-pills" viewBox="0 0 120 96">
-  <ellipse cx="60" cy="90" rx="38" ry="5" fill="#C9D4B7"/>
-  <rect x="30" y="30" width="40" height="56" rx="10" fill="#fff" stroke="#151515" stroke-width="2.2"/>
-  <rect x="28" y="20" width="44" height="14" rx="5" fill="#151515"/>
-  <rect x="38" y="48" width="24" height="20" rx="4" fill="#A9BE95"/>
-  <path d="M50 52v12M44 58h12" stroke="#151515" stroke-width="2.4" stroke-linecap="round"/>
-  <g transform="rotate(-35 92 66)"><rect x="78" y="58" width="30" height="15" rx="7.5" fill="#F2C9AC" stroke="#151515" stroke-width="2"/><path d="M93 58v15" stroke="#151515" stroke-width="2"/></g>
-  <circle cx="98" cy="30" r="5" fill="#F3DF93" stroke="#151515" stroke-width="1.6"/>
+  <ellipse cx="60" cy="90" rx="38" ry="5" fill="#DCE9D3"/>
+  <rect x="30" y="30" width="40" height="56" rx="10" fill="#fff" stroke="#1B3358" stroke-width="2.2"/>
+  <rect x="28" y="20" width="44" height="14" rx="5" fill="#1B3358"/>
+  <rect x="38" y="48" width="24" height="20" rx="4" fill="#9CC28A"/>
+  <path d="M50 52v12M44 58h12" stroke="#1B3358" stroke-width="2.4" stroke-linecap="round"/>
+  <g transform="rotate(-35 92 66)"><rect x="78" y="58" width="30" height="15" rx="7.5" fill="#F3EBDD" stroke="#1B3358" stroke-width="2"/><path d="M93 58v15" stroke="#1B3358" stroke-width="2"/></g>
+  <circle cx="98" cy="30" r="5" fill="#E9C46A" stroke="#1B3358" stroke-width="1.6"/>
 </symbol>
 <symbol id="il-chat" viewBox="0 0 120 96">
-  <ellipse cx="60" cy="90" rx="38" ry="5" fill="#C9D4B7"/>
-  <path d="M18 22h56a10 10 0 0 1 10 10v22a10 10 0 0 1-10 10H40l-14 12V64h-8a10 10 0 0 1-10-10V32a10 10 0 0 1 10-10z" fill="#fff" stroke="#151515" stroke-width="2.2"/>
-  <circle cx="32" cy="43" r="3" fill="#151515"/><circle cx="46" cy="43" r="3" fill="#151515"/><circle cx="60" cy="43" r="3" fill="#151515"/>
-  <path d="M74 50h28a8 8 0 0 1 8 8v14a8 8 0 0 1-8 8h-4v10l-12-10H74a8 8 0 0 1-8-8V58a8 8 0 0 1 8-8z" fill="#A9BE95" stroke="#151515" stroke-width="2.2"/>
-  <path d="M100 8l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" fill="#F3DF93" stroke="#151515" stroke-width="1.4"/>
+  <ellipse cx="60" cy="90" rx="38" ry="5" fill="#DCE9D3"/>
+  <path d="M18 22h56a10 10 0 0 1 10 10v22a10 10 0 0 1-10 10H40l-14 12V64h-8a10 10 0 0 1-10-10V32a10 10 0 0 1 10-10z" fill="#fff" stroke="#1B3358" stroke-width="2.2"/>
+  <circle cx="32" cy="43" r="3" fill="#1B3358"/><circle cx="46" cy="43" r="3" fill="#1B3358"/><circle cx="60" cy="43" r="3" fill="#1B3358"/>
+  <path d="M74 50h28a8 8 0 0 1 8 8v14a8 8 0 0 1-8 8h-4v10l-12-10H74a8 8 0 0 1-8-8V58a8 8 0 0 1 8-8z" fill="#9CC28A" stroke="#1B3358" stroke-width="2.2"/>
+  <path d="M100 8l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" fill="#E9C46A" stroke="#1B3358" stroke-width="1.4"/>
 </symbol>
 <symbol id="il-sun" viewBox="0 0 120 96">
-  <circle cx="60" cy="48" r="22" fill="#F3DF93" stroke="#151515" stroke-width="2.2"/>
-  <g stroke="#151515" stroke-width="2.4" stroke-linecap="round"><path d="M60 12v8M60 76v8M24 48h8M88 48h8M35 23l6 6M79 67l6 6M85 23l-6 6M41 67l-6 6"/></g>
-  <circle cx="52" cy="46" r="2.4" fill="#151515"/><circle cx="68" cy="46" r="2.4" fill="#151515"/>
-  <path d="M54 55c3.5 3 8.5 3 12 0" stroke="#151515" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+  <circle cx="60" cy="48" r="22" fill="#E9C46A" stroke="#1B3358" stroke-width="2.2"/>
+  <g stroke="#1B3358" stroke-width="2.4" stroke-linecap="round"><path d="M60 12v8M60 76v8M24 48h8M88 48h8M35 23l6 6M79 67l6 6M85 23l-6 6M41 67l-6 6"/></g>
+  <circle cx="52" cy="46" r="2.4" fill="#1B3358"/><circle cx="68" cy="46" r="2.4" fill="#1B3358"/>
+  <path d="M54 55c3.5 3 8.5 3 12 0" stroke="#1B3358" stroke-width="2.2" fill="none" stroke-linecap="round"/>
 </symbol>
 <symbol id="il-folder" viewBox="0 0 120 96">
-  <ellipse cx="60" cy="90" rx="38" ry="5" fill="#C9D4B7"/>
-  <path d="M20 26a8 8 0 0 1 8-8h20l8 8h36a8 8 0 0 1 8 8v44a8 8 0 0 1-8 8H28a8 8 0 0 1-8-8z" fill="#A9BE95" stroke="#151515" stroke-width="2.2"/>
-  <rect x="20" y="36" width="80" height="50" rx="8" fill="#fff" stroke="#151515" stroke-width="2.2"/>
-  <circle cx="50" cy="58" r="2.4" fill="#151515"/><circle cx="70" cy="58" r="2.4" fill="#151515"/>
-  <path d="M54 66c3.5 3 8.5 3 12 0" stroke="#151515" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+  <ellipse cx="60" cy="90" rx="38" ry="5" fill="#DCE9D3"/>
+  <path d="M20 26a8 8 0 0 1 8-8h20l8 8h36a8 8 0 0 1 8 8v44a8 8 0 0 1-8 8H28a8 8 0 0 1-8-8z" fill="#9CC28A" stroke="#1B3358" stroke-width="2.2"/>
+  <rect x="20" y="36" width="80" height="50" rx="8" fill="#fff" stroke="#1B3358" stroke-width="2.2"/>
+  <circle cx="50" cy="58" r="2.4" fill="#1B3358"/><circle cx="70" cy="58" r="2.4" fill="#1B3358"/>
+  <path d="M54 66c3.5 3 8.5 3 12 0" stroke="#1B3358" stroke-width="2.2" fill="none" stroke-linecap="round"/>
 </symbol>
 <symbol id="il-family" viewBox="0 0 150 120">
-  <ellipse cx="75" cy="112" rx="56" ry="6" fill="#C9D4B7"/>
-  <path d="M22 112c2-20 12-30 26-30s24 10 26 30z" fill="#fff" stroke="#151515" stroke-width="2.2"/>
-  <circle cx="48" cy="60" r="18" fill="#F2C9AC" stroke="#151515" stroke-width="2.2"/>
-  <path d="M30 60c-1-13 8-21 18-21s19 8 18 21c-5-7-11-10-18-10s-13 3-18 10z" fill="#151515"/><circle cx="48" cy="36" r="7" fill="#151515"/>
-  <circle cx="42" cy="62" r="2" fill="#151515"/><circle cx="54" cy="62" r="2" fill="#151515"/><path d="M44 69c3 3 5 3 8 0" stroke="#151515" stroke-width="2" fill="none" stroke-linecap="round"/>
-  <path d="M76 112c2-20 12-30 26-30s24 10 26 30z" fill="#151515"/>
-  <circle cx="102" cy="60" r="18" fill="#E7B997" stroke="#151515" stroke-width="2.2"/>
-  <path d="M84 56c0-10 8-16 18-16s18 6 18 16c-4-4-10-6-18-6s-14 2-18 6z" fill="#151515"/>
-  <circle cx="96" cy="62" r="2" fill="#151515"/><circle cx="108" cy="62" r="2" fill="#151515"/><path d="M98 69c3 3 5 3 8 0" stroke="#151515" stroke-width="2" fill="none" stroke-linecap="round"/>
-  <path d="M75 24c0-6 8-6 8 0 0-6 8-6 8 0 0 7-8 12-8 12s-8-5-8-12z" transform="translate(-8 0)" fill="#A9BE95" stroke="#151515" stroke-width="1.8"/>
+  <ellipse cx="75" cy="112" rx="56" ry="6" fill="#DCE9D3"/>
+  <path d="M22 112c2-20 12-30 26-30s24 10 26 30z" fill="#fff" stroke="#1B3358" stroke-width="2.2"/>
+  <circle cx="48" cy="60" r="18" fill="#F3EBDD" stroke="#1B3358" stroke-width="2.2"/>
+  <path d="M30 60c-1-13 8-21 18-21s19 8 18 21c-5-7-11-10-18-10s-13 3-18 10z" fill="#1B3358"/><circle cx="48" cy="36" r="7" fill="#1B3358"/>
+  <circle cx="42" cy="62" r="2" fill="#1B3358"/><circle cx="54" cy="62" r="2" fill="#1B3358"/><path d="M44 69c3 3 5 3 8 0" stroke="#1B3358" stroke-width="2" fill="none" stroke-linecap="round"/>
+  <path d="M76 112c2-20 12-30 26-30s24 10 26 30z" fill="#1B3358"/>
+  <circle cx="102" cy="60" r="18" fill="#E3D3B5" stroke="#1B3358" stroke-width="2.2"/>
+  <path d="M84 56c0-10 8-16 18-16s18 6 18 16c-4-4-10-6-18-6s-14 2-18 6z" fill="#1B3358"/>
+  <circle cx="96" cy="62" r="2" fill="#1B3358"/><circle cx="108" cy="62" r="2" fill="#1B3358"/><path d="M98 69c3 3 5 3 8 0" stroke="#1B3358" stroke-width="2" fill="none" stroke-linecap="round"/>
+  <path d="M75 24c0-6 8-6 8 0 0-6 8-6 8 0 0 7-8 12-8 12s-8-5-8-12z" transform="translate(-8 0)" fill="#9CC28A" stroke="#1B3358" stroke-width="1.8"/>
 </symbol>
 <symbol id="il-camera" viewBox="0 0 150 120">
-  <ellipse cx="75" cy="112" rx="50" ry="6" fill="#C9D4B7"/>
-  <rect x="96" y="20" width="34" height="44" rx="5" fill="#fff" stroke="#151515" stroke-width="2" transform="rotate(12 113 42)"/>
-  <path d="M104 34h16M104 42h12M104 50h14" stroke="#A9BE95" stroke-width="2.4" stroke-linecap="round" transform="rotate(12 113 42)"/>
-  <path d="M24 46a10 10 0 0 1 10-10h14l7-10h30l7 10h4a10 10 0 0 1 10 10v44a10 10 0 0 1-10 10H34a10 10 0 0 1-10-10z" fill="#151515"/>
-  <circle cx="70" cy="66" r="22" fill="#A9BE95" stroke="#fff" stroke-width="3"/>
-  <circle cx="63" cy="63" r="2.6" fill="#151515"/><circle cx="77" cy="63" r="2.6" fill="#151515"/>
-  <path d="M64 72c3.5 3 8.5 3 12 0" stroke="#151515" stroke-width="2.2" fill="none" stroke-linecap="round"/>
-  <circle cx="98" cy="48" r="4" fill="#F3DF93"/>
-  <path d="M22 22l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" fill="#F3DF93" stroke="#151515" stroke-width="1.4"/>
+  <ellipse cx="75" cy="112" rx="50" ry="6" fill="#DCE9D3"/>
+  <rect x="96" y="20" width="34" height="44" rx="5" fill="#fff" stroke="#1B3358" stroke-width="2" transform="rotate(12 113 42)"/>
+  <path d="M104 34h16M104 42h12M104 50h14" stroke="#9CC28A" stroke-width="2.4" stroke-linecap="round" transform="rotate(12 113 42)"/>
+  <path d="M24 46a10 10 0 0 1 10-10h14l7-10h30l7 10h4a10 10 0 0 1 10 10v44a10 10 0 0 1-10 10H34a10 10 0 0 1-10-10z" fill="#1B3358"/>
+  <circle cx="70" cy="66" r="22" fill="#9CC28A" stroke="#fff" stroke-width="3"/>
+  <circle cx="63" cy="63" r="2.6" fill="#1B3358"/><circle cx="77" cy="63" r="2.6" fill="#1B3358"/>
+  <path d="M64 72c3.5 3 8.5 3 12 0" stroke="#1B3358" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+  <circle cx="98" cy="48" r="4" fill="#E9C46A"/>
+  <path d="M22 22l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" fill="#E9C46A" stroke="#1B3358" stroke-width="1.4"/>
 </symbol>
 <symbol id="il-logo" viewBox="0 0 40 40">
-  <rect width="40" height="40" rx="12" fill="#FBFAF7" stroke="#E5E9DD"/>
+  <rect width="40" height="40" rx="12" fill="#FBFAF7" stroke="#ECE8DF"/>
   <path d="M20 31s-10-6.2-10-13.2A5.6 5.6 0 0 1 20 14a5.6 5.6 0 0 1 10 3.8C30 24.8 20 31 20 31z" fill="#D7263D"/>
 </symbol>
 </defs>
@@ -833,7 +902,7 @@ function refreshSyncBar(){ const el = document.getElementById('syncbar'); if (el
 document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(() => syncNow(), 800); });
 addEventListener('online', () => syncNow());
 
-const APP_V = '24';
+const APP_V = '25';
 function syncCard(){
   const cfg = syncCfg(), st = (S.data._sync || {}), other = NM[OWNER()==='me'?'husband':'me'];
   if (!cfg) return `<div class="card stack"><div class="row" style="gap:12px">${il('il-family',90,72)}<div class="grow"><h2 style="font-size:15px">Share with ${esc(other.toLowerCase())}'s phone</h2><p class="small muted" style="margin:2px 0 0">Both devices show the same entries, through a Google Sheet that only you own. It takes about 5 minutes, once.</p></div></div>
@@ -1071,10 +1140,11 @@ function todoRow(t){
   return `<div class="item">
     <button class="check ${t.done?'done':''}" data-act="todo-toggle" data-id="${t.id}" aria-label="${t.done?'Mark not done':'Mark done'}">${t.done?ic('check'):''}</button>
     <div class="grow" data-act="todo-edit" data-id="${t.id}" style="cursor:pointer;min-width:0"><div class="t ${t.done?'done-t':''}">${esc(t.title)}</div>
-      <div class="small muted">${t.date ? (t.date===T?'Today':fmtDay(t.date)) : 'No date'}${t.time?' · '+fmt12(t.time):''} · ${esc(areaLabel(t))}${hn?' · '+esc(hn):''}${who}${linked&&!t.done?' · in calendar':''}</div></div>
+      <div class="small muted">${t.done ? '' : priTag(t).replace('class="ptag','class="ptag inl')}${t.date ? (t.date===T?'Today':fmtDay(t.date)) : 'No date'}${t.time?' · '+fmt12(t.time):''} · ${esc(areaLabel(t))}${hn?' · '+esc(hn):''}${who}${linked&&!t.done?' · in calendar':''}</div></div>
     ${!t.done && t.orig && t.orig < T ? `<span class="chip bad" title="Carried over">From ${esc(fmtDay(t.orig))}</span>` : ''}
+    ${t.done ? '' : priTag(t).replace('class="ptag','class="ptag rt')}
     ${t.done ? '' : `<button class="iconbtn" style="width:30px;height:30px;background:transparent;${st?'color:#b7791f':''}" data-act="todo-star" data-id="${t.id}" aria-pressed="${st}" aria-label="${st?'Remove from Top 3':'Add to Top 3'}">${ic(st?'starf':'star')}</button>
-    <button class="iconbtn" style="width:30px;height:30px;background:transparent" data-act="todo-move" data-id="${t.id}" aria-label="Move to calendar">${ic('cal')}</button>`}
+    <button class="iconbtn" style="width:30px;height:30px;background:transparent" data-act="todo-move" data-id="${t.id}" aria-label="Move to a day or time">${ic('cal')}</button>`}
     <button class="iconbtn" style="width:30px;height:30px;background:transparent" data-act="todo-del" data-id="${t.id}" aria-label="Delete">${ic('x')}</button>
   </div>`;
 }
@@ -1088,28 +1158,40 @@ function todoForm(t){
   t = t || {};
   const hs = D().hospitals || [], o2 = OWNER() === 'me' ? 'husband' : 'me';
   const ow = t.owner || (S.profile === 'together' ? OWNER() : S.profile);
+  const when = t.date ? (t.time ? 'time' : 'day') : 'any';
+  const e = t.ev && (D().events || []).find(x => x.id === t.ev);
+  const len = e && e.time && e.endTime ? String(Math.max(15, toM(e.endTime) - toM(e.time))) : '30';
   return `<form class="stack" data-form="todo">${t.id?`<input type="hidden" name="id" value="${t.id}">`:''}
     <div class="field"><label for="td-title">What needs doing?</label><input class="input" id="td-title" name="title" required value="${esc(t.title||'')}" placeholder="For example: call the lab about reports"></div>
-    <div class="row wrap"><div class="field grow"><label for="td-date">Date</label><input class="input" type="date" id="td-date" name="date" value="${t.date||''}"></div>
-    <div class="field grow"><label for="td-area">Area</label>${sel('td-area', [['', t.id ? 'Unsorted' : 'Guess from the words'], ...AREAS.map(a => [a.k, a.label])], t.area || '')}</div>
-    ${hs.length ? `<div class="field grow"><label for="td-hosp">Hospital or clinic</label>${sel('td-hosp', [['', 'None'], ...hs.map(h => [h.id, h.name])], t.hosp || '')}</div>` : ''}
+    <div class="field"><label>Priority</label>${rseg('pri', PRI, t.id ? priOf(t) : (t.pri || ''), true)}</div>
+    <div class="field"><label>Type <span class="muted">(leave empty to guess from the words)</span></label>${rseg('area', AREAS.map(a => [a.k, a.label]), t.area || '')}</div>
+    <div class="field"><label>When</label>${rseg('when', [['any','Anytime'],['day','On a day'],['time','At a time']], t.when || when)}</div>
+    <div class="row wrap when-d"><div class="field grow"><label for="td-date">Day</label><input class="input" type="date" id="td-date" name="date" value="${t.date || (S.sel && S.sel >= today() ? S.sel : today())}"></div>
+      <div class="field grow when-t"><label for="td-time">Start</label><input class="input" type="time" id="td-time" name="time" value="${t.time || ''}"></div>
+      <div class="field grow when-t"><label for="td-len">How long</label>${sel('td-len', LEN_OPTS, len)}</div></div>
+    <div class="row wrap">${hs.length ? `<div class="field grow"><label for="td-hosp">Hospital or clinic</label>${sel('td-hosp', [['', 'None'], ...hs.map(h => [h.id, h.name])], t.hosp || '')}</div>` : ''}
     <div class="field grow"><label for="td-owner">For</label>${sel('td-owner', [[OWNER(), 'Me'], [o2, NM[o2]], ['both', 'Together']], ow)}</div></div>
-    <button class="btn block" type="submit">${t.id ? 'Save changes' : ic('plus') + ' Add to-do'}</button></form>`;
+    <p class="small muted" style="margin:0">Anytime goes to the Anytime list. At a time also puts a block in the calendar.</p>
+    <button class="btn block" type="submit">${t.id ? 'Save changes' : ic('plus') + ' Save to-do'}</button></form>`;
 }
 function moveSheet(id){
   const t = S.data.todos.find(x => x.id === id); if (!t) return;
-  const e = t.ev && S.data.events.find(x => x.id === t.ev), T = today();
-  const day = (e && e.date >= T && e.date) || (S.page === 'plan' ? (S.planDay || addDays(T, 1)) : (t.date && t.date >= T ? t.date : T));
-  const tm = (e && e.date === day && e.time) || nextSlot(day);
-  const len = e && e.time && e.endTime ? Math.max(15, toM(e.endTime) - toM(e.time)) : 30;
-  sheet('Move to calendar', `<form class="stack" data-form="move"><input type="hidden" name="id" value="${t.id}">
-    <p style="margin:0"><b style="font-weight:600">${esc(t.title)}</b></p>
-    <div class="row wrap"><div class="field grow"><label for="mv-date">Day</label><input class="input" type="date" id="mv-date" name="date" value="${day}" required></div>
-    <div class="field grow"><label for="mv-time">Start</label><input class="input" type="time" id="mv-time" name="time" value="${tm}" required></div>
-    <div class="field grow"><label for="mv-len">How long</label>${sel('mv-len', [['15','15 min'],['30','30 min'],['45','45 min'],['60','1 hour'],['90','1½ hours'],['120','2 hours'],['180','3 hours']], String(len))}</div></div>
-    <p class="small muted" style="margin:0">It becomes a block in your calendar${D().settings.gcal ? ' and in Google Calendar' : ''}. Tick it done in either place.</p>
-    <button class="btn block" type="submit">${ic('cal')} Put in calendar</button>
-    ${e ? `<button class="btn block ghost" type="button" data-act="move-undo" data-id="${t.id}">Take it off the calendar</button>` : ''}</form>`);
+  const T = today(), tm = addDays(T, 1);
+  const e = t.ev && S.data.events.find(x => x.id === t.ev);
+  const day = t.date || (S.sel && S.sel > T ? S.sel : tm);
+  const dp = day === T ? T : day === tm ? tm : 'pick';
+  const len = e && e.time && e.endTime ? String(Math.max(15, toM(e.endTime) - toM(e.time))) : '30';
+  sheet(t.date ? 'Move to another day' : 'Move to a day', `<form class="stack" data-form="move"><input type="hidden" name="id" value="${t.id}">
+    <div><div class="small muted">${t.date ? 'Now on ' + esc(fmtDay(t.date)) + (t.time ? ', ' + fmt12(t.time) : '') : 'Anytime to-do'}</div><b style="font-weight:600;font-size:17px">${esc(t.title)}</b></div>
+    <div class="field"><label>Which day?</label>${rseg('dpick', [[T,'Today'],[tm,'Tomorrow'],['pick','Pick a date']], dp)}</div>
+    <div class="field mv-date"><label for="mv-date">Date</label><input class="input" type="date" id="mv-date" name="date" value="${day}"></div>
+    <div class="field"><label>Time <span class="muted">(optional)</span></label>${rseg('mt', [['none','No time'],['time','At a time']], t.time ? 'time' : 'none')}</div>
+    <div class="row wrap mv-time"><div class="field grow"><label for="mv-time">Start</label><input class="input" type="time" id="mv-time" name="time" value="${t.time || nextSlot(day)}"></div>
+      <div class="field grow"><label for="mv-len">How long</label>${sel('mv-len', LEN_OPTS, len)}</div></div>
+    <div class="field"><label>Priority</label>${rseg('pri', PRI, priOf(t), true)}</div>
+    <button class="btn block leaf" type="submit">Move</button>
+    ${t.date ? `<button class="btn block ghost" type="button" data-act="todo-unday" data-id="${t.id}">Back to Anytime</button>` : ''}
+    <div class="row" style="justify-content:center;gap:18px"><button type="button" class="link small" data-act="todo-edit" data-id="${t.id}">Edit details</button><button type="button" class="link small" data-act="todo-del" data-id="${t.id}">Delete</button></div></form>`);
 }
 function pPlan(){
   const T = today(), tm = addDays(T, 1), day = S.planDay || tm, d = D();
@@ -1180,6 +1262,95 @@ function pToday(){
     <div class="cols"><div class="stack">${nextCard}${sched}</div><div class="stack">${planCard()}${pills}${todoBlock}</div><div class="stack">${areas}${raniDaily()}${moneyMini}</div></div>`;
   return `${header()}${searchBox()}${searchResults()}${planCard()}${pills}${nextCard}${areas}${todoBlock}${raniDaily()}${moneyMini}`;
 }
+
+/* ================= My day: week calendar with that day's to-dos, Anytime list, add buttons ================= */
+const PRI = [['H','High'],['M','Medium'],['L','Low']];
+const priOf = t => ['H','M','L'].includes(t && t.pri) ? t.pri : 'M';
+const priRank = t => ({H:0, M:1, L:2})[priOf(t)];
+const priTag = t => `<span class="ptag ${priOf(t)}">${PRI.find(x => x[0] === priOf(t))[1]}</span>`;
+const evKcls = e => 'k-' + (e.kind === 'case' ? 'case' : e.kind === 'op' ? 'op' : e.kind === 'duty' ? 'duty' : e.todo ? 'task' : 'oth');
+const fmtHr = (m, short) => { const h = Math.floor(m / 60) % 24; return short ? `${h % 12 || 12}${h < 12 ? 'a' : 'p'}` : `${h % 12 || 12} ${h < 12 ? 'am' : 'pm'}`; };
+// Lay out one day's timed blocks: each block fills its whole time span; blocks that overlap sit side by side.
+function wgLayout(list, lo, hi){
+  const a = list.map(x => { const s = Math.max(x.s, lo); return Object.assign({}, x, {s, en: Math.min(Math.max(x.en, x.s + 20), hi)}); }).filter(x => x.en > x.s).sort((p, q) => p.s - q.s || q.en - p.en);
+  let cl = [], end = -1, out = [];
+  const flush = () => { const lanes = []; cl.forEach(x => { let i = lanes.findIndex(v => v <= x.s); if (i < 0) { i = lanes.length; lanes.push(0); } lanes[i] = x.en; x.lane = i; }); cl.forEach(x => x.n = lanes.length); out = out.concat(cl); cl = []; };
+  a.forEach(x => { if (cl.length && x.s >= end) { flush(); end = -1; } cl.push(x); end = Math.max(end, x.en); });
+  if (cl.length) flush();
+  return out;
+}
+function weekGrid(days){
+  const lap = MODE === 'laptop', H = lap ? 44 : 34, T = today(), day = S.sel;
+  const evs = d => D().events.filter(e => onDay(e, d)).map(e => evOnDate(e, d));
+  const segs = days.map(d => evs(d).filter(e => !e.allDay && e.time).map(e => {
+    const first = d === e.date, last = d === evEnd(e);
+    const s = first ? toM(e.time) : 0;
+    let en = last ? (e.endTime ? toM(e.endTime) : s + 60) : 24 * 60;
+    if (en <= s) en = Math.min(24 * 60, s + 30);
+    return {e, s, en, first, last};
+  }).filter(x => x.first || x.last));
+  let lo = 8 * 60, hi = 19 * 60;
+  segs.flat().forEach(x => { if (x.first) { lo = Math.min(lo, Math.floor(x.s / 60) * 60); hi = Math.max(hi, Math.ceil((x.s + 60) / 60) * 60); } if (x.last) hi = Math.max(hi, Math.ceil(x.en / 60) * 60); });
+  lo = Math.max(0, lo); hi = Math.min(24 * 60, hi);
+  const hours = []; for (let m = lo; m < hi; m += 60) hours.push(m);
+  const head = `<div></div>` + days.map(d => { const dd = parseD(d); return `<button class="wg-d ${d===day?'on':''} ${d===T?'today':''}" data-act="pick" data-d="${d}" aria-pressed="${d===day}" aria-label="${fmtDay(d)}"><b class="num">${dd.getDate()}</b><span>${DOW[dd.getDay()]}</span></button>`; }).join('');
+  const strip = days.map(d => evs(d).filter(e => e.allDay || !e.time || (d !== e.date && d !== evEnd(e))));
+  const stripRow = strip.some(l => l.length) ? `<div class="wg-t">${lap ? 'All day' : ''}</div>` + strip.map(l => `<div class="wg-ad">${l.map(e => `<button class="wg-adi ${evKcls(e)}" data-act="event-edit" data-id="${e.id}" title="${esc(e.title)}">${esc(e.title || e.type || 'Event')}</button>`).join('')}</div>`).join('') : '';
+  const times = `<div>${hours.map(m => `<div class="wg-t num" style="height:${H}px">${fmtHr(m, !lap)}</div>`).join('')}</div>`;
+  const nowD = new Date(), nowM = nowD.getHours() * 60 + nowD.getMinutes();
+  const cols = days.map((d, i) => `<div class="wg-c ${d===day?'on':''}">${hours.map(m => `<button class="wg-slot" style="height:${H}px" data-act="ev-at" data-d="${d}" data-t="${fromM(m)}" aria-label="Add an event on ${fmtDay(d)} at ${fmt12(fromM(m))}"></button>`).join('')}
+    ${wgLayout(segs[i], lo, hi).map(x => `<button class="wg-ev ${evKcls(x.e)}" data-act="event-edit" data-id="${x.e.id}" style="top:${(x.s - lo) / 60 * H + 1}px;height:${Math.max(16, (x.en - x.s) / 60 * H - 2)}px;left:calc(${x.lane / x.n * 100}% + 1px);width:calc(${100 / x.n}% - 2px)" title="${esc((x.e.title || '') + ' · ' + evTime(x.e, d))}"><b>${esc(x.e.title || x.e.type || 'Event')}</b>${lap && x.en - x.s >= 50 ? `<span>${esc(evTime(x.e, d))}</span>` : ''}</button>`).join('')}
+    ${d === T && nowM >= lo && nowM <= hi ? `<i class="wg-now" style="top:${(nowM - lo) / 60 * H}px"></i>` : ''}</div>`).join('');
+  return `<div class="wg" style="--cols:${days.length}"><div class="wg-head">${head}</div>${stripRow ? `<div class="wg-head">${stripRow}</div>` : ''}<div class="wg-body">${times}${cols}</div></div>`;
+}
+function anyRow(t){
+  const who = S.profile === 'together' && t.owner ? ' · ' + esc(t.owner === 'both' ? 'Together' : NM[t.owner] || '') : '';
+  return `<div class="item">
+    <button class="check" data-act="todo-toggle" data-id="${t.id}" aria-label="Mark done"></button>
+    <div class="grow" data-act="todo-move" data-id="${t.id}" style="cursor:pointer;min-width:0"><div class="t">${esc(t.title)}</div><div class="small muted">${esc(areaLabel(t))}${t.hosp ? ' · ' + esc(hospName(t.hosp)) : ''}${who}</div></div>
+    ${priTag(t)}<button class="mvbtn" data-act="todo-move" data-id="${t.id}" aria-label="Move ${esc(t.title)} to a day">Move ›</button></div>`;
+}
+function pMyDay(){
+  const T = today(), d = D();
+  if (!S.sel) S.sel = T;
+  const day = S.sel, sd = parseD(day), ws = addDays(day, -((sd.getDay() + 6) % 7));
+  const days = Array.from({length:7}, (_, i) => addDays(ws, i));
+  const af = x => areaMatch(x, S.areaFilter);
+  const dayT = d.todos.filter(x => x.date === day && af(x)).sort((a, b) => (a.done - b.done) || (isStar(b) - isStar(a)) || priRank(a) - priRank(b) || (a.time || '99').localeCompare(b.time || '99'));
+  const anyT = d.todos.filter(x => !x.done && !x.date && af(x)).sort((a, b) => priRank(a) - priRank(b) || (isStar(b) - isStar(a)));
+  const dayName = day === T ? 'Today' : day === addDays(T, 1) ? 'Tomorrow' : fmtDay(day);
+  const chips = `<div class="md-chips"><span class="small muted">To-dos:</span><button class="fchip ${!S.areaFilter ? 'on' : ''}" data-act="area" data-k="">All</button>${AREAS.map(a => `<button class="fchip ${S.areaFilter === a.k ? 'on' : ''}" data-act="area" data-k="${a.k}">${ic(a.icon)} ${a.label}</button>`).join('')}</div>`;
+  const nav = `<div class="md-nav"><button data-act="cal-move" data-n="-7" aria-label="Previous week">${ic('back')}</button><button data-act="cal-today">Today</button><button data-act="cal-move" data-n="7" aria-label="Next week">${ic('next')}</button><button data-act="month-view">Month</button></div>`;
+  const secHead = `<div class="row between wrap" style="gap:8px;align-items:flex-end"><div><div class="md-eye">My day</div><div class="small muted">Week of ${fmtDay(ws)} · tap a day to see its to-dos</div><h2>Calendar</h2></div>${nav}</div>`;
+  const dayCard = `<div class="md-card"><div class="row between wrap" style="gap:8px"><h3>${esc(dayName)}'s to-dos${day === T || day === addDays(T, 1) ? ' · ' + fmtDay(day) : ''}</h3><button class="link small" data-act="td-add" data-d="${day}">${ic('plus')} Add for ${day === T ? 'today' : esc(dayName.toLowerCase() === 'tomorrow' ? 'tomorrow' : fmtDay(day))}</button></div>
+    ${dayT.length ? `<div class="list">${dayT.map(todoRow).join('')}</div>` : `<p class="small muted" style="margin:4px 0 0">No to-dos on this day. Move one from Anytime, or add one.</p>`}</div>`;
+  const grp = PRI.map(([p, l]) => { const xs = anyT.filter(x => priOf(x) === p); return xs.length ? `<div class="pgrp">${l}</div><div class="list">${xs.map(anyRow).join('')}</div>` : ''; }).join('');
+  const anyCard = `<div class="md-card"><div class="row between"><h3>Anytime to-dos</h3><span class="small muted">${anyT.length}</span></div><div class="small muted">Sorted High, Medium, Low. Tap one to move it to a day.</div>
+    ${anyT.length ? grp : `<p class="small muted" style="margin:6px 0 0">Nothing waiting. Add a to-do and choose Anytime.</p>`}</div>`;
+  const acts = `<div class="md-acts"><button class="act" data-act="td-add"><span class="ai">${ic('todo')}</span>Add task</button><button class="act" data-act="add-event"><span class="ai">${ic('cal')}</span>Add event</button><button class="act" data-act="xp-start"><span class="ai">${ic('money')}</span>Add expense</button>
+    <div class="act-sub"><button data-act="xp-start" data-v="1">${ic('mic')} Mic</button><button data-act="voice-cam">${ic('camera')} Camera to capture bill</button></div></div>`;
+  const notes = d.notes || [];
+  const notesCard = notes.length ? `<div class="md-card"><div class="row between"><h3>Voice and photo notes</h3><span class="small muted">${notes.length}</span></div><div class="list">${notes.map(n => `<div class="item">${n.photo ? `<img src="${n.photo}" alt="" style="width:40px;height:40px;border-radius:8px;object-fit:cover">` : ''}<div class="grow"><div class="t">${esc(n.text)}</div><div class="small muted">${fmtDay(n.date)} · ${n.photo ? 'photo' : 'voice'} note</div></div><button class="btn sm ghost" data-act="note-todo" data-id="${n.id}">Make to-do</button><button class="iconbtn" style="width:30px;height:30px;background:transparent" data-act="note-del" data-id="${n.id}" aria-label="Delete">${ic('x')}</button></div>`).join('')}</div></div>` : '';
+  const dues = upcomingDue(7);
+  const duesCard = dues.length ? `<div class="md-card"><div class="row between"><h3>Due in the next 7 days</h3><button class="link small" data-act="go" data-p="money">Money</button></div><div class="list">${dues.map(x => `<div class="item"><span class="dot">${ic('bell')}</span><div class="grow"><div class="t">${esc(x.name)}</div><div class="small muted">${esc(x.type)} · ${fmtDay(x.next)}</div></div><span class="amt">${inr(x.amount)}</span></div>`).join('')}</div></div>` : '';
+  const extras = notesCard + emailInboxCard() + duesCard + raniDaily();
+  const sec = `<section class="md-sec" aria-label="My day: calendar and that day's to-dos">${secHead}${weekGrid(days)}${dayCard}</section>`;
+  if (MODE === 'laptop') return `${lpHeader()}${chips}<div class="md-grid">${sec}<div class="stack">${anyCard}${acts}${extras}</div></div>`;
+  return `${header()}${searchBox()}${searchResults()}${chips}${sec}${anyCard}${acts}${extras}`;
+}
+// Put a to-do into the calendar as a time block (or move its block).
+function placeTodo(t, date, time, len){
+  const d = S.data, endTime = fromM(Math.min(toM(time) + (len || 30), 23 * 60 + 59));
+  let e = t.ev && d.events.find(x => x.id === t.ev);
+  if (!e) { e = {id:uid('ev'), kind:'event', type:'Task', allDay:false, todo:t.id, remind:'', place:'', patient:'', notes:'From to-dos'}; d.events.push(e); t.ev = e.id; }
+  Object.assign(e, {title:(t.done ? '✓ ' : '') + t.title, date, time, endDate:date, endTime, owner:t.owner || OWNER(), hosp:t.hosp || ''});
+  if (t.star && t.star === t.date) t.star = date;
+  t.date = date; t.time = time; if (date >= today()) t.orig = '';
+  return endTime;
+}
+function unplaceTodo(t){ if (t.ev) S.data.events = S.data.events.filter(x => x.id !== t.ev); delete t.ev; t.time = ''; }
+const rseg = (name, opts, val, req) => `<div class="rseg" role="radiogroup">${opts.map(([k, l]) => `<label class="r-${k}"><input type="radio" name="${name}" value="${k}" ${val === k ? 'checked' : ''} ${req ? 'required' : ''}><span>${l}</span></label>`).join('')}</div>`;
+const LEN_OPTS = [['15','15 min'],['30','30 min'],['45','45 min'],['60','1 hour'],['90','1½ hours'],['120','2 hours'],['180','3 hours']];
 
 function quickAdd(){
   return `<form class="row" data-form="quick-todo" style="margin-bottom:6px">
@@ -1997,9 +2168,9 @@ function pInsights(){
   const W = 560, H = 220, L = 54, B = 28, cw = (W - L - 10) / 6;
   const nice = v => v >= 100000 ? '₹' + (v/100000).toFixed(1) + 'L' : v >= 1000 ? '₹' + Math.round(v/1000) + 'K' : '₹' + v;
   const chart = has ? `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Money in and out for six months">
-    ${[0,.5,1].map(f => { const y = H - B - f*(H-B-14); return `<line x1="${L}" x2="${W-6}" y1="${y}" y2="${y}" stroke="#E5E9DD"/><text x="${L-8}" y="${y+4}" text-anchor="end">${nice(Math.round(max*f))}</text>`; }).join('')}
-    ${months.map((m, i) => { const x = L + i*cw + cw*.18; const bw = cw*.3; const h1 = inc[i]/max*(H-B-14), h2 = exp[i]/max*(H-B-14); return `<rect x="${x}" y="${H-B-h1}" width="${bw}" height="${h1}" rx="4" fill="#151515"/><rect x="${x+bw+4}" y="${H-B-h2}" width="${bw}" height="${h2}" rx="4" fill="#A9BE95"/><text x="${x+bw+2}" y="${H-8}" text-anchor="middle">${MON[Number(m.slice(5))-1].slice(0,3)}</text>`; }).join('')}
-  </svg><div class="row small" style="gap:14px;margin-top:6px"><span class="row" style="gap:6px"><i style="width:10px;height:10px;border-radius:3px;background:#151515;display:inline-block"></i>Money in</span><span class="row" style="gap:6px"><i style="width:10px;height:10px;border-radius:3px;background:#A9BE95;display:inline-block"></i>Money out</span></div>` : empty('il-chart','Charts appear as you add money','After a few weeks of entries you will see income, spending and the busiest hospitals here.');
+    ${[0,.5,1].map(f => { const y = H - B - f*(H-B-14); return `<line x1="${L}" x2="${W-6}" y1="${y}" y2="${y}" stroke="#ECE8DF"/><text x="${L-8}" y="${y+4}" text-anchor="end">${nice(Math.round(max*f))}</text>`; }).join('')}
+    ${months.map((m, i) => { const x = L + i*cw + cw*.18; const bw = cw*.3; const h1 = inc[i]/max*(H-B-14), h2 = exp[i]/max*(H-B-14); return `<rect x="${x}" y="${H-B-h1}" width="${bw}" height="${h1}" rx="4" fill="#1B3358"/><rect x="${x+bw+4}" y="${H-B-h2}" width="${bw}" height="${h2}" rx="4" fill="#9CC28A"/><text x="${x+bw+2}" y="${H-8}" text-anchor="middle">${MON[Number(m.slice(5))-1].slice(0,3)}</text>`; }).join('')}
+  </svg><div class="row small" style="gap:14px;margin-top:6px"><span class="row" style="gap:6px"><i style="width:10px;height:10px;border-radius:3px;background:#1B3358;display:inline-block"></i>Money in</span><span class="row" style="gap:6px"><i style="width:10px;height:10px;border-radius:3px;background:#9CC28A;display:inline-block"></i>Money out</span></div>` : empty('il-chart','Charts appear as you add money','After a few weeks of entries you will see income, spending and the busiest hospitals here.');
   const hs = D().hospitals.map(h => [h.name, sum(D().income.filter(i => i.hosp===h.id && i.status==='Paid')), D().events.filter(e => e.hosp===h.id).length]).filter(x => x[1] || x[2]);
   return `${header('Insights','How the practice is doing')}
     <div class="cols two"><div class="card"><h2 style="font-size:15px;margin-bottom:10px">Last 6 months</h2>${chart}</div>
@@ -2058,7 +2229,7 @@ function pSecurity0(){
     <div class="row between"><span>Ask for my pattern every time I open the app<div class="small muted">Off: this phone remembers you. ID documents still ask.</div></span><button class="toggle ${meta.askEvery?'on':''}" data-act="ask-every" aria-pressed="${!!meta.askEvery}" aria-label="Ask for my pattern every time"></button></div>
     <div class="field" ${meta.askEvery?'':'hidden'}><label for="al">Auto-lock after</label><select class="input" id="al" data-act="autolock">${[1,3,5,10].map(m => `<option value="${m}" ${s.autoLock===m?'selected':''}>${m} minute${m===1?'':'s'}</option>`).join('')}</select></div>
     <div class="row between"><span>Hide patient names</span><button class="toggle ${s.hideNames?'on':''}" data-act="names" aria-pressed="${s.hideNames}" aria-label="Hide patient names"></button></div>
-    <div class="card stack" style="padding:12px;border:1px solid #D2DAC4"><b style="font-weight:500">Names</b>
+    <div class="card stack" style="padding:12px;border:1px solid #E3DED3"><b style="font-weight:500">Names</b>
       <p class="small muted" style="margin:0">This phone belongs to <b>${esc(OWNER()==='me'?'the wife':'the husband')}</b>, ${esc(NAME[OWNER()])}. Here you are "Me".</p>
       <form class="stack" data-form="names2">${fld('nm-me',"Wife's name",`<input class="input" id="nm-me" name="me" maxlength="30" value="${esc(NAME.me.startsWith('Profile ')?'':NAME.me)}">`)}${fld('nm-husband',"Husband's name",`<input class="input" id="nm-husband" name="husband" maxlength="30" value="${esc(NAME.husband.startsWith('Profile ')?'':NAME.husband)}">`)}
       <div class="row wrap" style="gap:8px"><button class="btn sm" type="submit">Save names</button><button type="button" class="btn sm ghost" data-act="names-swap">Swap the two names</button></div></form>
@@ -2073,7 +2244,7 @@ function pSecurity0(){
 }
 
 function pMore(){
-  const items = [['plan','Plan tomorrow','il-clipboard','Top 3 and time blocks'],['todos','To-dos','il-clipboard','Your full list'],['docs','Documents','il-camera','Bills and IDs, locked'],['clinics','Clinics','il-hospital','Hospitals and folders'],['reports','Reports','il-chart','Weekly and monthly'],['security','Security','il-lock','Lock and privacy']];
+  const items = [['calendar','Month calendar','il-calendar','The whole month at a glance'],['todos','All to-dos','il-clipboard','Filters and finished ones'],['docs','Documents','il-camera','Bills and IDs, locked'],['reports','Reports','il-chart','Weekly and monthly'],['security','Security','il-lock','Lock and privacy']];
   return `${header('More')}<div class="menu-grid">${items.map(([p,l,i,s]) => `<button data-act="go" data-p="${p}">${il(i)}<b style="font-weight:600">${l}</b><span class="small muted">${s}</span></button>`).join('')}</div>
     <div class="card row" style="gap:12px">${il('il-family',90,72)}<div class="grow"><b style="font-weight:500">Whose entries to show</b><p class="small muted" style="margin:2px 0 8px">Me, ${esc(NM[OWNER()==='me'?'husband':'me'])} or Together. No extra pattern needed.</p><button class="btn sm" data-act="profiles">Change view</button></div></div>`;
 }
@@ -2269,7 +2440,7 @@ function eventSheet(prefill){
     <input type="hidden" name="kind" value="${kind}"><input type="hidden" name="allday" value="">
     <input type="hidden" name="ctype" value="">
     <div class="field"><label>What would you like to add?</label><div class="pills" id="ev-kinds" style="flex-wrap:wrap">${EV_KINDS.filter(([k]) => !editing || k !== 'task').map(([k,l]) => `<button type="button" class="pill ${k===kind?'on':''}" data-act="ev-kind" data-k="${k}">${l}</button>`).join('')}${evTypes().map(ctPill).join('')}<button type="button" class="pill" data-act="ct-new" style="border:1px dashed var(--ink);background:transparent">${ic('plus')} Add type</button></div>
-    <div class="card stack" id="ct-box" hidden style="padding:12px;margin-top:8px;border:1px solid #D2DAC4">
+    <div class="card stack" id="ct-box" hidden style="padding:12px;margin-top:8px;border:1px solid #E3DED3">
       <input type="hidden" id="ct-id" value="">
       <div class="field"><label for="ct-name" id="ct-h">New type name</label><input class="input" id="ct-name" maxlength="30" placeholder="For example: Kids school, Temple, Gym"></div>
       <div class="row between"><span class="small">Whole day by default</span><button type="button" class="toggle" id="ct-ad" data-act="ct-ad" aria-pressed="false" aria-label="Whole day by default"></button></div>
@@ -2295,6 +2466,9 @@ function eventSheet(prefill){
     <div data-f="amount" data-ctonly>${fld('ev-amount','Amount (₹)',`<input class="input" id="ev-amount" name="amount" inputmode="decimal" placeholder="For example: 500">`)}</div>
     <div data-f="notes" data-ctonly>${fld('ev-notes','Notes',`<textarea class="input" id="ev-notes" name="notes" rows="2" maxlength="300" style="height:auto;padding-top:10px"></textarea>`)}</div>
     <div data-f="repeat" data-show="event case op duty">${fld('ev-repeat','Repeat',sel('ev-repeat',[['','Does not repeat'],['weekly','Every week'],['monthly','Every month'],['yearly','Every year']]))}</div>
+    <div data-f="repeat" data-show="event case op duty" class="stack" style="gap:6px">${fld('ev-copy','Also copy to',sel('ev-copy',[['','No copies'],['1','Tomorrow'],['2','The next 2 days'],['3','The next 3 days'],['4','The next 4 days'],['5','The next 5 days'],['6','The next 6 days'],['7','The next 7 days']]))}
+      <div class="row wrap">${fld('ev-c1','Or on these dates <span class="muted">(optional)</span>','<input class="input" type="date" id="ev-c1" name="c1">')}<div class="field"><label for="ev-c2">&nbsp;</label><input class="input" type="date" id="ev-c2" name="c2" aria-label="Another date"></div><div class="field"><label for="ev-c3">&nbsp;</label><input class="input" type="date" id="ev-c3" name="c3" aria-label="One more date"></div></div>
+      <p class="small muted" style="margin:0">Each copy is its own entry, so you can change or remove one day without touching the others.</p></div>
     <div data-f="remind">${fld('ev-remind','Remind me',sel('ev-remind',[['','No reminder'],['15m','15 minutes before'],['1h','1 hour before'],['1d','The day before'],['morning','On the morning of the day']]))}</div>
     <button class="btn block" type="submit">Save</button></form>`);
   const f = document.querySelector('form[data-form=event]');
@@ -2423,7 +2597,7 @@ function pDocs(){
   const docs = D().docs;
   const note = `<div class="card row" style="gap:12px">${il('il-folder',70,56)}<div class="small muted grow">Photos stay locked on this device. ID documents go in their own folder. Bank papers are not kept here.</div></div>`;
   if (!f) {
-    const grid = `<div class="grid2">${DOC_FOLDERS.map(([k,l,sub]) => { const n = docs.filter(d => d.folder===k).length; return `<button class="folder" data-act="doc-folder" data-v="${k}">${k==='ids'?ic('lock'):ic('folder')}<b>${l}</b><span class="small muted">${n} saved · ${sub}</span></button>`; }).join('')}<button class="folder" data-act="doc-new" style="background:var(--ink);color:#fff">${ic('camera')}<b>Add a document</b><span class="small" style="color:#c9d1c2">Take a photo or pick one</span></button></div>`;
+    const grid = `<div class="grid2">${DOC_FOLDERS.map(([k,l,sub]) => { const n = docs.filter(d => d.folder===k).length; return `<button class="folder" data-act="doc-folder" data-v="${k}">${k==='ids'?ic('lock'):ic('folder')}<b>${l}</b><span class="small muted">${n} saved · ${sub}</span></button>`; }).join('')}<button class="folder" data-act="doc-new" style="background:var(--ink);color:#fff">${ic('camera')}<b>Add a document</b><span class="small" style="color:#E8EEF7">Take a photo or pick one</span></button></div>`;
     if (MODE === 'laptop') return `${header('Documents','Bills, warranties and ID papers, all locked')}<div class="cols two"><div class="stack">${grid}</div><div class="stack">${note}</div></div>`;
     return `${header('Documents')}${grid}${note}`;
   }
@@ -2522,13 +2696,13 @@ async function changeLock(type, secret){
 
 /* ================= render ================= */
 const PAGES_PHONE = ['today','calendar','todos','more'];
-const NAV_LAPTOP = [['Daily',[['today','Today','home'],['plan','Plan tomorrow','star'],['calendar','Calendar','cal'],['todos','To-dos','todo'],['clinics','Clinics','clinic'],['docs','Documents','folder']]],['Money',[['money','Money','money'],['insights','Insights','insight'],['reports','Reports','report'],['pharmacy','Pharmacy','pill']]],['Help',[['ask','Ask Claude','chat'],['security','Security','shield']]]];
+const NAV_LAPTOP = [['Daily',[['today','My day','home'],['clinics','Clinics','clinic'],['docs','Documents','folder']]],['Money',[['money','Money','money'],['insights','Insights','insight'],['reports','Reports','report'],['pharmacy','Pharmacy','pill']]],['Help',[['ask','Ask Claude','chat'],['security','Security','shield']]]];
 function render(){
   const root = document.getElementById('root');
   const keepFocus = document.activeElement && document.activeElement.id;
   const caret = keepFocus && document.activeElement.selectionStart;
   if (S.lock || !S.unlocked) { if (!S.lock) openLockQuiet(); root.innerHTML = lockScreen(); return; }
-  const pages = {today:pToday, plan:pPlan, calendar:pCalendar, todos:pTodos, clinics:pClinics, money:pMoney, reports:pReports, insights:pInsights, pharmacy:pPharmacy, ask:pAsk, security:pSecurity, more:pMore, docs:pDocs};
+  const pages = {today:pMyDay, plan:pPlan, calendar:pCalendar, todos:pTodos, clinics:pClinics, money:pMoney, reports:pReports, insights:pInsights, pharmacy:pPharmacy, ask:pAsk, security:pSecurity, more:pMore, docs:pDocs};
   let page = S.page;
   if (MODE === 'phone' && ['insights','pharmacy','ask'].includes(page)) page = 'more';
   if (MODE === 'laptop' && page === 'more') page = 'today';
@@ -2540,11 +2714,11 @@ function render(){
       <div class="grp">Capture</div><div class="row" style="gap:6px;padding:0 6px"><button class="btn sm grow" data-act="cap-mode" data-v="voice">${ic('mic')} Voice</button><button class="btn sm ghost grow" data-act="cap-mode" data-v="camera">${ic('camera')} Photo</button></div>
       <div style="flex:1"></div><div class="side-note">${ic('shield')}<span>Locked with a pattern. Data is encrypted on this computer.</span></div><button class="nav" data-act="lock-now">${ic('lock')}Lock</button></aside><main class="main">${content}</main></div>${sheetHtml}`;
   } else {
-    const active = ['clinics','todos','reports','security','docs'].includes(page) ? 'more' : page;
+    const active = ['calendar','plan','todos','reports','security','docs'].includes(page) ? 'more' : page;
     root.innerHTML = `<div class="app">${content}</div>
       <div class="tabbar"><nav aria-label="Main">
-        <button class="${active==='today'?'on':''}" data-act="go" data-p="today" aria-label="Today">${ic('home')}</button>
-        <button class="${active==='calendar'?'on':''}" data-act="go" data-p="calendar" aria-label="Calendar">${ic('cal')}</button>
+        <button class="${active==='today'?'on':''}" data-act="go" data-p="today" aria-label="My day">${ic('home')}</button>
+        <button class="${active==='clinics'?'on':''}" data-act="go" data-p="clinics" aria-label="Clinics">${ic('clinic')}</button>
         <button class="mic" data-act="voice" aria-label="Voice capture">${ic('mic')}</button>
         <button class="${active==='money'?'on':''}" data-act="go" data-p="money" aria-label="Money">${ic('money')}</button>
         <button class="${active==='more'?'on':''}" data-act="go" data-p="more" aria-label="More">${ic('menu')}</button>
@@ -2660,9 +2834,13 @@ document.addEventListener('click', async ev => {
     case 'event-edit': { const e0 = d.events.find(x => x.id === el.dataset.id); if (e0) eventSheet({id:e0.id, kind:e0.kind, title:e0.title, date:e0.date, time:e0.time, hosp:e0.hosp}); break; }
     case 'event-del': { const e0 = d.events.find(x => x.id === el.dataset.id); if (!e0) break; const pt = []; if (e0.todo) { const t = d.todos.find(x => x.id === e0.todo); if (t) { pt.push(['todos', t.id, {ev:t.ev, time:t.time}]); delete t.ev; t.time = ''; } } d.events = d.events.filter(x => x.id !== el.dataset.id); persist(); render(); undoable(e0.todo ? 'Removed from calendar. The task is still in your to-dos.' : e0.repeat ? 'Removed, with all its repeats' : 'Removed from calendar', [['events', e0]], pt); break; }
     case 'todo-toggle': { const t = d.todos.find(x => x.id === el.dataset.id); if (t) { t.done = !t.done; t.doneOn = t.done ? today() : null; const e = t.ev && d.events.find(x => x.id === t.ev); if (e) { e.title = (t.done ? '✓ ' : '') + t.title; e.done = t.done; } persist(); render(); if (t.done) toast(e ? 'Done. Ticked in the calendar too.' : 'Done'); } break; }
-    case 'todo-del': { const t = d.todos.find(x => x.id === el.dataset.id); if (!t) break; const rm = [['todos', t]]; const e1 = t.ev && d.events.find(x => x.id === t.ev); if (e1) { rm.push(['events', e1]); d.events = d.events.filter(x => x !== e1); } d.todos = d.todos.filter(x => x.id !== el.dataset.id); persist(); render(); undoable(e1 ? 'Deleted from to-dos and calendar' : 'Deleted', rm); break; }
+    case 'todo-del': { const t = d.todos.find(x => x.id === el.dataset.id); if (!t) break; const rm = [['todos', t]]; const e1 = t.ev && d.events.find(x => x.id === t.ev); if (e1) { rm.push(['events', e1]); d.events = d.events.filter(x => x !== e1); } d.todos = d.todos.filter(x => x.id !== el.dataset.id); S.sheet = null; persist(); render(); undoable(e1 ? 'Deleted from to-dos and calendar' : 'Deleted', rm); break; }
     case 'todo-edit': { const t = S.data.todos.find(x => x.id === el.dataset.id); if (t) sheet('Edit to-do', todoForm(t)); break; }
     case 'todo-move': moveSheet(el.dataset.id); break;
+    case 'td-add': sheet('Add to-do', todoForm(el.dataset.d ? {date:el.dataset.d, when:'day'} : {})); break;
+    case 'todo-unday': { const t = d.todos.find(x => x.id === el.dataset.id); if (t) { unplaceTodo(t); t.date = ''; t.orig = ''; persist(); closeSheet(); toast('Back in Anytime'); } break; }
+    case 'ev-at': eventSheet({date:el.dataset.d, time:el.dataset.t}); break;
+    case 'month-view': S.calView = 'month'; S.page = 'calendar'; S.sheet = null; render(); scrollTo(0,0); break;
     case 'move-undo': { const t = d.todos.find(x => x.id === el.dataset.id); if (t) { d.events = d.events.filter(x => x.id !== t.ev); delete t.ev; t.time = ''; persist(); closeSheet(); toast('Taken off the calendar. It is still in your to-dos.'); } break; }
     case 'todo-star': { const t = d.todos.find(x => x.id === el.dataset.id); if (!t) break; const day = S.page === 'plan' ? (S.planDay || addDays(today(), 1)) : (t.date && t.date > today() ? t.date : today());
       if (t.star === day) { t.star = ''; persist(); render(); break; }
@@ -2670,7 +2848,7 @@ document.addEventListener('click', async ev => {
       if (n >= 3) { toast('You already have 3 top tasks for that day. Remove a star first.'); break; }
       t.star = day; if (!t.date || t.date < day) { t.date = day; t.time = ''; } persist(); render(); toast('Added to Top 3'); break; }
     case 'plan-day': S.planDay = el.dataset.v; render(); break;
-    case 'go-plan': S.page = 'plan'; S.planDay = null; S.query = ''; S.sheet = null; render(); scrollTo(0,0); break;
+    case 'go-plan': S.page = 'today'; S.sel = addDays(today(), 1); S.query = ''; S.sheet = null; render(); scrollTo(0,0); break;
     case 'area-go': S.tf = Object.assign({status:'all', who:'all'}, S.tf || {}, {area: el.dataset.k || null, hosp: null}); S.tf.status = S.tf.status === 'done' ? 'all' : S.tf.status; S.page = 'todos'; S.sheet = null; render(); scrollTo(0,0); break;
     case 'tf': { const F = S.tf = S.tf || {status:'today', area:null, hosp:null, who:'all'}, k = el.dataset.k, val = el.dataset.v || null;
       if (k === 'area') { F.area = F.area === val ? null : val; F.hosp = null; } else if (k === 'hosp') F.hosp = F.hosp === val ? null : val; else F[k] = val || (k === 'who' ? 'all' : 'today'); render(); break; }
@@ -2730,19 +2908,24 @@ document.addEventListener('submit', ev => {
   const d = S.data, name = f.dataset.form;
   if (name === 'quick-todo') { if (!v('title')) { eventSheet({kind:'task', date:today()}); return; } d.todos.push({id:uid('td'), title:v('title'), date:today(), ...todoArea(v('title'), S.areaFilter), from:MODE==='phone'?'Phone':'Laptop', done:false}); persist(); render(); toast('To-do added'); }
   else if (name === 'todo') {
+    const when = v('when') || (v('date') ? 'day' : 'any'), date = when === 'any' ? '' : (v('date') || today()), time = when === 'time' ? v('time') : '';
+    if (when === 'time' && !time) { toast('Pick a start time'); return; }
+    const pri = v('pri') || 'M', len = Number(v('len')) || 30;
     const id0 = v('id'), t0 = id0 && d.todos.find(x => x.id === id0);
-    if (t0) { Object.assign(t0, {title:v('title'), date:v('date')||'', owner:v('owner')||t0.owner, hosp:v('hosp')}); t0.area = v('hosp') ? hospArea(v('hosp')) : v('area'); if (t0.date && t0.orig && t0.date > today()) t0.orig = ''; const e = t0.ev && d.events.find(x => x.id === t0.ev); if (e) { e.title = (t0.done ? '✓ ' : '') + t0.title; e.owner = t0.owner; e.hosp = t0.hosp || ''; } persist(); closeSheet(); toast('Saved'); return; }
-    const a = todoArea(v('title'), v('area'), v('hosp')); d.todos.push({id:uid('td'), title:v('title'), date:v('date')||'', ...a, owner:v('owner')||OWNER(), from:MODE==='phone'?'Phone':'Laptop', done:false}); persist(); render(); toast('To-do added' + (!v('area') && !v('hosp') ? (a.area ? ' under ' + areaLabel(a) : '. It is in Unsorted.') : '')); }
+    const done = t => { if (time) placeTodo(t, date, time, len); else { if (t.ev) unplaceTodo(t); if (t.star && t.star === t.date && date) t.star = date; t.date = date; t.time = ''; if (!date || date >= today()) t.orig = ''; } if (date) S.sel = date; };
+    if (t0) { Object.assign(t0, {title:v('title'), pri, owner:v('owner')||t0.owner, hosp:v('hosp')}); t0.area = v('hosp') ? hospArea(v('hosp')) : (v('area') || t0.area || ''); done(t0); const e = t0.ev && d.events.find(x => x.id === t0.ev); if (e) { e.title = (t0.done ? '✓ ' : '') + t0.title; e.owner = t0.owner; e.hosp = t0.hosp || ''; } persist(); closeSheet(); toast('Saved'); return; }
+    const a = todoArea(v('title'), v('area'), v('hosp')), t = {id:uid('td'), title:v('title'), date:'', ...a, pri, owner:v('owner')||OWNER(), from:MODE==='phone'?'Phone':'Laptop', done:false};
+    d.todos.push(t); done(t); persist(); closeSheet();
+    toast((date ? 'Added for ' + (date === today() ? 'today' : fmtDay(date)) + (time ? ', ' + fmt12(time) : '') : 'Added to Anytime') + (!v('area') && !v('hosp') ? (a.area ? ' · ' + areaLabel(a) : '') : '')); }
   else if (name === 'plan-add') { if (!v('title')) return; const day = S.planDay || addDays(today(), 1); d.todos.push({id:uid('td'), title:v('title'), date:day, ...guessArea(v('title')), owner:S.profile === 'together' ? OWNER() : S.profile, from:MODE==='phone'?'Phone':'Laptop', done:false}); persist(); render(); toast('Added for ' + (day === today() ? 'today' : 'tomorrow')); }
   else if (name === 'move') {
     const t = d.todos.find(x => x.id === v('id')); if (!t) return;
-    const date = v('date'), time = v('time'), len = Number(v('len')) || 30; if (!date || !time) { toast('Pick a day and a start time'); return; }
-    const endTime = fromM(Math.min(toM(time) + len, 23 * 60 + 59));
-    let e = t.ev && d.events.find(x => x.id === t.ev);
-    if (!e) { e = {id:uid('ev'), kind:'event', type:'Task', allDay:false, todo:t.id, remind:'', place:'', patient:'', notes:'From to-dos'}; d.events.push(e); t.ev = e.id; }
-    Object.assign(e, {title:(t.done ? '✓ ' : '') + t.title, date, time, endDate:date, endTime, owner:t.owner || OWNER(), hosp:t.hosp || ''});
-    if (t.star && t.star === t.date) t.star = date; t.date = date; t.time = time; if (date >= today()) t.orig = '';
-    persist(); closeSheet(); toast('In your calendar: ' + (date === today() ? 'today' : fmtDay(date)) + ', ' + fmt12(time) + '–' + fmt12(endTime));
+    const dp = v('dpick'), date = dp === 'pick' || !dp ? v('date') : dp; if (!date) { toast('Pick a day'); return; }
+    t.pri = v('pri') || priOf(t);
+    const nice = date === today() ? 'today' : date === addDays(today(), 1) ? 'tomorrow' : fmtDay(date);
+    if (v('mt') === 'time') { if (!v('time')) { toast('Pick a start time'); return; } const end = placeTodo(t, date, v('time'), Number(v('len')) || 30); toast('In your calendar: ' + nice + ', ' + fmt12(v('time')) + '–' + fmt12(end)); }
+    else { if (t.ev) unplaceTodo(t); if (t.star && t.star === t.date) t.star = date; t.date = date; t.time = ''; if (date >= today()) t.orig = ''; toast('Moved to ' + nice); }
+    S.sel = date; persist(); closeSheet();
   }
   else if (name === 'event') {
     const kind = v('kind') || 'event', date = v('date');
@@ -2768,10 +2951,14 @@ document.addEventListener('submit', ev => {
     const type = {case:'Case', op:'OP clinic', duty:'Duty', event:evName}[kind];
     const obj = {kind, title, date, time, endDate, endTime, allDay, type, owner:v('owner'), hosp:atHosp?resolveHosp(v('hosp'), v('newhosp')):'', place:kind==='event'?v('place'):'', patient:kind==='case'?v('patient'):'', fee:kind==='case'?(Number(String(v('fee')).replace(/[^\d.]/g,''))||0):0, remind:v('remind'), ctype:ctT?ctT.id:'', person:ctT?v('person'):'', amount:ctT?(Number(v('amount'))||0):0, notes:ctT?v('notes'):'', repeat:v('repeat')};
     if (v('remind')) askNotify();
+    const offs = new Set(); for (let k = 1; k <= (Number(v('copy')) || 0); k++) offs.add(k);
+    ['c1','c2','c3'].forEach(k => { const x = v(k); if (x && x !== date) offs.add(Math.round((parseD(x) - parseD(date)) / 864e5)); });
+    const copies = [...offs].map(k => Object.assign({}, obj, {id:uid('ev'), date:addDays(date, k), endDate:obj.endDate ? addDays(obj.endDate, k) : '', repeat:''}));
+    const cMsg = copies.length ? ` and copied to ${copies.length} more day${copies.length === 1 ? '' : 's'}` : '';
     const old = editId && d.events.find(x => x.id === editId);
-    if (old) { Object.assign(old, obj); S.sel = date; persist(); closeSheet(); toast('Changes saved'); return; }
-    d.events.push(Object.assign({id:uid('ev')}, obj));
-    S.sel = date; persist(); closeSheet(); const ow = v('owner'); toast(S.profile !== 'together' && ow !== S.profile && ow !== 'both' ? 'Added. It shows under ' + (PROFILES[ow]||PROFILES.together).label + ' and Together.' : 'Added to calendar');
+    if (old) { Object.assign(old, obj); d.events.push(...copies); S.sel = date; persist(); closeSheet(); toast('Changes saved' + cMsg); return; }
+    d.events.push(Object.assign({id:uid('ev')}, obj), ...copies);
+    S.sel = date; persist(); closeSheet(); const ow = v('owner'); toast(S.profile !== 'together' && ow !== S.profile && ow !== 'both' ? 'Added. It shows under ' + (PROFILES[ow]||PROFILES.together).label + ' and Together.' : 'Added to calendar' + cMsg);
   }
   else if (name === 'voice') {
     const text = v('text'); let as = ev.submitter ? ev.submitter.value : 'auto'; if (!text) return;
