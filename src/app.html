@@ -11,9 +11,9 @@
 /* Layout: sage ground, white rounded cards, black pill buttons. Phone = one column + bottom bar. Laptop = sidebar + multi-column grid. */
 :root{
   --bg:#FFFFFF; --bg2:#F3EBDD; --card:#FFFFFF; --ink:#1B3358; --muted:#6B6F76; --line:#ECE8DF;
-  --sage:#9CC28A; --sage-d:#4F8A3C; --sage-l:#F2EFE8; --peach:#F3EBDD; --butter:#E9C46A;
-  --leaf:#4F8A3C; --leaf-d:#3C6E2D; --fen:#C9962A; --fen-d:#8F6A14; --beige:#F3EBDD;
-  --ok:#4F8A3C; --warn:#A87A1C; --bad:#BE5038; --soft-ok:#E6F0DE; --soft-warn:#FBF0D6; --soft-bad:#F8E1DA;
+  --sage:#5E9A4B; --sage-d:#2E6B2A; --sage-l:#F2EFE8; --peach:#F3EBDD; --butter:#E9C46A;
+  --leaf:#2E6B2A; --leaf-d:#1F4F1C; --fen:#C9962A; --fen-d:#8F6A14; --beige:#F3EBDD;
+  --ok:#2E6B2A; --warn:#A87A1C; --bad:#BE5038; --soft-ok:#D8E9CE; --soft-warn:#FBF0D6; --soft-bad:#F8E1DA;
   --font:'Outfit',ui-sans-serif,system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
   --r:18px; --r-s:12px;
   color-scheme:light;
@@ -322,7 +322,7 @@ body.laptop .wg-d{flex-direction:row;justify-content:center;gap:5px;font-size:13
 body:not(.laptop) .wg-ev{font-size:9.5px;padding:2px 2px 2px 5px;word-break:break-word;hyphens:auto}
 .wg-ev span{font-size:10.5px;opacity:.75}
 .k-case{background:#E3E8F0;box-shadow:inset 3px 0 0 var(--ink)}
-.k-op{background:#E6F0DE;box-shadow:inset 3px 0 0 var(--leaf)}
+.k-op{background:#D8E9CE;box-shadow:inset 3px 0 0 var(--leaf)}
 .k-duty{background:#D9E0EC;box-shadow:inset 3px 0 0 #0F213D}
 .k-task{background:#FFF6E0;box-shadow:inset 3px 0 0 var(--fen)}
 .k-oth{background:#F8EDD2;box-shadow:inset 3px 0 0 var(--fen)}
@@ -330,7 +330,7 @@ body:not(.laptop) .wg-ev{font-size:9.5px;padding:2px 2px 2px 5px;word-break:brea
 .ptag{font-size:11px;padding:2px 8px;border-radius:999px;border:1px solid var(--line);white-space:nowrap;flex:none}
 .ptag.H{background:var(--ink);color:#fff;border-color:var(--ink)}
 .ptag.M{background:#F8EDD2;color:#6E5210;border-color:#E2C47E}
-.ptag.L{background:#E6F0DE;color:var(--leaf-d);border-color:#BFD6B2}
+.ptag.L{background:#D8E9CE;color:var(--leaf-d);border-color:#7FAE6C}
 .pgrp{font-size:11px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--fen-d);margin:10px 0 0}
 .mvbtn{font-size:12.5px;font-weight:600;color:var(--leaf-d);white-space:nowrap;padding:6px 2px;flex:none}
 .md-acts{display:flex;flex-direction:column;gap:8px}
@@ -338,7 +338,7 @@ body:not(.laptop) .wg-ev{font-size:9.5px;padding:2px 2px 2px 5px;word-break:brea
 .md-acts .act .ai{width:34px;height:34px;border-radius:10px;background:var(--beige);display:grid;place-items:center;flex:none}
 .md-acts .act svg{width:18px;height:18px}
 .act-sub{display:flex;gap:8px;flex-wrap:wrap;padding-left:46px}
-.act-sub button{display:inline-flex;gap:6px;align-items:center;border:1px solid var(--leaf);color:var(--leaf-d);background:#F3F8EF;border-radius:10px;padding:8px 12px;font-size:13.5px;font-weight:500}
+.act-sub button{display:inline-flex;gap:6px;align-items:center;border:1px solid var(--leaf);color:var(--leaf-d);background:#E9F3E3;border-radius:10px;padding:8px 12px;font-size:13.5px;font-weight:500}
 .act-sub button svg{width:16px;height:16px}
 .rseg{display:flex;flex-wrap:wrap;gap:6px}
 .rseg label{position:relative;display:inline-flex;margin:0}
@@ -357,17 +357,57 @@ form:has(input[name=mt][value=time]:not(:checked)) .mv-time{display:none}
 body:not(.laptop) .item > .ptag.rt{display:none}
 body:not(.laptop) .ptag.inl{display:inline-block;margin-right:6px;font-size:10.5px;padding:1px 7px}
 body:not(.laptop) .md-sec .item .iconbtn{width:28px!important;height:28px!important}
+/* ===== More leaf green and fenugreek accents (v26) ===== */
+.pill.on{background:var(--leaf);color:#fff}
+.fchip.on{background:var(--leaf);color:#fff;border-color:var(--leaf)}
+.seg button.on{background:var(--leaf);color:#fff}
+.seg button.on .ini{background:#fff;color:var(--leaf-d)}
+.toggle.on{background:var(--leaf)}
+.check.done{background:var(--leaf);border-color:var(--leaf)}
+.check{border-color:var(--leaf-d)}
+.bar>i{background:var(--leaf)}
+.link{color:var(--leaf-d)}
+.sec-h h2,.panel .ph h2{color:var(--ink)}
+.sec-h h2::before{content:"";display:inline-block;width:4px;height:14px;border-radius:2px;background:var(--fen);margin-right:8px;vertical-align:-1px}
+body.laptop .eyebrow,.sub-h,body.laptop .side .grp{color:var(--fen-d)}
+.panel{border-top:3px solid var(--leaf)}
+.kpi{border-top:3px solid var(--fen)}
+.kpi .k{color:var(--fen-d)}
+.md-card{border-top:3px solid var(--leaf)}
+.md-card.any{border-top-color:var(--fen)}
+.md-sec{border-color:var(--leaf)}
+.md-sec h2,.lp-top h1,.top h1{color:var(--ink)}
+.lp-top h1::after,.top h1::after{content:"";display:block;width:44px;height:3px;border-radius:2px;background:var(--fen);margin-top:6px}
+.wg-d.on{background:var(--leaf)}
+.wg-d.today:not(.on) b{background:var(--fen);color:#fff;border-radius:999px;padding:1px 6px}
+.wg-c.on{background:#EEF6E9}
+.md-nav button{border-color:#9DBF8E;color:var(--leaf-d)}
+.md-acts .act .ai{background:#D8E9CE;color:var(--leaf-d)}
+.md-acts .act[data-act=xp-start] .ai{background:#F8EDD2;color:var(--fen-d)}
+.md-acts .act:hover{border-color:var(--leaf)}
+body.laptop .side button.nav.on{background:var(--leaf);color:#fff}
+body.laptop .side button.nav:hover{background:#E9F3E3}
+.tabbar button.on{color:#8FC57A}
+.tabbar button.on::after{background:var(--fen)}
+.tabbar .mic{background:var(--fen);color:#fff}
+.avatar .lk{background:var(--fen)}
+.chip.dark{background:var(--leaf)}
+.btn.ghost{border-color:#9DBF8E;color:var(--leaf-d)}
+.mcell.today{outline-color:var(--fen)}
+.mcell.on{background:var(--leaf)}
+.day.on{background:var(--leaf);color:#fff}
+.slot .tm.now{background:var(--fen)}
 </style>
 
 <!-- Original illustrations: small, friendly, sage/black/peach -->
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
 <defs>
 <symbol id="il-doctor" viewBox="0 0 150 120">
-  <ellipse cx="75" cy="112" rx="52" ry="6" fill="#DCE9D3"/>
+  <ellipse cx="75" cy="112" rx="52" ry="6" fill="#B9D6AA"/>
   <path d="M38 112c2-26 16-40 37-40s35 14 37 40z" fill="#fff" stroke="#1B3358" stroke-width="2.2"/>
-  <path d="M68 74l7 14 7-14" fill="#9CC28A" stroke="#1B3358" stroke-width="2"/>
+  <path d="M68 74l7 14 7-14" fill="#5E9A4B" stroke="#1B3358" stroke-width="2"/>
   <path d="M58 80c-4 10-4 18 2 22 5 3 11 0 11-6" fill="none" stroke="#1B3358" stroke-width="2.2" stroke-linecap="round"/>
-  <circle cx="71" cy="96" r="4" fill="#9CC28A" stroke="#1B3358" stroke-width="2"/>
+  <circle cx="71" cy="96" r="4" fill="#5E9A4B" stroke="#1B3358" stroke-width="2"/>
   <circle cx="75" cy="46" r="24" fill="#F3EBDD" stroke="#1B3358" stroke-width="2.2"/>
   <path d="M51 46c-1-17 10-28 24-28s26 10 24 28c-6-9-14-13-24-13s-18 4-24 13z" fill="#1B3358"/>
   <circle cx="75" cy="15" r="9" fill="#1B3358"/>
@@ -375,35 +415,35 @@ body:not(.laptop) .md-sec .item .iconbtn{width:28px!important;height:28px!import
   <path d="M69 57c4 4 8 4 12 0" fill="none" stroke="#1B3358" stroke-width="2.2" stroke-linecap="round"/>
   <circle cx="61" cy="56" r="3.5" fill="#D9A441" opacity=".7"/><circle cx="89" cy="56" r="3.5" fill="#D9A441" opacity=".7"/>
   <path d="M118 28l3 7 7 3-7 3-3 7-3-7-7-3 7-3z" fill="#E9C46A" stroke="#1B3358" stroke-width="1.6"/>
-  <path d="M26 48l2 4 4 2-4 2-2 4-2-4-4-2 4-2z" fill="#9CC28A"/>
+  <path d="M26 48l2 4 4 2-4 2-2 4-2-4-4-2 4-2z" fill="#5E9A4B"/>
 </symbol>
 <symbol id="il-plant" viewBox="0 0 120 96">
-  <ellipse cx="60" cy="90" rx="34" ry="5" fill="#DCE9D3"/>
+  <ellipse cx="60" cy="90" rx="34" ry="5" fill="#B9D6AA"/>
   <path d="M40 60h40l-5 28H45z" fill="#1B3358"/>
   <path d="M60 60V30" stroke="#1B3358" stroke-width="2.2"/>
-  <path d="M60 42c-14 0-22-8-22-20 12 0 22 8 22 20z" fill="#9CC28A" stroke="#1B3358" stroke-width="2"/>
-  <path d="M60 34c12 0 20-8 20-20-12 0-20 8-20 20z" fill="#4F8A3C" stroke="#1B3358" stroke-width="2"/>
-  <path d="M60 52c10 0 17-5 18-14-10 0-17 5-18 14z" fill="#9CC28A" stroke="#1B3358" stroke-width="2"/>
+  <path d="M60 42c-14 0-22-8-22-20 12 0 22 8 22 20z" fill="#5E9A4B" stroke="#1B3358" stroke-width="2"/>
+  <path d="M60 34c12 0 20-8 20-20-12 0-20 8-20 20z" fill="#2E6B2A" stroke="#1B3358" stroke-width="2"/>
+  <path d="M60 52c10 0 17-5 18-14-10 0-17 5-18 14z" fill="#5E9A4B" stroke="#1B3358" stroke-width="2"/>
   <circle cx="54" cy="73" r="1.8" fill="#fff"/><circle cx="66" cy="73" r="1.8" fill="#fff"/>
   <path d="M56 79c2.5 2 5.5 2 8 0" stroke="#fff" stroke-width="1.8" fill="none" stroke-linecap="round"/>
   <path d="M96 22l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" fill="#E9C46A" stroke="#1B3358" stroke-width="1.4"/>
 </symbol>
 <symbol id="il-calendar" viewBox="0 0 120 96">
-  <ellipse cx="60" cy="90" rx="38" ry="5" fill="#DCE9D3"/>
+  <ellipse cx="60" cy="90" rx="38" ry="5" fill="#B9D6AA"/>
   <rect x="24" y="18" width="72" height="66" rx="12" fill="#fff" stroke="#1B3358" stroke-width="2.2"/>
   <path d="M24 30a12 12 0 0 1 12-12h48a12 12 0 0 1 12 12v8H24z" fill="#1B3358"/>
-  <rect x="40" y="10" width="6" height="16" rx="3" fill="#9CC28A" stroke="#1B3358" stroke-width="2"/>
-  <rect x="74" y="10" width="6" height="16" rx="3" fill="#9CC28A" stroke="#1B3358" stroke-width="2"/>
+  <rect x="40" y="10" width="6" height="16" rx="3" fill="#5E9A4B" stroke="#1B3358" stroke-width="2"/>
+  <rect x="74" y="10" width="6" height="16" rx="3" fill="#5E9A4B" stroke="#1B3358" stroke-width="2"/>
   <circle cx="50" cy="56" r="2.6" fill="#1B3358"/><circle cx="70" cy="56" r="2.6" fill="#1B3358"/>
   <path d="M53 66c4 4 10 4 14 0" stroke="#1B3358" stroke-width="2.2" fill="none" stroke-linecap="round"/>
   <circle cx="44" cy="64" r="3.4" fill="#F3EBDD"/><circle cx="76" cy="64" r="3.4" fill="#F3EBDD"/>
   <path d="M104 40l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" fill="#E9C46A" stroke="#1B3358" stroke-width="1.4"/>
 </symbol>
 <symbol id="il-piggy" viewBox="0 0 120 96">
-  <ellipse cx="60" cy="90" rx="38" ry="5" fill="#DCE9D3"/>
+  <ellipse cx="60" cy="90" rx="38" ry="5" fill="#B9D6AA"/>
   <circle cx="62" cy="14" r="9" fill="#E9C46A" stroke="#1B3358" stroke-width="2"/><path d="M62 10v8" stroke="#1B3358" stroke-width="2"/>
-  <ellipse cx="58" cy="56" rx="34" ry="26" fill="#9CC28A" stroke="#1B3358" stroke-width="2.2"/>
-  <path d="M40 34l-4-10 12 6" fill="#9CC28A" stroke="#1B3358" stroke-width="2.2" stroke-linejoin="round"/>
+  <ellipse cx="58" cy="56" rx="34" ry="26" fill="#5E9A4B" stroke="#1B3358" stroke-width="2.2"/>
+  <path d="M40 34l-4-10 12 6" fill="#5E9A4B" stroke="#1B3358" stroke-width="2.2" stroke-linejoin="round"/>
   <rect x="86" y="48" width="12" height="14" rx="6" fill="#F3EBDD" stroke="#1B3358" stroke-width="2"/>
   <circle cx="90" cy="55" r="1.3" fill="#1B3358"/><circle cx="94" cy="55" r="1.3" fill="#1B3358"/>
   <circle cx="74" cy="48" r="2.6" fill="#1B3358"/>
@@ -412,63 +452,63 @@ body:not(.laptop) .md-sec .item .iconbtn{width:28px!important;height:28px!import
   <path d="M24 56c-6 0-8-6-4-8" stroke="#1B3358" stroke-width="2" fill="none" stroke-linecap="round"/>
 </symbol>
 <symbol id="il-clipboard" viewBox="0 0 120 96">
-  <ellipse cx="60" cy="90" rx="34" ry="5" fill="#DCE9D3"/>
+  <ellipse cx="60" cy="90" rx="34" ry="5" fill="#B9D6AA"/>
   <rect x="30" y="14" width="60" height="72" rx="10" fill="#fff" stroke="#1B3358" stroke-width="2.2"/>
   <rect x="46" y="8" width="28" height="14" rx="6" fill="#1B3358"/>
-  <path d="M42 40l5 5 9-9M42 60l5 5 9-9" stroke="#4F8A3C" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M42 40l5 5 9-9M42 60l5 5 9-9" stroke="#2E6B2A" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
   <path d="M62 42h16M62 62h12" stroke="#1B3358" stroke-width="2.2" stroke-linecap="round"/>
   <path d="M96 30c0-5 7-5 7 0 0-5 7-5 7 0 0 6-7 10-7 10s-7-4-7-10z" fill="#F3EBDD" stroke="#1B3358" stroke-width="1.8"/>
 </symbol>
 <symbol id="il-mic" viewBox="0 0 120 96">
-  <ellipse cx="60" cy="90" rx="30" ry="5" fill="#DCE9D3"/>
-  <rect x="44" y="10" width="32" height="50" rx="16" fill="#9CC28A" stroke="#1B3358" stroke-width="2.2"/>
+  <ellipse cx="60" cy="90" rx="30" ry="5" fill="#B9D6AA"/>
+  <rect x="44" y="10" width="32" height="50" rx="16" fill="#5E9A4B" stroke="#1B3358" stroke-width="2.2"/>
   <circle cx="54" cy="32" r="2.4" fill="#1B3358"/><circle cx="66" cy="32" r="2.4" fill="#1B3358"/>
   <path d="M55 41c3 3 7 3 10 0" stroke="#1B3358" stroke-width="2" fill="none" stroke-linecap="round"/>
   <path d="M36 46c0 14 11 24 24 24s24-10 24-24M60 70v14M48 86h24" stroke="#1B3358" stroke-width="2.4" fill="none" stroke-linecap="round"/>
-  <path d="M22 30c-4 6-4 14 0 20M14 24c-7 10-7 22 0 32M98 30c4 6 4 14 0 20M106 24c7 10 7 22 0 32" stroke="#4F8A3C" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+  <path d="M22 30c-4 6-4 14 0 20M14 24c-7 10-7 22 0 32M98 30c4 6 4 14 0 20M106 24c7 10 7 22 0 32" stroke="#2E6B2A" stroke-width="2.4" fill="none" stroke-linecap="round"/>
 </symbol>
 <symbol id="il-lock" viewBox="0 0 150 120">
-  <ellipse cx="75" cy="112" rx="44" ry="6" fill="#DCE9D3"/>
+  <ellipse cx="75" cy="112" rx="44" ry="6" fill="#B9D6AA"/>
   <path d="M52 52V38a23 23 0 0 1 46 0v14" fill="none" stroke="#1B3358" stroke-width="7" stroke-linecap="round"/>
-  <rect x="38" y="50" width="74" height="56" rx="16" fill="#9CC28A" stroke="#1B3358" stroke-width="2.4"/>
+  <rect x="38" y="50" width="74" height="56" rx="16" fill="#5E9A4B" stroke="#1B3358" stroke-width="2.4"/>
   <circle cx="64" cy="74" r="3" fill="#1B3358"/><circle cx="86" cy="74" r="3" fill="#1B3358"/>
   <path d="M68 85c4 4 10 4 14 0" stroke="#1B3358" stroke-width="2.4" fill="none" stroke-linecap="round"/>
   <circle cx="57" cy="83" r="4" fill="#F3EBDD"/><circle cx="93" cy="83" r="4" fill="#F3EBDD"/>
   <path d="M122 36l3 7 7 3-7 3-3 7-3-7-7-3 7-3z" fill="#E9C46A" stroke="#1B3358" stroke-width="1.6"/>
-  <path d="M24 60l2 4 4 2-4 2-2 4-2-4-4-2 4-2z" fill="#4F8A3C"/>
+  <path d="M24 60l2 4 4 2-4 2-2 4-2-4-4-2 4-2z" fill="#2E6B2A"/>
 </symbol>
 <symbol id="il-hospital" viewBox="0 0 120 96">
-  <ellipse cx="60" cy="90" rx="44" ry="5" fill="#DCE9D3"/>
+  <ellipse cx="60" cy="90" rx="44" ry="5" fill="#B9D6AA"/>
   <circle cx="96" cy="20" r="10" fill="#E9C46A" stroke="#1B3358" stroke-width="1.8"/>
   <rect x="26" y="30" width="62" height="56" rx="8" fill="#fff" stroke="#1B3358" stroke-width="2.2"/>
   <rect x="48" y="40" width="18" height="18" rx="4" fill="#1B3358"/>
   <path d="M57 43v12M51 49h12" stroke="#fff" stroke-width="3" stroke-linecap="round"/>
-  <rect x="34" y="64" width="10" height="10" rx="2" fill="#9CC28A"/><rect x="70" y="64" width="10" height="10" rx="2" fill="#9CC28A"/>
-  <path d="M50 86V70h14v16" fill="#4F8A3C" stroke="#1B3358" stroke-width="2"/>
-  <path d="M14 86c0-10 6-16 12-16" stroke="#4F8A3C" stroke-width="2.4" fill="none" stroke-linecap="round"/><circle cx="16" cy="68" r="7" fill="#9CC28A" stroke="#1B3358" stroke-width="1.8"/>
+  <rect x="34" y="64" width="10" height="10" rx="2" fill="#5E9A4B"/><rect x="70" y="64" width="10" height="10" rx="2" fill="#5E9A4B"/>
+  <path d="M50 86V70h14v16" fill="#2E6B2A" stroke="#1B3358" stroke-width="2"/>
+  <path d="M14 86c0-10 6-16 12-16" stroke="#2E6B2A" stroke-width="2.4" fill="none" stroke-linecap="round"/><circle cx="16" cy="68" r="7" fill="#5E9A4B" stroke="#1B3358" stroke-width="1.8"/>
 </symbol>
 <symbol id="il-chart" viewBox="0 0 120 96">
-  <ellipse cx="60" cy="90" rx="40" ry="5" fill="#DCE9D3"/>
-  <rect x="26" y="56" width="16" height="30" rx="5" fill="#9CC28A" stroke="#1B3358" stroke-width="2"/>
+  <ellipse cx="60" cy="90" rx="40" ry="5" fill="#B9D6AA"/>
+  <rect x="26" y="56" width="16" height="30" rx="5" fill="#5E9A4B" stroke="#1B3358" stroke-width="2"/>
   <rect x="52" y="38" width="16" height="48" rx="5" fill="#1B3358"/>
-  <rect x="78" y="22" width="16" height="64" rx="5" fill="#4F8A3C" stroke="#1B3358" stroke-width="2"/>
+  <rect x="78" y="22" width="16" height="64" rx="5" fill="#2E6B2A" stroke="#1B3358" stroke-width="2"/>
   <path d="M86 4l3 6 6 3-6 3-3 6-3-6-6-3 6-3z" fill="#E9C46A" stroke="#1B3358" stroke-width="1.5"/>
   <circle cx="60" cy="52" r="1.8" fill="#fff"/>
 </symbol>
 <symbol id="il-pills" viewBox="0 0 120 96">
-  <ellipse cx="60" cy="90" rx="38" ry="5" fill="#DCE9D3"/>
+  <ellipse cx="60" cy="90" rx="38" ry="5" fill="#B9D6AA"/>
   <rect x="30" y="30" width="40" height="56" rx="10" fill="#fff" stroke="#1B3358" stroke-width="2.2"/>
   <rect x="28" y="20" width="44" height="14" rx="5" fill="#1B3358"/>
-  <rect x="38" y="48" width="24" height="20" rx="4" fill="#9CC28A"/>
+  <rect x="38" y="48" width="24" height="20" rx="4" fill="#5E9A4B"/>
   <path d="M50 52v12M44 58h12" stroke="#1B3358" stroke-width="2.4" stroke-linecap="round"/>
   <g transform="rotate(-35 92 66)"><rect x="78" y="58" width="30" height="15" rx="7.5" fill="#F3EBDD" stroke="#1B3358" stroke-width="2"/><path d="M93 58v15" stroke="#1B3358" stroke-width="2"/></g>
   <circle cx="98" cy="30" r="5" fill="#E9C46A" stroke="#1B3358" stroke-width="1.6"/>
 </symbol>
 <symbol id="il-chat" viewBox="0 0 120 96">
-  <ellipse cx="60" cy="90" rx="38" ry="5" fill="#DCE9D3"/>
+  <ellipse cx="60" cy="90" rx="38" ry="5" fill="#B9D6AA"/>
   <path d="M18 22h56a10 10 0 0 1 10 10v22a10 10 0 0 1-10 10H40l-14 12V64h-8a10 10 0 0 1-10-10V32a10 10 0 0 1 10-10z" fill="#fff" stroke="#1B3358" stroke-width="2.2"/>
   <circle cx="32" cy="43" r="3" fill="#1B3358"/><circle cx="46" cy="43" r="3" fill="#1B3358"/><circle cx="60" cy="43" r="3" fill="#1B3358"/>
-  <path d="M74 50h28a8 8 0 0 1 8 8v14a8 8 0 0 1-8 8h-4v10l-12-10H74a8 8 0 0 1-8-8V58a8 8 0 0 1 8-8z" fill="#9CC28A" stroke="#1B3358" stroke-width="2.2"/>
+  <path d="M74 50h28a8 8 0 0 1 8 8v14a8 8 0 0 1-8 8h-4v10l-12-10H74a8 8 0 0 1-8-8V58a8 8 0 0 1 8-8z" fill="#5E9A4B" stroke="#1B3358" stroke-width="2.2"/>
   <path d="M100 8l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" fill="#E9C46A" stroke="#1B3358" stroke-width="1.4"/>
 </symbol>
 <symbol id="il-sun" viewBox="0 0 120 96">
@@ -478,14 +518,14 @@ body:not(.laptop) .md-sec .item .iconbtn{width:28px!important;height:28px!import
   <path d="M54 55c3.5 3 8.5 3 12 0" stroke="#1B3358" stroke-width="2.2" fill="none" stroke-linecap="round"/>
 </symbol>
 <symbol id="il-folder" viewBox="0 0 120 96">
-  <ellipse cx="60" cy="90" rx="38" ry="5" fill="#DCE9D3"/>
-  <path d="M20 26a8 8 0 0 1 8-8h20l8 8h36a8 8 0 0 1 8 8v44a8 8 0 0 1-8 8H28a8 8 0 0 1-8-8z" fill="#9CC28A" stroke="#1B3358" stroke-width="2.2"/>
+  <ellipse cx="60" cy="90" rx="38" ry="5" fill="#B9D6AA"/>
+  <path d="M20 26a8 8 0 0 1 8-8h20l8 8h36a8 8 0 0 1 8 8v44a8 8 0 0 1-8 8H28a8 8 0 0 1-8-8z" fill="#5E9A4B" stroke="#1B3358" stroke-width="2.2"/>
   <rect x="20" y="36" width="80" height="50" rx="8" fill="#fff" stroke="#1B3358" stroke-width="2.2"/>
   <circle cx="50" cy="58" r="2.4" fill="#1B3358"/><circle cx="70" cy="58" r="2.4" fill="#1B3358"/>
   <path d="M54 66c3.5 3 8.5 3 12 0" stroke="#1B3358" stroke-width="2.2" fill="none" stroke-linecap="round"/>
 </symbol>
 <symbol id="il-family" viewBox="0 0 150 120">
-  <ellipse cx="75" cy="112" rx="56" ry="6" fill="#DCE9D3"/>
+  <ellipse cx="75" cy="112" rx="56" ry="6" fill="#B9D6AA"/>
   <path d="M22 112c2-20 12-30 26-30s24 10 26 30z" fill="#fff" stroke="#1B3358" stroke-width="2.2"/>
   <circle cx="48" cy="60" r="18" fill="#F3EBDD" stroke="#1B3358" stroke-width="2.2"/>
   <path d="M30 60c-1-13 8-21 18-21s19 8 18 21c-5-7-11-10-18-10s-13 3-18 10z" fill="#1B3358"/><circle cx="48" cy="36" r="7" fill="#1B3358"/>
@@ -494,14 +534,14 @@ body:not(.laptop) .md-sec .item .iconbtn{width:28px!important;height:28px!import
   <circle cx="102" cy="60" r="18" fill="#E3D3B5" stroke="#1B3358" stroke-width="2.2"/>
   <path d="M84 56c0-10 8-16 18-16s18 6 18 16c-4-4-10-6-18-6s-14 2-18 6z" fill="#1B3358"/>
   <circle cx="96" cy="62" r="2" fill="#1B3358"/><circle cx="108" cy="62" r="2" fill="#1B3358"/><path d="M98 69c3 3 5 3 8 0" stroke="#1B3358" stroke-width="2" fill="none" stroke-linecap="round"/>
-  <path d="M75 24c0-6 8-6 8 0 0-6 8-6 8 0 0 7-8 12-8 12s-8-5-8-12z" transform="translate(-8 0)" fill="#9CC28A" stroke="#1B3358" stroke-width="1.8"/>
+  <path d="M75 24c0-6 8-6 8 0 0-6 8-6 8 0 0 7-8 12-8 12s-8-5-8-12z" transform="translate(-8 0)" fill="#5E9A4B" stroke="#1B3358" stroke-width="1.8"/>
 </symbol>
 <symbol id="il-camera" viewBox="0 0 150 120">
-  <ellipse cx="75" cy="112" rx="50" ry="6" fill="#DCE9D3"/>
+  <ellipse cx="75" cy="112" rx="50" ry="6" fill="#B9D6AA"/>
   <rect x="96" y="20" width="34" height="44" rx="5" fill="#fff" stroke="#1B3358" stroke-width="2" transform="rotate(12 113 42)"/>
-  <path d="M104 34h16M104 42h12M104 50h14" stroke="#9CC28A" stroke-width="2.4" stroke-linecap="round" transform="rotate(12 113 42)"/>
+  <path d="M104 34h16M104 42h12M104 50h14" stroke="#5E9A4B" stroke-width="2.4" stroke-linecap="round" transform="rotate(12 113 42)"/>
   <path d="M24 46a10 10 0 0 1 10-10h14l7-10h30l7 10h4a10 10 0 0 1 10 10v44a10 10 0 0 1-10 10H34a10 10 0 0 1-10-10z" fill="#1B3358"/>
-  <circle cx="70" cy="66" r="22" fill="#9CC28A" stroke="#fff" stroke-width="3"/>
+  <circle cx="70" cy="66" r="22" fill="#5E9A4B" stroke="#fff" stroke-width="3"/>
   <circle cx="63" cy="63" r="2.6" fill="#1B3358"/><circle cx="77" cy="63" r="2.6" fill="#1B3358"/>
   <path d="M64 72c3.5 3 8.5 3 12 0" stroke="#1B3358" stroke-width="2.2" fill="none" stroke-linecap="round"/>
   <circle cx="98" cy="48" r="4" fill="#E9C46A"/>
@@ -902,7 +942,7 @@ function refreshSyncBar(){ const el = document.getElementById('syncbar'); if (el
 document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(() => syncNow(), 800); });
 addEventListener('online', () => syncNow());
 
-const APP_V = '25';
+const APP_V = '26';
 function syncCard(){
   const cfg = syncCfg(), st = (S.data._sync || {}), other = NM[OWNER()==='me'?'husband':'me'];
   if (!cfg) return `<div class="card stack"><div class="row" style="gap:12px">${il('il-family',90,72)}<div class="grow"><h2 style="font-size:15px">Share with ${esc(other.toLowerCase())}'s phone</h2><p class="small muted" style="margin:2px 0 0">Both devices show the same entries, through a Google Sheet that only you own. It takes about 5 minutes, once.</p></div></div>
@@ -1325,7 +1365,7 @@ function pMyDay(){
   const dayCard = `<div class="md-card"><div class="row between wrap" style="gap:8px"><h3>${esc(dayName)}'s to-dos${day === T || day === addDays(T, 1) ? ' · ' + fmtDay(day) : ''}</h3><button class="link small" data-act="td-add" data-d="${day}">${ic('plus')} Add for ${day === T ? 'today' : esc(dayName.toLowerCase() === 'tomorrow' ? 'tomorrow' : fmtDay(day))}</button></div>
     ${dayT.length ? `<div class="list">${dayT.map(todoRow).join('')}</div>` : `<p class="small muted" style="margin:4px 0 0">No to-dos on this day. Move one from Anytime, or add one.</p>`}</div>`;
   const grp = PRI.map(([p, l]) => { const xs = anyT.filter(x => priOf(x) === p); return xs.length ? `<div class="pgrp">${l}</div><div class="list">${xs.map(anyRow).join('')}</div>` : ''; }).join('');
-  const anyCard = `<div class="md-card"><div class="row between"><h3>Anytime to-dos</h3><span class="small muted">${anyT.length}</span></div><div class="small muted">Sorted High, Medium, Low. Tap one to move it to a day.</div>
+  const anyCard = `<div class="md-card any"><div class="row between"><h3>Anytime to-dos</h3><span class="small muted">${anyT.length}</span></div><div class="small muted">Sorted High, Medium, Low. Tap one to move it to a day.</div>
     ${anyT.length ? grp : `<p class="small muted" style="margin:6px 0 0">Nothing waiting. Add a to-do and choose Anytime.</p>`}</div>`;
   const acts = `<div class="md-acts"><button class="act" data-act="td-add"><span class="ai">${ic('todo')}</span>Add task</button><button class="act" data-act="add-event"><span class="ai">${ic('cal')}</span>Add event</button><button class="act" data-act="xp-start"><span class="ai">${ic('money')}</span>Add expense</button>
     <div class="act-sub"><button data-act="xp-start" data-v="1">${ic('mic')} Mic</button><button data-act="voice-cam">${ic('camera')} Camera to capture bill</button></div></div>`;
@@ -2169,8 +2209,8 @@ function pInsights(){
   const nice = v => v >= 100000 ? '₹' + (v/100000).toFixed(1) + 'L' : v >= 1000 ? '₹' + Math.round(v/1000) + 'K' : '₹' + v;
   const chart = has ? `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Money in and out for six months">
     ${[0,.5,1].map(f => { const y = H - B - f*(H-B-14); return `<line x1="${L}" x2="${W-6}" y1="${y}" y2="${y}" stroke="#ECE8DF"/><text x="${L-8}" y="${y+4}" text-anchor="end">${nice(Math.round(max*f))}</text>`; }).join('')}
-    ${months.map((m, i) => { const x = L + i*cw + cw*.18; const bw = cw*.3; const h1 = inc[i]/max*(H-B-14), h2 = exp[i]/max*(H-B-14); return `<rect x="${x}" y="${H-B-h1}" width="${bw}" height="${h1}" rx="4" fill="#1B3358"/><rect x="${x+bw+4}" y="${H-B-h2}" width="${bw}" height="${h2}" rx="4" fill="#9CC28A"/><text x="${x+bw+2}" y="${H-8}" text-anchor="middle">${MON[Number(m.slice(5))-1].slice(0,3)}</text>`; }).join('')}
-  </svg><div class="row small" style="gap:14px;margin-top:6px"><span class="row" style="gap:6px"><i style="width:10px;height:10px;border-radius:3px;background:#1B3358;display:inline-block"></i>Money in</span><span class="row" style="gap:6px"><i style="width:10px;height:10px;border-radius:3px;background:#9CC28A;display:inline-block"></i>Money out</span></div>` : empty('il-chart','Charts appear as you add money','After a few weeks of entries you will see income, spending and the busiest hospitals here.');
+    ${months.map((m, i) => { const x = L + i*cw + cw*.18; const bw = cw*.3; const h1 = inc[i]/max*(H-B-14), h2 = exp[i]/max*(H-B-14); return `<rect x="${x}" y="${H-B-h1}" width="${bw}" height="${h1}" rx="4" fill="#1B3358"/><rect x="${x+bw+4}" y="${H-B-h2}" width="${bw}" height="${h2}" rx="4" fill="#5E9A4B"/><text x="${x+bw+2}" y="${H-8}" text-anchor="middle">${MON[Number(m.slice(5))-1].slice(0,3)}</text>`; }).join('')}
+  </svg><div class="row small" style="gap:14px;margin-top:6px"><span class="row" style="gap:6px"><i style="width:10px;height:10px;border-radius:3px;background:#1B3358;display:inline-block"></i>Money in</span><span class="row" style="gap:6px"><i style="width:10px;height:10px;border-radius:3px;background:#5E9A4B;display:inline-block"></i>Money out</span></div>` : empty('il-chart','Charts appear as you add money','After a few weeks of entries you will see income, spending and the busiest hospitals here.');
   const hs = D().hospitals.map(h => [h.name, sum(D().income.filter(i => i.hosp===h.id && i.status==='Paid')), D().events.filter(e => e.hosp===h.id).length]).filter(x => x[1] || x[2]);
   return `${header('Insights','How the practice is doing')}
     <div class="cols two"><div class="card"><h2 style="font-size:15px;margin-bottom:10px">Last 6 months</h2>${chart}</div>
