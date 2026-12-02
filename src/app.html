@@ -397,6 +397,13 @@ body.laptop .side button.nav:hover{background:#E9F3E3}
 .mcell.on{background:var(--leaf)}
 .day.on{background:var(--leaf);color:#fff}
 .slot .tm.now{background:var(--fen)}
+.livecam{position:fixed;inset:0;z-index:90;background:#000;display:flex;flex-direction:column}
+.livecam video{flex:1;min-height:0;width:100%;object-fit:contain;background:#000}
+.lc-msg{position:absolute;left:16px;right:16px;top:40%;color:#fff;text-align:center;font-size:15px}
+.lc-bar{display:flex;align-items:center;justify-content:space-around;padding:18px 16px calc(22px + env(safe-area-inset-bottom,0px));background:#000}
+.lc-side{color:#fff;font-size:16px;min-width:80px;height:44px}
+.lc-shot{width:74px;height:74px;border-radius:50%;border:4px solid #fff;display:grid;place-items:center;background:transparent}
+.lc-shot i{display:block;width:58px;height:58px;border-radius:50%;background:var(--fen)}
 </style>
 
 <!-- Original illustrations: small, friendly, sage/black/peach -->
@@ -942,7 +949,7 @@ function refreshSyncBar(){ const el = document.getElementById('syncbar'); if (el
 document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(() => syncNow(), 800); });
 addEventListener('online', () => syncNow());
 
-const APP_V = '26';
+const APP_V = '27';
 function syncCard(){
   const cfg = syncCfg(), st = (S.data._sync || {}), other = NM[OWNER()==='me'?'husband':'me'];
   if (!cfg) return `<div class="card stack"><div class="row" style="gap:12px">${il('il-family',90,72)}<div class="grow"><h2 style="font-size:15px">Share with ${esc(other.toLowerCase())}'s phone</h2><p class="small muted" style="margin:2px 0 0">Both devices show the same entries, through a Google Sheet that only you own. It takes about 5 minutes, once.</p></div></div>
@@ -1368,7 +1375,7 @@ function pMyDay(){
   const anyCard = `<div class="md-card any"><div class="row between"><h3>Anytime to-dos</h3><span class="small muted">${anyT.length}</span></div><div class="small muted">Sorted High, Medium, Low. Tap one to move it to a day.</div>
     ${anyT.length ? grp : `<p class="small muted" style="margin:6px 0 0">Nothing waiting. Add a to-do and choose Anytime.</p>`}</div>`;
   const acts = `<div class="md-acts"><button class="act" data-act="td-add"><span class="ai">${ic('todo')}</span>Add task</button><button class="act" data-act="add-event"><span class="ai">${ic('cal')}</span>Add event</button><button class="act" data-act="xp-start"><span class="ai">${ic('money')}</span>Add expense</button>
-    <div class="act-sub"><button data-act="xp-start" data-v="1">${ic('mic')} Mic</button><button data-act="voice-cam">${ic('camera')} Camera to capture bill</button></div></div>`;
+    <div class="act-sub"><button data-act="xp-start" data-v="1">${ic('mic')} Mic</button><button data-act="cam-live">${ic('camera')} Camera to capture bill</button></div></div>`;
   const notes = d.notes || [];
   const notesCard = notes.length ? `<div class="md-card"><div class="row between"><h3>Voice and photo notes</h3><span class="small muted">${notes.length}</span></div><div class="list">${notes.map(n => `<div class="item">${n.photo ? `<img src="${n.photo}" alt="" style="width:40px;height:40px;border-radius:8px;object-fit:cover">` : ''}<div class="grow"><div class="t">${esc(n.text)}</div><div class="small muted">${fmtDay(n.date)} · ${n.photo ? 'photo' : 'voice'} note</div></div><button class="btn sm ghost" data-act="note-todo" data-id="${n.id}">Make to-do</button><button class="iconbtn" style="width:30px;height:30px;background:transparent" data-act="note-del" data-id="${n.id}" aria-label="Delete">${ic('x')}</button></div>`).join('')}</div></div>` : '';
   const dues = upcomingDue(7);
@@ -2899,6 +2906,7 @@ document.addEventListener('click', async ev => {
     case 'cal-today': S.sel = today(); render(); break;
     case 'cal-set': S.calView = el.dataset.v; render(); break;
     case 'voice-cam': captureSheet('camera'); break;
+    case 'cam-live': S.cap = null; captureSheet('camera'); if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) liveCam('cap-photo'); break;
 
     case 'owner': S.ownerFilter = el.dataset.v; render(); break;
     case 'hosp-add': textSheet('Add a hospital or clinic','Name','', 'hosp-new'); break;
@@ -2928,11 +2936,54 @@ document.addEventListener('click', async ev => {
 document.addEventListener('input', ev => {
   if (ev.target.id === 'q') { S.query = ev.target.value; render(); }
 });
+
+// A photo arrived (from the live camera or from a file). Send it where that button belongs.
+function gotPhoto(id, ph){
+  if (id === 'doc-photo') { S.docDraft = Object.assign(S.docDraft||{}, {photo:ph}); docSheet(); }
+  else if (id === 'xp-photo') { S.xp.f.photo = ph; expenseSheet(); }
+  else { S.cap = {photo:ph}; captureSheet('camera'); }
+}
+// Live camera: opens the back camera straight away (phone) or the webcam (laptop), with a big Take photo button.
+let camStream = null;
+function camClose(){ if (camStream) { camStream.getTracks().forEach(t => t.stop()); camStream = null; } const o = document.getElementById('livecam'); if (o) o.remove(); }
+async function liveCam(id){
+  camClose();
+  const o = document.createElement('div'); o.id = 'livecam'; o.className = 'livecam'; o.setAttribute('role', 'dialog'); o.setAttribute('aria-label', 'Camera');
+  o.innerHTML = `<video playsinline autoplay muted></video><div class="lc-msg">Opening the camera…</div>
+    <div class="lc-bar"><button class="lc-side" data-lc="cancel">Cancel</button><button class="lc-shot" data-lc="shot" aria-label="Take photo"><i></i></button><button class="lc-side" data-lc="pick">Photos</button></div>`;
+  document.body.appendChild(o);
+  const v = o.querySelector('video'), msg = o.querySelector('.lc-msg');
+  o.addEventListener('click', ev => {
+    const b = ev.target.closest('[data-lc]'); if (!b) return;
+    if (b.dataset.lc === 'cancel') camClose();
+    else if (b.dataset.lc === 'pick') { camClose(); const inp = document.getElementById(id); if (inp) { inp.removeAttribute('capture'); inp.dataset.nolive = '1'; inp.click(); } }
+    else if (b.dataset.lc === 'shot') {
+      if (!v.videoWidth) return;
+      const max = id === 'xp-photo' ? 640 : 1000, sc = Math.min(1, max / Math.max(v.videoWidth, v.videoHeight));
+      const c = document.createElement('canvas'); c.width = Math.round(v.videoWidth * sc); c.height = Math.round(v.videoHeight * sc);
+      c.getContext('2d').drawImage(v, 0, 0, c.width, c.height); const ph = c.toDataURL('image/jpeg', 0.7);
+      camClose(); gotPhoto(id, ph);
+    }
+  });
+  try {
+    camStream = await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}, width:{ideal:1920}, height:{ideal:1080}}, audio:false});
+    if (!document.getElementById('livecam')) { camClose(); return; }
+    v.srcObject = camStream; await v.play().catch(() => {}); msg.hidden = true;
+  } catch (e) {
+    msg.innerHTML = `The camera did not open. ${e && e.name === 'NotAllowedError' ? 'Allow the camera for this app when asked (on iPhone: Settings, Safari, Camera, Allow). ' : ''}You can still pick a photo instead.`;
+  }
+}
+// Any "take a photo" button opens the live camera first, when the device has one.
+document.addEventListener('click', ev => {
+  const lab = ev.target.closest('label'); if (!lab) return;
+  const inp = lab.querySelector('input[type=file][capture]');
+  if (!inp || inp.dataset.nolive || !(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) return;
+  ev.preventDefault(); liveCam(inp.id);
+}, true);
 document.addEventListener('change', async ev => {
   if (ev.target.id === 'ev-dlen') { evApply(ev.target.closest('form')); return; }
   if (ev.target.id === 'ev-hosp') { const w = document.getElementById('ev-newhosp-wrap'); if (w) { w.hidden = ev.target.value !== '__new'; if (!w.hidden) document.getElementById('ev-newhosp').focus(); } return; }
-  if ((ev.target.id === 'cap-photo' || ev.target.id === 'cap-pick' || ev.target.id === 'doc-photo') && ev.target.files[0]) { try { const ph = await shrinkPhoto(ev.target.files[0], 1000); if (ev.target.id === 'doc-photo') { S.docDraft = Object.assign(S.docDraft||{}, {photo:ph}); docSheet(); } else { S.cap = {photo:ph}; captureSheet('camera'); } } catch(e){ toast('Could not read that photo'); } return; }
-  if (ev.target.id === 'xp-photo' && ev.target.files[0]) { try { S.xp.f.photo = await shrinkPhoto(ev.target.files[0]); expenseSheet(); } catch(e){ toast('Could not read that photo'); } return; }
+  if (['cap-photo','cap-pick','doc-photo','xp-photo'].includes(ev.target.id) && ev.target.files[0]) { try { gotPhoto(ev.target.id, await shrinkPhoto(ev.target.files[0], ev.target.id === 'xp-photo' ? 640 : 1000)); } catch(e){ toast('Could not read that photo'); } return; }
   if (ev.target.dataset.act === 'autolock') { S.data.settings.autoLock = Number(ev.target.value); persist(); render(); toast('Auto-lock updated'); }
 });
 document.addEventListener('keydown', ev => {
