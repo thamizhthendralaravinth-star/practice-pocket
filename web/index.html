@@ -940,6 +940,7 @@ async function syncNow(manual){
     changed += await applyRemote(j.items, key, d, st);
     if (namesFromData()) changed++;
     st.since = j.now || st.since; st.last = Date.now(); st.err = '';
+    setTimeout(() => backupNow(), 1500);
     stampOwners(OWNER()); namesToData();
     try { store.set(dataK(OWNER()), await seal(S.key, d)); } catch(e){}
     if (changed || manual) { if (!S.sheet) render(); else if (manual) render(); }
@@ -969,7 +970,7 @@ function refreshSyncBar(){ const el = document.getElementById('syncbar'); if (el
 document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(() => syncNow(), 800); });
 addEventListener('online', () => syncNow());
 
-const APP_V = '39';
+const APP_V = '40';
 function syncCard(){
   const cfg = syncCfg(), st = (S.data._sync || {}), other = NM[OWNER()==='me'?'husband':'me'];
   if (!cfg) return `<div class="card stack"><div class="row" style="gap:12px">${il('il-family',90,72)}<div class="grow"><h2 style="font-size:15px">Share with ${esc(other.toLowerCase())}'s phone</h2><p class="small muted" style="margin:2px 0 0">Both devices show the same entries, through a Google Sheet that only you own. It takes about 5 minutes, once.</p></div></div>
@@ -979,6 +980,148 @@ function syncCard(){
   return `<div class="card stack"><div class="row between"><h2 style="font-size:15px">Sharing with ${esc(other.toLowerCase())}</h2><span class="chip ${st.err?'bad':'ok'}">${st.err?'Needs a look':'On'}</span></div>
     <p class="small muted" style="margin:0">${st.err ? esc(st.err) : when ? 'Last synced at ' + esc(when) + '. It checks every 30 seconds while the app is open.' : 'Syncing for the first time…'}</p>
     <div class="row wrap" style="gap:8px"><button class="btn sm" data-act="sync-now">Sync now</button><button class="btn sm ghost" data-act="sync-share">Send link to ${esc(other.toLowerCase())}</button><button class="link small" data-act="sync-off" style="margin-left:auto">Stop sharing</button></div></div>`;
+}
+/* ================= backup: a readable copy and full copies in a separate Google account (v40) ================= */
+// The backup Sheet lives in a Google account of her choice (her "vault" account), not in the sharing Sheet.
+// Every day: readable tabs (cases, income, expenses, team fees, EMIs, to-dos...) are rewritten, and a full scrambled
+// copy "Latest" is saved. On the first backup of each month, a full copy for that month is kept too (24 months).
+const BACKUP_SCRIPT = `/** @OnlyCurrentDoc */
+// My Life - backup. Paste this whole file into Extensions > Apps Script of a new Google Sheet named "My Life Backup".
+// It can only change this one Sheet. It writes readable tabs and keeps full copies (scrambled) for restoring.
+const FAMILY_CODE = '__CODE__';
+function out_(o){ return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
+function doGet(){ return out_({ok:true, app:'My Life backup'}); }
+function copies_(ss){ let s = ss.getSheetByName('Full copies'); if (!s) { s = ss.insertSheet('Full copies'); s.appendRow(['copy','saved at','pieces','data (scrambled)']); s.setFrozenRows(1); } return s; }
+function doPost(e){
+  let b; try { b = JSON.parse(e.postData.contents); } catch(err){ return out_({ok:false, error:'bad request'}); }
+  if (b.code !== FAMILY_CODE) return out_({ok:false, error:'wrong family code'});
+  const ss = SpreadsheetApp.getActive(), lock = LockService.getScriptLock(); lock.waitLock(25000);
+  try {
+    if (b.op === 'save') {
+      Object.keys(b.tables || {}).forEach(name => {
+        const rows = b.tables[name] || []; let s = ss.getSheetByName(name); if (!s) s = ss.insertSheet(name);
+        s.clearContents(); if (!rows.length) return;
+        const w = Math.max.apply(null, rows.map(r => r.length));
+        s.getRange(1, 1, rows.length, w).setValues(rows.map(r => r.concat(Array(w - r.length).fill(''))));
+        s.setFrozenRows(1); s.getRange(1, 1, 1, w).setFontWeight('bold');
+      });
+      (b.snaps || []).forEach(sn => {
+        const s = copies_(ss), v = s.getDataRange().getValues(), row = [sn.label, new Date(), sn.parts.length].concat(sn.parts.map(p => 'p' + p));
+        let r = 0; for (let i = 1; i < v.length; i++) if (String(v[i][0]) === sn.label) r = i + 1;
+        if (r) { s.getRange(r, 1, 1, Math.max(s.getLastColumn(), row.length)).clearContent(); s.getRange(r, 1, 1, row.length).setValues([row]); } else s.appendRow(row);
+      });
+      const s = copies_(ss), v = s.getDataRange().getValues(), months = [];
+      for (let i = 1; i < v.length; i++) if (/^Month /.test(String(v[i][0]))) months.push(i + 1);
+      months.slice(0, Math.max(0, months.length - 24)).reverse().forEach(r => s.deleteRow(r));
+      return out_({ok:true, at:Date.now()});
+    }
+    if (b.op === 'list') {
+      const v = copies_(ss).getDataRange().getValues();
+      return out_({ok:true, copies: v.slice(1).map(r => ({label:String(r[0]), at:r[1] instanceof Date ? r[1].getTime() : Number(r[1]) || 0}))});
+    }
+    if (b.op === 'get') {
+      const v = copies_(ss).getDataRange().getValues(), r = v.slice(1).find(x => String(x[0]) === b.label);
+      if (!r) return out_({ok:false, error:'copy not found'});
+      return out_({ok:true, parts: r.slice(3, 3 + Number(r[2])).map(p => String(p).slice(1))});
+    }
+    return out_({ok:false, error:'unknown request'});
+  } finally { lock.releaseLock(); }
+}
+`;
+const backupCfg = () => S.data && (S.data.people || []).find(x => x.id === 'backup' && x.url);
+async function backupPost(body){
+  const c = backupCfg(), code = (syncCfg() || {}).code; if (!c || !code) throw new Error('Backup is not set up');
+  const res = await fetch(c.url, {method:'POST', body: JSON.stringify(Object.assign({code}, body))});
+  const j = await res.json(); if (!j.ok) throw new Error(j.error || 'refused'); return j;
+}
+// A cell that starts with = + - or @ would be read by Google Sheets as a formula, so it is kept as text.
+const bkCell = v => v == null ? '' : typeof v === 'number' ? v : typeof v === 'boolean' ? (v ? 'Yes' : '') : (s => /^[=+\-@]/.test(s) ? "'" + s : s)(typeof v === 'object' ? JSON.stringify(v) : String(v)).slice(0, 4000);
+function backupTables(){
+  const d = S.data, who = o => o ? (o === 'together' ? 'Together' : NAME[o] || o) : '', hn = id => (d.hospitals.find(h => h.id === id) || {}).name || '';
+  const T = {}, keep = S.profile; let cases = [];
+  try { S.profile = 'together'; cases = hcData(); } finally { S.profile = keep; }
+  T['Cases'] = [['Date','Whose','Hospital','Patient','Procedure','Cash / Ins','Expected','Received','Received on','Pending','Status','Team','Notes']];
+  cases.forEach(h => h.l.forEach(x => T['Cases'].push([x.e.date, who(x.e.owner), h.name, x.e.patient, x.e.title, x.e.pay, x.fee, x.got, x.on, x.pend, (HC_ST[x.st] || [])[1] || '', teamOf(x.e).map(t => [t.name, t.role].filter(Boolean).join(' ')).join(', '), x.e.notes])));
+  T['Cases'] = [T['Cases'][0]].concat(T['Cases'].slice(1).sort((a, b) => String(b[0]).localeCompare(String(a[0]))));
+  T['Income'] = [['Date','Whose','From','Type','Amount','Mode','Status','Note']].concat((d.income || []).slice().sort((a, b) => String(b.date).localeCompare(String(a.date))).map(i => [i.date, who(i.owner), hn(i.hosp) || i.source, i.type || (i.cash ? 'Cash' : ''), Number(i.amount) || 0, i.mode, i.status, i.note]));
+  T['Expenses'] = [['Date','Whose','Amount','Category','For','Mode','Note']].concat((d.expenses || []).slice().sort((a, b) => String(b.date).localeCompare(String(a.date))).map(x => [x.date, who(x.owner), Number(x.amount) || 0, x.category, x.bucket, x.mode, x.note]));
+  T['Team fees'] = [['Case date','Hospital','Patient','Procedure','Team member','Role','Who pays','Amount','Status','Paid on']];
+  (d.events || []).forEach(e => teamOf(e).forEach(t => T['Team fees'].push([e.date, hn(e.hosp), e.patient, e.title, t.name, t.role, t.payer === 'hospital' ? 'Hospital pays' : 'I pay', Number(t.amount) || '', t.status, t.paidOn])));
+  // Everything else as it is saved, one column per field.
+  const gen = (name, l) => { const keys = []; (l || []).forEach(x => Object.keys(x).forEach(k => { if (!['id','_u'].includes(k) && !keys.includes(k) && !(typeof x[k] === 'string' && x[k].startsWith('data:'))) keys.push(k); }));
+    T[name] = [keys.map(k => k === 'owner' ? 'whose' : k === 'hosp' ? 'hospital' : k)].concat((l || []).map(x => keys.map(k => k === 'owner' ? who(x[k]) : k === 'hosp' ? hn(x[k]) : x[k]))); };
+  gen('EMIs & bills', d.dues); gen('Investments', d.investments); gen('Accounts', d.accounts); gen('To-dos', d.todos);
+  gen('Calendar', (d.events || []).filter(e => e.kind !== 'case')); gen('Hospitals', d.hospitals); gen('Notes', d.notes);
+  T['Read me'] = [['My Life backup'], ['Last saved', new Date().toLocaleString()], ['Readable tabs are rewritten every day from the app. Full copies (scrambled) are used by Restore in the app.'], ['Photos of documents are not in this copy.']];
+  for (const k in T) T[k] = T[k].map(r => r.map(bkCell));
+  return T;
+}
+function backupData(){
+  const o = {}; for (const k in S.data) { if (k === '_sync' || k === '_bk') continue; o[k] = S.data[k]; }
+  return JSON.parse(JSON.stringify(o, (k, v) => typeof v === 'string' && v.startsWith('data:') && v.length > 1500 ? undefined : v));
+}
+async function backupNow(manual){
+  const d = S.data; if (!d || !backupCfg() || !syncCfg() || backupNow.busy) return;
+  const bk = d._bk = d._bk || {}, day = today(), mon = day.slice(0, 7);
+  if (!manual && bk.day === day) return;
+  backupNow.busy = true;
+  try {
+    const key = await syncKey(syncCfg().code), blob = await seal(key, backupData()), parts = [];
+    for (let i = 0; i < blob.length; i += 45000) parts.push(blob.slice(i, i + 45000));
+    const snaps = [{label: 'Latest', parts}]; if (bk.mon !== mon) snaps.push({label: 'Month ' + mon, parts});
+    await backupPost({op: 'save', tables: backupTables(), snaps});
+    bk.day = day; bk.mon = mon; bk.at = Date.now(); bk.err = ''; persist();
+    if (manual) toast('Backup saved');
+  } catch(e) { bk.err = String(e.message || e); if (manual) toast('Backup did not save: ' + bk.err); }
+  finally { backupNow.busy = false; if (S.page === 'security') render(); }
+}
+function backupCard(){
+  const c = backupCfg(), bk = (S.data && S.data._bk) || {};
+  if (!c) return `<div class="card stack"><h2 style="font-size:15px">Backup</h2><p class="small muted" style="margin:0">${syncCfg() ? 'Save a readable copy (cases, income, expenses, team fees, EMIs) every day, and a full copy every month, to a Google account you choose.' : 'Set up sharing first. The backup uses the same family code.'}</p>${syncCfg() ? '<button class="btn block" data-act="bk-setup">Set up backup (use the laptop)</button>' : ''}</div>`;
+  const when = bk.at ? new Date(bk.at).toLocaleString([], {day:'numeric', month:'short', hour:'numeric', minute:'2-digit'}) : '';
+  return `<div class="card stack"><div class="row between"><h2 style="font-size:15px">Backup</h2><span class="chip ${bk.err ? 'bad' : 'ok'}">${bk.err ? 'Needs a look' : 'On'}</span></div>
+    <p class="small muted" style="margin:0">${bk.err ? esc('Last try did not save: ' + bk.err) : when ? 'Last saved ' + esc(when) + '. It saves once a day, and keeps a full copy each month.' : 'Saves for the first time after the next sync.'}</p>
+    <div class="row wrap" style="gap:8px"><button class="btn sm" data-act="bk-now">Back up now</button><button class="btn sm ghost" data-act="bk-list">Restore from backup</button>${S.preRestore ? '<button class="btn sm ghost" data-act="bk-undo">Undo restore</button>' : ''}<button class="link small" data-act="bk-off" style="margin-left:auto">Stop backup</button></div></div>`;
+}
+function backupSetupSheet(){
+  sheet('Set up backup', `<div class="stack">
+    <p class="small" style="margin:0">Do this once, on the laptop, signed in to the Google account where the backup should live.</p>
+    <ol class="small" style="margin:0;padding-left:20px;display:grid;gap:8px">
+      <li>Open <b>sheets.new</b>. Name the new Sheet <b>My Life Backup</b>.</li>
+      <li>Click <b>Extensions</b>, then <b>Apps Script</b>. Delete what is there, tap <b>Copy the code</b> below, paste it in and click save.</li>
+      <li>Click <b>Deploy</b>, <b>New deployment</b>, the gear, <b>Web app</b>. "Execute as" <b>Me</b>, "Who has access" <b>Anyone</b>. Click <b>Deploy</b>, then <b>Allow</b>. It can only change this one Sheet.</li>
+      <li>Copy the <b>Web app URL</b> and paste it here.</li></ol>
+    <button type="button" class="btn block ghost" data-act="bk-copy-code">Copy the code</button>
+    <textarea id="sync-ta" class="input" rows="3" hidden style="height:auto"></textarea>
+    <form class="stack" data-form="bk-url">${fld('bk-url','Web app URL',`<input class="input" id="bk-url" name="url" required placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off">`)}
+    <button class="btn block" type="submit">Connect</button></form>
+    <p class="small muted" style="margin:0">Your other devices get this setting through sharing, so you do it only once.</p></div>`);
+}
+async function backupListSheet(){
+  sheet('Restore from backup', '<p class="small muted">Looking for saved copies…</p>');
+  try {
+    const j = await backupPost({op: 'list'}), l = (j.copies || []).sort((a, b) => b.at - a.at);
+    const lab = c => c.label === 'Latest' ? 'Latest daily copy' : c.label.replace(/^Month (\d{4})-(\d{2})$/, (m, y, mo) => 'Start of ' + new Date(+y, +mo - 1, 1).toLocaleString([], {month:'long', year:'numeric'}));
+    sheet('Restore from backup', `<div class="stack"><p class="small" style="margin:0">Restoring replaces what is in the app now with the copy you pick, on all your devices. You can undo it straight after.</p>
+      ${l.length ? `<div class="list">${l.map(c => `<div class="item"><div class="grow"><div class="t">${esc(lab(c))}</div><div class="small muted">Saved ${esc(new Date(c.at).toLocaleString([], {day:'numeric', month:'short', year:'numeric', hour:'numeric', minute:'2-digit'}))}</div></div><button class="btn sm" data-act="bk-restore" data-l="${esc(c.label)}">Restore</button></div>`).join('')}</div>` : '<p class="small muted">No copies saved yet.</p>'}</div>`);
+  } catch(e) { sheet('Restore from backup', `<p class="small">Could not reach the backup: ${esc(String(e.message || e))}</p>`); }
+}
+async function backupRestore(label){
+  try {
+    const j = await backupPost({op: 'get', label}), key = await syncKey(syncCfg().code), data = await unseal(key, j.parts.join(''));
+    if (!data || !Array.isArray(data.events)) throw new Error('copy is not readable');
+    const d = S.data; S.preRestore = backupData();
+    const keepSync = d.settings && d.settings.sync, keepBk = (d.people || []).find(x => x.id === 'backup');
+    for (const k of Object.keys(d)) if (k !== '_sync' && k !== '_bk') delete d[k];
+    Object.assign(d, data); d.settings = d.settings || {}; if (keepSync) d.settings.sync = keepSync;
+    d.people = (d.people || []).filter(x => x.id !== 'backup'); if (keepBk) d.people.push(keepBk);
+    persist(); closeSheet(); render(); syncSoon(500); toast('Restored. Your other devices update on their next sync.');
+  } catch(e) { toast('Could not restore: ' + String(e.message || e)); }
+}
+function backupUndo(){
+  const d = S.data, old = S.preRestore; if (!old) return;
+  for (const k of Object.keys(d)) if (k !== '_sync' && k !== '_bk') delete d[k];
+  Object.assign(d, old); S.preRestore = null; persist(); render(); syncSoon(500); toast('Restore undone');
 }
 function copyText(t, msg){ (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => toast(msg || 'Copied'), () => { const ta = document.getElementById('sync-ta'); if (ta) { ta.hidden = false; ta.value = t; ta.select(); } toast('Select the text and copy it'); }); }
 function syncSetupSheet(){
@@ -2793,8 +2936,8 @@ function pSecurity0(){
     <button class="btn block ghost" data-act="wipe">${ic('trash')} Erase everything on this phone</button>
     <p class="small muted" style="margin:0">If you forget your pattern, the data on this device cannot be opened by anyone, including us. Anything shared through family sharing can be brought back by joining again.</p></div>`;
   const banner = !store.ok ? `<div class="banner">This preview cannot save to the device, so entries disappear when you close it. The installed app saves them.</div>` : '';
-  if (MODE === 'laptop') return `${header('Security','How your data is protected')}${banner}<div class="cols two"><div class="stack">${syncCard()}<div class="card">${gcalRow()}</div>${list}</div>${ctl}</div>`;
-  return `${header('Security')}${banner}${syncCard()}<div class="card">${gcalRow()}</div>${list}${ctl}`;
+  if (MODE === 'laptop') return `${header('Security','How your data is protected')}${banner}<div class="cols two"><div class="stack">${syncCard()}${backupCard()}<div class="card">${gcalRow()}</div>${list}</div>${ctl}</div>`;
+  return `${header('Security')}${banner}${syncCard()}${backupCard()}<div class="card">${gcalRow()}</div>${list}${ctl}`;
 }
 
 function pMore(){
@@ -3339,6 +3482,14 @@ document.addEventListener('click', async ev => {
     case 'sync-setup': syncSetupSheet(); break;
     case 'sync-join': syncJoinSheet(); break;
     case 'sync-now': syncNow(true); break;
+    case 'bk-setup': backupSetupSheet(); break;
+    case 'bk-copy-code': copyText(BACKUP_SCRIPT.replace('__CODE__', syncCfg().code), 'Code copied. Paste it into Apps Script.'); break;
+    case 'bk-now': toast('Saving backup…'); backupNow(true); break;
+    case 'bk-list': backupListSheet(); break;
+    case 'bk-restore': confirmSheet('Restore this copy?', 'What is in the app now is replaced on all devices. You can undo it straight after.', 'bk-restore-yes', el.dataset.l, 'Restore'); break;
+    case 'bk-restore-yes': backupRestore(el.dataset.id); break;
+    case 'bk-undo': backupUndo(); break;
+    case 'bk-off': d.people = (d.people || []).filter(x => x.id !== 'backup'); delete d._bk; persist(); render(); toast('Backup stopped. Copies already saved stay in that Sheet.'); break;
     case 'sync-fix': if (!syncCfg()) { S.page = 'security'; closeSheet(); window.scrollTo(0, 0); } else { if (S.data._sync) S.data._sync.err = ''; syncNow(true); } break;
     case 'sync-copy-code': copyText(APPS_SCRIPT.replace('__CODE__', S.syncDraft.code), 'Code copied. Paste it into Apps Script.'); break;
     case 'sync-share': { const c = syncCfg(), t = 'Open this to join My Life sharing: ' + location.origin + location.pathname.replace(/desk\.html$/,'') + '#join=' + btoa(c.url + '|' + c.code).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'') + '\n\nOr paste this in My Life, More, Security, I got a link: mylife-sync|' + c.url + '|' + c.code; if (navigator.share) navigator.share({title:'My Life sharing link', text:t}).catch(() => copyText(t, 'Link copied. Send it on WhatsApp.')); else copyText(t, 'Link copied. Send it on WhatsApp.'); break; }
@@ -3671,6 +3822,10 @@ document.addEventListener('submit', ev => {
     d.events.push({id: uid('rf'), kind: 'ref', title: v('title') || 'Referral', type: 'Referral', date: v('date') || today(), time: '', endTime: '', endDate: '', owner: v('owner') || 'me', hosp: h, patient: v('patient'), fee: Number(String(v('fee')).replace(/[^\d.]/g, '')) || 0});
     persist(); closeSheet(); toast('Referral added'); }
   else if (name === 'case-got') { const e = d.events.find(x => x.id === v('id')); const a = Number(String(v('amount')).replace(/[^\d.]/g, '')) || 0; if (!e || !a) { toast('Type the amount'); return; } e.paid = {amount: a, date: v('date') || today()}; persist(); closeSheet(); toast('Marked as received'); }
+  else if (name === 'bk-url') { const url = String(v('url')).trim();
+    if (!/^https:\/\/script\.google(usercontent)?\.com\/.+/.test(url)) { toast('Paste the Web app URL that starts with https://script.google.com'); return; }
+    d.people = (d.people || []).filter(x => x.id !== 'backup'); d.people.push({id: 'backup', url});
+    backupPost({op: 'list'}).then(() => { persist(); closeSheet(); render(); toast('Backup connected'); backupNow(true); }, e => { d.people = d.people.filter(x => x.id !== 'backup'); toast('Could not reach the backup: ' + String(e.message || e)); }); }
   else if (name === 'sync-url') { const j = parseJoin(v('url')); if (j) syncConnect(j.url, j.code); else syncConnect(v('url'), S.syncDraft.code); }
   else if (name === 'sync-join') { const raw = v('join'), j = parseJoin(raw); if (!j) { const t = raw.trim(); toast(t ? 'Link not recognised (' + t.length + ' letters, starts "' + t.slice(0,14) + '"). Copy the whole line again.' : 'Paste the link first'); return; } syncConnect(j.url, j.code); }
   else if (name === 'names2') { const w = v('me'), h = v('husband'); if (!w || !h) { toast('Type both names'); return; } meta.names = Object.assign({}, meta.names, {me:w, husband:h}); saveMeta(); namesToData(); persist(); render(); toast('Names saved'); }
