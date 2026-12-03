@@ -960,7 +960,7 @@ function refreshSyncBar(){ const el = document.getElementById('syncbar'); if (el
 document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(() => syncNow(), 800); });
 addEventListener('online', () => syncNow());
 
-const APP_V = '30';
+const APP_V = '31';
 function syncCard(){
   const cfg = syncCfg(), st = (S.data._sync || {}), other = NM[OWNER()==='me'?'husband':'me'];
   if (!cfg) return `<div class="card stack"><div class="row" style="gap:12px">${il('il-family',90,72)}<div class="grow"><h2 style="font-size:15px">Share with ${esc(other.toLowerCase())}'s phone</h2><p class="small muted" style="margin:2px 0 0">Both devices show the same entries, through a Google Sheet that only you own. It takes about 5 minutes, once.</p></div></div>
@@ -1386,7 +1386,7 @@ function pMyDay(){
   const anyCard = `<div class="md-card any"><div class="row between"><h3>Anytime to-dos</h3><span class="small muted">${anyT.length}</span></div><div class="small muted">Sorted High, Medium, Low. Tap one to move it to a day.</div>
     ${anyT.length ? grp : `<p class="small muted" style="margin:6px 0 0">Nothing waiting. Add a to-do and choose Anytime.</p>`}</div>`;
   const acts = `<div class="md-acts"><button class="act" data-act="td-add"><span class="ai">${ic('todo')}</span>Add task</button><button class="act" data-act="add-event"><span class="ai">${ic('cal')}</span>Add event</button><button class="act" data-act="xp-start"><span class="ai">${ic('money')}</span>Add expense</button>
-    <div class="act-sub">${MODE === 'laptop' ? `<button data-act="xp-start" data-v="1">${ic('mic')} Mic</button>` : ''}<button data-act="cam-live">${ic('camera')} Camera to capture bill</button></div><button class="act" data-act="cash-add"><span class="ai">${ic('in')}</span>Add income</button></div>`;
+    <div class="act-sub">${MODE === 'laptop' ? `<button data-act="xp-start" data-v="1">${ic('mic')} Mic</button>` : ''}<button data-act="cam-live">${ic('camera')} Camera to capture bill</button></div><button class="act" data-act="cash-add"><span class="ai">${ic('in')}</span>Add cash income</button></div>`;
   const notes = d.notes || [];
   const notesCard = notes.length ? `<div class="md-card"><div class="row between"><h3>Voice and photo notes</h3><span class="small muted">${notes.length}</span></div><div class="list">${notes.map(n => `<div class="item">${n.photo ? `<img src="${n.photo}" alt="" style="width:40px;height:40px;border-radius:8px;object-fit:cover">` : ''}<div class="grow"><div class="t">${esc(n.text)}</div><div class="small muted">${fmtDay(n.date)} · ${n.photo ? 'photo' : 'voice'} note</div></div><button class="btn sm ghost" data-act="note-todo" data-id="${n.id}">Make to-do</button><button class="iconbtn" style="width:30px;height:30px;background:transparent" data-act="note-edit" data-id="${n.id}" aria-label="Edit">${ic('edit')}</button><button class="iconbtn" style="width:30px;height:30px;background:transparent" data-act="note-del" data-id="${n.id}" aria-label="Delete">${ic('x')}</button></div>`).join('')}</div></div>` : '';
   const dues = upcomingDue(7);
@@ -1557,9 +1557,9 @@ function pMoney(){
   const del = (w, id) => `<button class="iconbtn" style="width:30px;height:30px;background:transparent" data-act="money-edit" data-w="${w}" data-id="${id}" aria-label="Edit">${ic('edit')}</button><button class="iconbtn" style="width:30px;height:30px;background:transparent" data-act="money-del" data-w="${w}" data-id="${id}" aria-label="Delete">${ic('x')}</button>`;
   if (tab === 'income') {
     const l = incList(inc), bt = incByType(inc, mk);
-    body = `<div class="card"><div class="sec-h" style="margin-top:0"><h2>Income</h2><button class="btn sm" data-act="cash-add">${ic('plus')} Add income</button></div>
+    body = `<div class="card"><div class="sec-h" style="margin-top:0"><h2>Income</h2><button class="btn sm" data-act="cash-add">${ic('plus')} Add cash income</button></div>
       <div class="row wrap small" style="gap:14px;margin:0 0 8px"><span>Cash this month <b>${inr(bt.cash)}</b></span><span>Bank this month <b>${inr(bt.bank)}</b></span></div>${incFilterBar()}
-      ${l.length ? `<div class="list">${l.map(i => `<div class="item"><span class="dot">${ic('in')}</span><div class="grow"><div class="t">${incTitle(i)} ${incTag(i)}</div><div class="small muted">${[fmtDay(i.date), isCash(i) ? hospName(i.hosp) : i.mode, i.acct ? acctLabel(i.acct) : '', S.profile === 'together' ? whoName(i.owner) : '', i.note || ''].filter(Boolean).map(esc).join(' · ')}</div>${i.det && mailDet(i.det) ? `<div class="small muted">${mailDet(i.det)}</div>` : ''}</div>${isCash(i) ? '' : `<span class="chip ${i.status==='Paid'?'ok':i.status==='Overdue'?'bad':'warn'}">${esc(i.status)}</span>`}<span class="amt">${inr(i.amount)}</span>${del('income',i.id)}</div>`).join('')}</div>` : empty('il-piggy','No income here yet','Tap Add income for cash you receive. Money that reaches the bank comes in from your bank emails.')}</div>`;
+      ${l.length ? `<div class="list">${l.map(i => `<div class="item"><span class="dot">${ic('in')}</span><div class="grow"><div class="t">${incTitle(i)} ${incTag(i)}</div><div class="small muted">${[fmtDay(i.date), isCash(i) ? hospName(i.hosp) : i.mode, i.acct ? acctLabel(i.acct) : '', S.profile === 'together' ? whoName(i.owner) : '', i.note || ''].filter(Boolean).map(esc).join(' · ')}</div>${i.det && mailDet(i.det) ? `<div class="small muted">${mailDet(i.det)}</div>` : ''}</div>${isCash(i) ? '' : `<span class="chip ${i.status==='Paid'?'ok':i.status==='Overdue'?'bad':'warn'}">${esc(i.status)}</span>`}<span class="amt">${inr(i.amount)}</span>${del('income',i.id)}</div>`).join('')}</div>` : empty('il-piggy','No income here yet','Tap Add cash income for cash you receive. Money that reaches the bank comes in from your bank emails.')}</div>`;
   } else if (tab === 'hosp') {
     body = hcBody();
   } else if (tab === 'check') {
@@ -2110,7 +2110,7 @@ function cashSheet(id, type){
   const it = id ? (D().income || []).find(x => x.id === id) : null;
   const ty = it ? it.type || 'Others' : type || '';
   const owner = it ? (it.owner === 'husband' ? 'husband' : 'me') : (S.profile === 'husband' ? 'husband' : 'me');
-  sheet(it ? 'Edit cash income' : 'Add income', `<form class="stack" data-form="cash-in"><input type="hidden" name="id" value="${it ? esc(it.id) : ''}">
+  sheet(it ? 'Edit cash income' : 'Add cash income', `<form class="stack" data-form="cash-in"><input type="hidden" name="id" value="${it ? esc(it.id) : ''}">
     <p class="small muted" style="margin:0">For cash you receive. Money that reaches the bank is read from your bank emails.</p>
     <div class="field"><label>Type</label><div class="rseg" role="radiogroup" style="flex-wrap:wrap">${incTypes().map((t, i) => `<label class="r-t${i}"><input type="radio" name="type" value="${esc(t)}" ${t === ty ? 'checked' : ''} required><span>${esc(t)}</span></label>`).join('')}<button type="button" class="pill" data-act="inc-type-new" style="border:1px dashed var(--ink);background:transparent">${ic('plus')} Add type</button></div></div>
     <div class="row" id="ci-newtype-wrap" hidden style="gap:8px"><input class="input" id="ci-newtype" maxlength="30" placeholder="For example: Clinic rent share"><button type="button" class="btn sm" data-act="inc-type-save">Save type</button></div>
@@ -2641,10 +2641,10 @@ function lpMoney(){
       + panel('Email', `From bank emails: ${mailNew().length} to add`, plink('em-goto','Accounts'), `<p class="small muted" style="margin:0">${(D().emails||[]).filter(e=>e.addr).length ? 'Read only. Payments found in your Gmail show at the top of this page for you to add.' : 'Connect Gmail (read only) and payments found in bank emails show at the top of this page for you to add.'}</p>${(D().emails||[]).length?'':`<button class="btn sm" data-act="em-add" style="margin-top:8px">${ic('plus')} Connect Gmail</button>`}`);
   } else if (tab === 'income') {
     const l = incList(inc), bt = incByType(inc, mk);
-    main = panel('Income', 'Cash you add, and bank payments from your emails', `${incFilterBar().replace('margin:0 0 8px','margin:0')}<button class="btn sm" data-act="cash-add">${ic('plus')} Add income</button>`,
+    main = panel('Income', 'Cash you add, and bank payments from your emails', `${incFilterBar().replace('margin:0 0 8px','margin:0')}<button class="btn sm" data-act="cash-add">${ic('plus')} Add cash income</button>`,
       lpTable([{h:'Date'},{h:'How'},{h:'Type'},{h:'From'},{h:'For'},{h:'Note'},{h:'Amount',r:1},{h:''}],
         l.map(i => `<tr><td class="num">${fmtDay(i.date)}</td><td>${incTag(i)}</td><td>${isCash(i) ? esc(i.type || 'Cash') : 'Hospital payment'}</td><td>${esc(hospName(i.hosp)||i.source||'')}</td><td>${esc(whoName(i.owner))}</td><td class="small">${isCash(i) ? esc(i.note || '') : [esc(i.mode || ''), esc(acctLabel(i.acct) || ''), i.status !== 'Paid' ? esc(i.status) : ''].filter(Boolean).join(' · ') + (i.det && mailDet(i.det) ? `<div class="small muted">${mailDet(i.det)}</div>` : '')}</td><td class="r amt">${inr(i.amount)}</td><td>${delB('income',i.id)}</td></tr>`),
-        `<div class="empty">${il('il-piggy',120,96)}<h3>No income here yet</h3><p>Press Add income for cash you receive. Bank payments come in from your bank emails.</p></div>`), 'wide');
+        `<div class="empty">${il('il-piggy',120,96)}<h3>No income here yet</h3><p>Press Add cash income for cash you receive. Bank payments come in from your bank emails.</p></div>`), 'wide');
     side = panel('This month', 'By type', '', bt.type) + panel('This month', 'By hospital or clinic', '', bt.hosp) + panel('This month', 'Cash and bank', '', `<div class="row between"><span>Cash</span><b class="num">${inr(bt.cash)}</b></div><div class="row between" style="margin-top:6px"><span>Bank</span><b class="num">${inr(bt.bank)}</b></div>`);
   } else if (tab === 'dues') {
     const l = D().dues.map(d => ({...d, next: nextDue(d)})).sort((a,b) => (a.next||'9').localeCompare(b.next||'9'));
