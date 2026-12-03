@@ -968,7 +968,7 @@ function refreshSyncBar(){ const el = document.getElementById('syncbar'); if (el
 document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(() => syncNow(), 800); });
 addEventListener('online', () => syncNow());
 
-const APP_V = '33';
+const APP_V = '34';
 function syncCard(){
   const cfg = syncCfg(), st = (S.data._sync || {}), other = NM[OWNER()==='me'?'husband':'me'];
   if (!cfg) return `<div class="card stack"><div class="row" style="gap:12px">${il('il-family',90,72)}<div class="grow"><h2 style="font-size:15px">Share with ${esc(other.toLowerCase())}'s phone</h2><p class="small muted" style="margin:2px 0 0">Both devices show the same entries, through a Google Sheet that only you own. It takes about 5 minutes, once.</p></div></div>
@@ -1528,9 +1528,11 @@ function pClinics(){
   const evCount = h ? D().events.filter(e => e.hosp === h.id && (evEnd(e) >= today() || e.repeat)).length : 0;
   // Pending = the same case figures as Money > Hospital payments (v30). Before, it read only old Income entries, so cases never showed here.
   const hz = h ? hcData().find(z => z.id === h.id) : null, dueAmt = hz ? hz.pend : 0;
+  // Cases booked for a later date are not pending yet, but show here so a new case never looks missing.
+  const upc = h ? D().events.filter(e => e.hosp === h.id && !e.cancelled && e.date > today() && (e.kind === 'case' || e.kind === 'ref' || e.kind === 'event')) : [], upAmt = sum(upc, e => Number(e.fee) || Number(e.amount) || 0);
   const hCard = h ? `<div class="card"><div class="row between"><span class="chip">${esc(h.kind||'Hospital')}</span><span class="small muted">${esc(h.place||'')}</span></div>
       <h2 style="font-size:19px;margin-top:10px">${esc(h.name)}</h2><div class="small muted">${esc(termsText(h.terms))}</div>
-      <div class="row wrap" style="margin-top:12px;gap:8px"><span class="pill" style="height:30px;border:1px solid var(--line)">${ic('cal')} ${evCount} coming up</span><button class="pill" style="height:30px;border:1px solid var(--line)" data-act="hc-open" data-id="${h.id}">${ic('money')} ${inr(dueAmt)} pending${hz && hz.nadd ? ' · ' + hz.nadd + ' amount' + (hz.nadd === 1 ? '' : 's') + ' to add' : ''} ›</button></div>
+      <div class="row wrap" style="margin-top:12px;gap:8px"><span class="pill" style="height:30px;border:1px solid var(--line)">${ic('cal')} ${evCount} coming up</span><button class="pill" style="height:30px;border:1px solid var(--line)" data-act="hc-open" data-id="${h.id}">${ic('money')} ${inr(dueAmt)} pending${hz && hz.nadd ? ' · ' + hz.nadd + ' amount' + (hz.nadd === 1 ? '' : 's') + ' to add' : ''} ›</button>${upc.length ? `<span class="pill" style="height:30px;border:1px solid var(--line)">${upc.length} upcoming case${upc.length === 1 ? '' : 's'}${upAmt ? ' · ' + inr(upAmt) + ' expected' : ''}</span>` : ''}</div>
       <div class="row" style="margin-top:12px;gap:8px"><button class="btn sm ghost" data-act="hosp-edit" data-id="${h.id}">${ic('edit')} Rename</button><button class="btn sm ghost" data-act="hosp-terms" data-id="${h.id}">${ic('money')} Payment terms</button><button class="btn sm ghost" data-act="hosp-del" data-id="${h.id}">${ic('trash')} Remove</button></div></div>` : '';
   const none = `<div class="card">${empty('il-hospital','Add the places you work','Your hospitals and clinics show up here, each with its own folders.', `<button class="btn sm" data-act="hosp-add">${ic('plus')} Add a hospital</button>`)}
      <div class="small muted" style="text-align:center;margin-top:6px">Quick add your usual places:</div>
@@ -1955,7 +1957,7 @@ function payChain(){
       const sc = nameScore(e.patient || e.title, g.p); if (sc > bs) { bs = sc; best = g; }
     });
     if (best) best.used = true;
-    const fee = Number(e.fee) || 0, due = caseDue(e), r = {e, fee, due, g: best, hosp: e.hosp || (best && best.s.hosp) || ''};
+    const fee = Number(e.fee) || Number(e.amount) || 0, due = caseDue(e), r = {e, fee, due, g: best, hosp: e.hosp || (best && best.s.hosp) || ''};
     if (e.paid) { r.got = Number(e.paid.amount) || 0; r.short = fee && r.got < fee - 1 ? fee - r.got : 0; r.st = r.short ? 'short' : 'ok'; }
     else if (best) {
       r.short = fee && best.g < fee - 1 ? Math.round(fee - best.g) : 0;
@@ -2055,7 +2057,8 @@ function checkBody(){
 const HC_ST = {paid:['ok','Paid'], part:['warn','Part paid'], pend:['bad','Pending'], add:['warn','Expected amount pending']};
 const PAY_OPTS = [['','Not set'],['Cash','Cash'],['Insurance','Insurance']];
 function hcRow(r){
-  const e = r.e, fee = Number(e.fee) || 0;
+  // Your own event types (for example IUI) keep their amount in e.amount, not e.fee; both count as the expected amount.
+  const e = r.e, fee = Number(e.fee) || Number(e.amount) || 0;
   const got = e.paid ? Number(e.paid.amount) || 0 : r.bank ? Number(r.bank.amount) || 0 : (r.g && r.g.s.bank && ['ok','short'].includes(r.st) ? Math.round(r.g.g) : 0);
   const on = e.paid ? e.paid.date || '' : r.bank ? r.bank.date : (r.g && r.g.s.bank ? r.g.s.bank.date : '');
   // A direct bank credit net of TDS counts as fully paid; "Checked" closes a case she has verified.
