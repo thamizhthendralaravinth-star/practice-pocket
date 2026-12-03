@@ -959,7 +959,7 @@ function refreshSyncBar(){ const el = document.getElementById('syncbar'); if (el
 document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(() => syncNow(), 800); });
 addEventListener('online', () => syncNow());
 
-const APP_V = '31';
+const APP_V = '32';
 function syncCard(){
   const cfg = syncCfg(), st = (S.data._sync || {}), other = NM[OWNER()==='me'?'husband':'me'];
   if (!cfg) return `<div class="card stack"><div class="row" style="gap:12px">${il('il-family',90,72)}<div class="grow"><h2 style="font-size:15px">Share with ${esc(other.toLowerCase())}'s phone</h2><p class="small muted" style="margin:2px 0 0">Both devices show the same entries, through a Google Sheet that only you own. It takes about 5 minutes, once.</p></div></div>
@@ -2986,6 +2986,8 @@ function render(){
         <button class="${active==='more'?'on':''}" data-act="go" data-p="more" aria-label="More">${ic('menu')}</button>
       </nav></div>${sheetHtml}`;
   }
+  // keep the chosen tab in view: a tab row that scrolls sideways used to jump back to the start after every tap
+  root.querySelectorAll('.pills, .seg').forEach(r => { const on = r.querySelector('.on'); if (!on || r.scrollWidth <= r.clientWidth) return; const a = r.getBoundingClientRect(), b = on.getBoundingClientRect(); r.scrollLeft += (b.left - a.left) - (a.width - b.width) / 2; });
   if (keepFocus) { const el = document.getElementById(keepFocus); if (el && el.focus) { el.focus(); try { if (caret != null) el.setSelectionRange(caret, caret); } catch(e){} } }
 }
 function openLockQuiet(){ S.lock = newLock(); }
