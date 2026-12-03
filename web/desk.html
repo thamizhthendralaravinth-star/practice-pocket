@@ -273,6 +273,7 @@ body.laptop .lp-search{border:1px solid #E3DED3;height:40px;border-radius:10px}
 .wc{min-height:40px;padding:3px;display:flex;flex-direction:column;gap:2px;min-width:0}
 .wev{font-size:11.5px;background:var(--ink);color:#fff;border-radius:6px;padding:3px 6px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .tbl-wrap{overflow-x:auto;margin:-14px -18px}
+.ct-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;border:1px solid var(--line);border-radius:12px}.ct{font-size:13px}.ct th,.ct td{padding:8px 10px;white-space:nowrap}.ct td.small{white-space:normal;min-width:140px}.ct th.r,.ct td.r{text-align:right}.ct .btn.sm{height:30px;padding:0 10px}
 .tbl{width:100%;border-collapse:collapse;font-size:13.5px}
 .tbl th{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:500;text-align:left;padding:10px 14px;background:var(--sage-l);border-bottom:1px solid var(--line);white-space:nowrap}
 .tbl td{padding:10px 14px;border-bottom:1px solid var(--line);vertical-align:middle}
@@ -968,7 +969,7 @@ function refreshSyncBar(){ const el = document.getElementById('syncbar'); if (el
 document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(() => syncNow(), 800); });
 addEventListener('online', () => syncNow());
 
-const APP_V = '34';
+const APP_V = '35';
 function syncCard(){
   const cfg = syncCfg(), st = (S.data._sync || {}), other = NM[OWNER()==='me'?'husband':'me'];
   if (!cfg) return `<div class="card stack"><div class="row" style="gap:12px">${il('il-family',90,72)}<div class="grow"><h2 style="font-size:15px">Share with ${esc(other.toLowerCase())}'s phone</h2><p class="small muted" style="margin:2px 0 0">Both devices show the same entries, through a Google Sheet that only you own. It takes about 5 minutes, once.</p></div></div>
@@ -2203,7 +2204,20 @@ function pendingBody(){
   return `<div class="stack"><div class="row wrap" style="gap:8px;align-items:center"><button class="btn sm ghost" data-act="hc-back">‹ All hospitals</button><h2 style="margin:0;font-size:18px">${esc(h.name)}</h2><button class="btn sm ghost" data-act="hc-csv" style="margin-left:auto">${ic('report')} Download Excel</button></div>
     <div class="kpis">${tile('Amount pending', inr(h.pendAll), h.pendAll ? 'bad' : '')}${tile('Cases waiting', h.l.length)}${tile('Needs a look', h.look, h.look ? 'bad' : '')}${tile('Amounts to add', h.nadd, h.nadd ? 'warn' : '')}</div>
     ${keys.map((k, i) => { const l = months[k].sort((a, b) => b.e.date.localeCompare(a.e.date)); const open = k in S.hc.open ? S.hc.open[k] : i === 0 || l.some(x => caseFlag(x));
-      return `<details class="hc-m card" data-mk="${k}" ${open ? 'open' : ''}><summary><span class="t">${MON[Number(k.slice(5)) - 1]} ${k.slice(0, 4)}</span><span class="small muted">${l.length} waiting</span><span class="row wrap" style="gap:6px;margin-left:auto">${hcTags(l.filter(x => x.pend).length, sum(l, x => x.pend), l.filter(x => x.st === 'add').length)}</span></summary><div class="list" style="margin-top:8px">${l.map(pendRow).join('')}</div></details>`; }).join('')}</div>`;
+      return `<details class="hc-m card" data-mk="${k}" ${open ? 'open' : ''}><summary><span class="t">${MON[Number(k.slice(5)) - 1]} ${k.slice(0, 4)}</span><span class="small muted">${l.length} waiting</span><span class="row wrap" style="gap:6px;margin-left:auto">${hcTags(l.filter(x => x.pend).length, sum(l, x => x.pend), l.filter(x => x.st === 'add').length)}</span></summary><div style="margin-top:8px">${caseTable(l, 'pend')}</div></details>`; }).join('')}<p class="small muted" style="margin:0">Only cases still waiting for money. Paid cases are in Income › ${esc(h.name)}. Slide the table sideways on the phone.</p></div>`;
+}
+/* Patient-wise table under a hospital (v35): the IC 2025 sheet columns plus what the app checked. */
+function caseTable(l, mode){
+  const dm = dt => dt ? fmtDay(dt).replace(/^\w+, /, '') : '—';
+  const rows = l.map(x => { const e = x.e, r = x.r, g = r.g, s = g && g.s, f = caseFlag(x);
+    const hsays = g ? `<span style="color:var(--ok)">${inr(g.g)}</span>` : '<span class="muted">not yet</span>';
+    const bank = e.paid ? (e.paid.credit ? '✓ bank' : 'marked received') : s && s.bank ? '✓ ' + esc(s.bank.label || 'bank') : r.bank ? '✓ ' + esc(r.bank.label || 'bank') : '<span class="muted">not yet</span>';
+    const st = f ? `<span class="chip bad">${esc(f)}</span>` : x.st === 'paid' ? '<span class="chip ok">Paid</span>' : x.st === 'part' ? `<span class="chip warn">Part · ${inr(x.pend)} left</span>` : x.st === 'add' ? '<span class="chip warn">Amount to add</span>' : `<span class="chip bad">Pending${r.lateDays ? ' · ' + r.lateDays + ' days late' : ''}</span>`;
+    const team = teamOf(e).map(t => esc(t.name || t.role) + (t.payer === 'hospital' ? ' (hospital)' : t.payer === 'me' ? ' (I pay)' : '')).join(', ');
+    const acts = `<button class="btn sm ghost" data-act="hc-edit" data-id="${e.id}">${ic('edit')}</button>` + (mode === 'pend' ? `<button class="btn sm ghost" data-act="hc-paid" data-id="${e.id}">Received</button>${f ? `<button class="btn sm" data-act="pi-checked" data-id="${e.id}">✓ Checked</button>` : ''}<button class="btn sm ghost" data-act="pi-cancel" data-id="${e.id}">Cancel</button>` : '');
+    return `<tr class="ct-row" data-id="${e.id}"><td>${e.patient ? pname(e.patient) : '<span class="muted">—</span>'}${x.chk ? ' <span class="chip warn">Please check</span>' : ''}</td><td>${esc(e.title || 'Case')}${e.kind === 'ref' ? ' <span class="chip">Referral</span>' : ''}</td><td style="white-space:nowrap">${dm(e.date)}</td><td>${esc(e.pay || '')}</td><td class="r">${x.fee ? inr(x.fee) : '—'}</td><td>${hsays}</td><td class="r">${x.got ? inr(x.got) : '—'}</td><td style="white-space:nowrap">${x.on ? dm(x.on) : '—'}</td><td>${bank}</td><td>${st}</td><td>${team}</td><td class="small">${esc(e.notes || '')}</td><td><div class="row" style="gap:4px;flex-wrap:nowrap">${acts}</div></td></tr>`; });
+  const cols = ['Patient', 'Procedure', 'Date', 'Cash / Ins / Ref', 'Expected', 'Hospital says', 'Received', 'Credited on', 'Bank', 'Status', 'Team', 'Notes', ''];
+  return `<div class="ct-wrap"><table class="tbl ct"><thead><tr>${cols.map((c, i) => `<th class="${[4, 6].includes(i) ? 'r' : ''}">${c}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`;
 }
 /* Income: only money that really came, by the month it came. */
 function incomeData(){
@@ -2233,7 +2247,15 @@ function incomeBody(){
     return `<details class="item pi-inc"><summary style="display:flex;gap:10px;align-items:center;cursor:pointer;list-style:none;width:100%"><span class="dot">${ic('clinic')}</span><div class="grow"><div class="t">${esc(x.name)} · ${x.l.length === 1 ? (x.l[0].e.patient ? pname(x.l[0].e.patient) : esc(x.l[0].e.title || 'Case')) : x.l.length + ' cases'}${x.l.some(y => y.pend) ? ' <span class="chip warn" style="font-size:11px">part</span>' : ''}</div><div class="small muted">${fmtDay(x.date)}${x.label ? ' · ' + esc(x.label) : ''}</div></div><span class="amt">${inr(x.amt)}</span></summary>
       <div class="small" style="padding:6px 0 0 42px">${x.l.map(y => `${y.e.patient ? pname(y.e.patient) : ''} · ${esc(y.e.title || 'Case')} · ${fmtDay(y.e.date).replace(/^\w+, /, '')} · ${inr(y.got)}${y.pend ? ` <b style="font-weight:500;color:var(--bad)">(${inr(y.pend)} still pending)</b>` : ''}`).join('<br>')}</div></details>`;
   };
-  return `<div class="stack"><div class="kpis">${tile('Received this month', inr(sum(l.filter(x => monthKey(x.date) === mk), x => x.amt)))}${tile('Cash this month', inr(sum(l.filter(x => x.kind === 'cash' && monthKey(x.date) === mk), x => x.amt)))}${tile('Hospital payments this month', inr(sum(l.filter(x => x.kind === 'hosp' && monthKey(x.date) === mk), x => x.amt)))}</div>
+  const hsAll = hcData().filter(z => z.id && z.l.some(x => x.got));
+  const hsel = S.incH && hsAll.find(z => z.id === S.incH);
+  if (hsel) { const pl = hsel.l.filter(x => x.got), ms = {}; pl.forEach(x => (ms[monthKey(x.on || x.e.date)] = ms[monthKey(x.on || x.e.date)] || []).push(x));
+    return `<div class="stack"><div class="row wrap" style="gap:8px;align-items:center"><button class="btn sm ghost" data-act="inc-h" data-v="">‹ All income</button><h2 style="margin:0;font-size:18px">${esc(hsel.name)}</h2></div>
+      <div class="kpis">${tile('Cases paid', pl.length)}${tile('Received', inr(sum(pl, x => x.got)))}${tile('Still pending here', inr(hsel.pend))}</div>
+      ${Object.keys(ms).sort().reverse().map(k => `<div class="card"><div class="row between"><b style="font-weight:600">${MON[Number(k.slice(5)) - 1]} ${k.slice(0, 4)}</b><span class="amt">${inr(sum(ms[k], x => x.got))}</span></div><div style="margin-top:8px">${caseTable(ms[k].sort((a, b) => String(b.on || b.e.date).localeCompare(String(a.on || a.e.date))), 'inc')}</div></div>`).join('')}
+      <p class="small muted" style="margin:0">Grouped by the month the money came. Cases still waiting are in Amount pending.</p></div>`; }
+  const hchips = hsAll.length ? `<div class="row wrap" style="gap:6px;align-items:center"><span class="small muted">Patient list by hospital:</span>${hsAll.map(z => `<button class="pill" data-act="inc-h" data-v="${esc(z.id)}">${esc(z.name)}</button>`).join('')}</div>` : '';
+  return `<div class="stack">${hchips}<div class="kpis">${tile('Received this month', inr(sum(l.filter(x => monthKey(x.date) === mk), x => x.amt)))}${tile('Cash this month', inr(sum(l.filter(x => x.kind === 'cash' && monthKey(x.date) === mk), x => x.amt)))}${tile('Hospital payments this month', inr(sum(l.filter(x => x.kind === 'hosp' && monthKey(x.date) === mk), x => x.amt)))}</div>
     <div class="row wrap" style="gap:8px;align-items:center">${incFilterBar().replace('margin:0 0 8px', 'margin:0')}<button class="btn sm" data-act="cash-add" style="margin-left:auto">${ic('plus')} Add cash income</button></div>
     <p class="small muted" style="margin:0">Only money that has really come. Cases move here from Pending when the bank credit matches, or when you press Mark received.</p>
     ${keys.length ? keys.map((k, i) => `<details class="hc-m card" data-mk="in-${k}" ${(('in-' + k) in ((S.hc || {}).open || {}) ? S.hc.open['in-' + k] : i === 0) ? 'open' : ''}><summary><span class="t">${MON[Number(k.slice(5)) - 1]} ${k.slice(0, 4)}</span><span class="amt" style="margin-left:auto">${inr(sum(months[k], x => x.amt))}</span></summary><div class="list" style="margin-top:8px">${months[k].map(row).join('')}</div></details>`).join('')
@@ -3174,7 +3196,8 @@ document.addEventListener('click', async ev => {
   const d = S.data;
   switch (a) {
     case 'go': S.page = el.dataset.p; S.query=''; S.sheet = null; render(); scrollTo(0,0); break;
-    case 'sub': S.sub[el.dataset.s] = el.dataset.v; if (el.dataset.s==='reports') S.sub.roff = 0; render(); break;
+    case 'inc-h': S.incH = el.dataset.v || ''; render(); scrollTo(0, 0); break;
+    case 'sub': if (el.dataset.s === 'money') S.incH = ''; S.sub[el.dataset.s] = el.dataset.v; if (el.dataset.s==='reports') S.sub.roff = 0; render(); break;
     case 'area': S.areaFilter = el.dataset.k ? (S.areaFilter===el.dataset.k?null:el.dataset.k) : null; render(); break;
     case 'names': d.settings.hideNames = !d.settings.hideNames; persist(); render(); toast(d.settings.hideNames?'Patient names hidden':'Patient names shown'); break;
     case 'profiles': profileSheet(); break;
