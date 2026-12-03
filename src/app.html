@@ -968,7 +968,7 @@ function refreshSyncBar(){ const el = document.getElementById('syncbar'); if (el
 document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(() => syncNow(), 800); });
 addEventListener('online', () => syncNow());
 
-const APP_V = '35';
+const APP_V = '36';
 function syncCard(){
   const cfg = syncCfg(), st = (S.data._sync || {}), other = NM[OWNER()==='me'?'husband':'me'];
   if (!cfg) return `<div class="card stack"><div class="row" style="gap:12px">${il('il-family',90,72)}<div class="grow"><h2 style="font-size:15px">Share with ${esc(other.toLowerCase())}'s phone</h2><p class="small muted" style="margin:2px 0 0">Both devices show the same entries, through a Google Sheet that only you own. It takes about 5 minutes, once.</p></div></div>
@@ -1159,8 +1159,32 @@ const hospKey = n => String(n || '').toLowerCase().replace(/[^a-z0-9]+/g, '');
 function addHosp(name, kind, place){
   const d = D(); name = String(name || '').replace(/\s+/g, ' ').trim(); if (!name) return '';
   const same = d.hospitals.find(h => hospKey(h.name) === hospKey(name)); if (same) return same.id;
+  const al = (d.hospAlias || {})[hospKey(name)]; if (al && d.hospitals.some(h => h.id === al)) return al;
   const id = uid('h'); d.hospitals.push({id, name, kind: kind || (/clinic/i.test(name) ? 'Clinic' : /ivf/i.test(name) ? 'IVF centre' : 'Hospital'), place: place || ''}); return id;
 }
+
+/* One hospital list (v36): names that look alike are shown to her as "Same place?"; nothing joins on its own. */
+const HGEN = /^(the|dr|sri|shri|new|hospital|hospitals|clinic|clinics|multispeciality|multispecialty|multi|speciality|specialty|super|centre|center|ivf|fertility|nursing|home|pvt|ltd|and|&)$/i;
+const hospSound = n => String(n || '').toLowerCase().split(/[^a-z0-9]+/).filter(w => w && !HGEN.test(w)).join('')
+  .replace(/sh/g, 's').replace(/th/g, 't').replace(/w/g, 'v').replace(/y/g, 'i').replace(/ee/g, 'i').replace(/ai/g, 'i').replace(/^[ae]i?s/, 'is').replace(/(.)\1+/g, '$1');
+function editDist(a, b){ const m = a.length, n = b.length, d = Array.from({length: m + 1}, (_, i) => [i]); for (let j = 1; j <= n; j++) d[0][j] = j;
+  for (let i = 1; i <= m; i++) for (let j = 1; j <= n; j++) d[i][j] = Math.min(d[i-1][j] + 1, d[i][j-1] + 1, d[i-1][j-1] + (a[i-1] === b[j-1] ? 0 : 1)); return d[m][n]; }
+function hospLike(a, b){ const x = hospSound(a), y = hospSound(b); if (!x || !y) return false; if (x === y) return true;
+  if (Math.min(x.length, y.length) >= 4 && (x.includes(y) || y.includes(x))) return true; return Math.min(x.length, y.length) >= 5 && editDist(x, y) <= 2; }
+function hospPairs(){ const d = D(), hs = d.hospitals || [], no = d.hospDiff || {}, out = [];
+  for (let i = 0; i < hs.length; i++) for (let j = i + 1; j < hs.length; j++) { const a = hs[i], b = hs[j], k = [a.id, b.id].sort().join('|'); if (!no[k] && hospLike(a.name, b.name)) out.push([a, b, k]); }
+  return out; }
+const hospUse = id => { const d = D(); return (d.events || []).filter(e => e.hosp === id).length + (d.income || []).filter(i => i.hosp === id).length; };
+function hospSameCard(){ const l = hospPairs(); if (!l.length) return '';
+  const nm = h => `<b style="font-weight:600">${esc(h.name)}</b> <span class="small muted">· ${hospUse(h.id)} entr${hospUse(h.id) === 1 ? 'y' : 'ies'}</span>`;
+  return `<div class="card stack" style="background:var(--beige);border-color:#E6D9BF;gap:8px"><b style="font-weight:600">Are these the same place?</b><p class="small muted" style="margin:0">Pick the name to keep. Everything under the other name moves to it, and that name is remembered for later imports and emails.</p>
+    ${l.map(([a, b, k]) => `<div class="stack" style="gap:6px;padding-top:8px;border-top:1px solid #E6D9BF"><div>${nm(a)}<br>${nm(b)}</div><div class="row wrap" style="gap:6px"><button class="btn sm" data-act="h-same" data-keep="${a.id}" data-drop="${b.id}">Same · keep "${esc(a.name)}"</button><button class="btn sm" data-act="h-same" data-keep="${b.id}" data-drop="${a.id}">Same · keep "${esc(b.name)}"</button><button class="btn sm ghost" data-act="h-diff" data-k="${k}">Different places</button></div></div>`).join('')}</div>`; }
+function hospMerge(keep, drop){ const d = D(), A = d.hospitals.find(h => h.id === keep), B = d.hospitals.find(h => h.id === drop); if (!A || !B) return;
+  ['events', 'income', 'todos', 'expenses', 'stmts'].forEach(k => (d[k] || []).forEach(x => { if (x.hosp === drop) x.hosp = keep; }));
+  if (d.folders && d.folders[drop]) { d.folders[keep] = (d.folders[keep] || []).concat(d.folders[drop]); delete d.folders[drop]; }
+  if (!A.terms && B.terms) A.terms = B.terms;
+  d.hospAlias = d.hospAlias || {}; d.hospAlias[hospKey(B.name)] = keep; Object.keys(d.hospAlias).forEach(k => { if (d.hospAlias[k] === drop) d.hospAlias[k] = keep; });
+  d.hospitals = d.hospitals.filter(h => h.id !== drop); if (S.sub.hosp === drop) S.sub.hosp = keep; if (S.hc && S.hc.h === drop) S.hc.h = keep; }
 
 function header(title, sub){
   if (MODE === 'laptop') return lpHeader(title, sub);
@@ -1541,8 +1565,9 @@ function pClinics(){
       ${folders.length ? `<div class="grid2">${folders.map(f => `<button class="folder" data-act="folder-open" data-id="${f.id}">${ic('folder')}<b>${esc(f.name)}</b><span class="small muted">${f.items.length} item${f.items.length===1?'':'s'}</span></button>`).join('')}</div>`
       : `<div class="card">${empty('il-folder','No folders yet','Make folders for OT lists, reports, follow-ups or billing.')}<div class="row wrap" style="justify-content:center">${SUGGEST_FOLDERS.map(n => `<button class="chip" style="padding:6px 10px" data-act="folder-quick" data-n="${n}">${ic('plus')} ${n}</button>`).join('')}</div></div>`}</div>` : '';
   const rani = raniCard();
-  if (MODE === 'laptop') return `${header('Clinics','Your hospitals, folders and the Rani Clinic link')}${chips}<div class="cols two"><div class="stack">${hs.length?hCard:none}${fold}</div><div class="stack">${rani}</div></div>`;
-  return `${header('Clinics')}${chips}${hs.length?hCard:none}${fold}${rani}`;
+  const same = hospSameCard();
+  if (MODE === 'laptop') return `${header('Clinics','Your hospitals, folders and the Rani Clinic link')}${chips}${same}<div class="cols two"><div class="stack">${hs.length?hCard:none}${fold}</div><div class="stack">${rani}</div></div>`;
+  return `${header('Clinics')}${chips}${same}${hs.length?hCard:none}${fold}${rani}`;
 }
 function raniCard(){
   const s = D().settings;
@@ -1840,6 +1865,7 @@ function mailDup(x){
 }
 function mailHosp(party){
   const k = hospKey(party); if (!k) return '';
+  const al = Object.entries(D().hospAlias || {}).find(([a]) => a.length >= 4 && k.includes(a)); if (al && D().hospitals.some(h => h.id === al[1])) return al[1];
   const GEN = /^(the|dr|sri|shri|new|hospital|hospitals|clinic|multispeciality|multi|speciality|centre|center|ivf)$/i;
   const h = D().hospitals.find(h => { const w = String(h.name).split(/\s+/).find(w => w.length >= 4 && !GEN.test(w)); return w && k.includes(hospKey(w)); });
   return h ? h.id : '';
@@ -2195,7 +2221,7 @@ function pendingBody(){
   const tools = `<div class="row wrap small" style="gap:8px;align-items:center"><span class="muted">Showing: <b style="font-weight:500;color:var(--ink)">${esc(view)}</b></span><button class="link small" data-act="profiles">Change view</button><label class="btn sm ghost" style="margin-left:auto">${ic('in')} Import old cases<input type="file" accept=".json,application/json,text/plain" id="imp-cases" hidden></label><button class="btn sm ghost" data-act="ref-add">${ic('plus')} Add referral</button></div>`;
   if (!h) {
     const kp = `<div class="kpis">${tile('Pending from hospitals', inr(sum(all, x => x.pend)), 'bad')}${tile('Needs a look', all.filter(x => caseFlag(x)).length, all.some(x => caseFlag(x)) ? 'bad' : '', 'short or not in bank')}${tile('Amounts to add', all.filter(x => x.st === 'add').length, all.some(x => x.st === 'add') ? 'warn' : '')}${tile('Team fees to pay', dueTeam.length + ' ' + (dueTeam.length === 1 ? 'person' : 'people'), '', 'see Team fees ›', 'pi-team')}</div>`;
-    return `<div class="stack">${tools}${kp}${hs.length ? `<div class="list">${hs.map(z => `<button class="item hc-h" data-act="hc-open" data-id="${esc(z.id)}" style="width:100%;text-align:left;flex-wrap:wrap;align-items:flex-start"><span class="dot">${ic('clinic')}</span><div class="grow" style="min-width:160px"><div class="t">${esc(z.name)}</div><div class="small muted">${z.l.length} case${z.l.length === 1 ? '' : 's'} waiting${z.look ? ` · <b style="font-weight:500;color:var(--bad)">${z.look} need${z.look === 1 ? 's' : ''} a look</b>` : ''}</div><div class="row wrap" style="gap:6px;margin-top:4px">${hcTags(z.np, z.pend, z.nadd)}</div></div>${ic('next')}</button>`).join('')}</div>`
+    return `<div class="stack">${tools}${hospSameCard()}${kp}${hs.length ? `<div class="list">${hs.map(z => `<button class="item hc-h" data-act="hc-open" data-id="${esc(z.id)}" style="width:100%;text-align:left;flex-wrap:wrap;align-items:flex-start"><span class="dot">${ic('clinic')}</span><div class="grow" style="min-width:160px"><div class="t">${esc(z.name)}</div><div class="small muted">${z.l.length} case${z.l.length === 1 ? '' : 's'} waiting${z.look ? ` · <b style="font-weight:500;color:var(--bad)">${z.look} need${z.look === 1 ? 's' : ''} a look</b>` : ''}</div><div class="row wrap" style="gap:6px;margin-top:4px">${hcTags(z.np, z.pend, z.nadd)}</div></div>${ic('next')}</button>`).join('')}</div>`
       : empty('il-piggy', 'Nothing pending', 'Cases you add to the calendar with a hospital show here until the money reaches your bank.')}</div>`;
   }
   const months = {}; h.l.forEach(x => (months[monthKey(x.e.date)] = months[monthKey(x.e.date)] || []).push(x));
@@ -2217,6 +2243,38 @@ function caseTable(l, mode){
     return `<tr class="ct-row" data-id="${e.id}"><td>${e.patient ? pname(e.patient) : '<span class="muted">—</span>'}${x.chk ? ' <span class="chip warn">Please check</span>' : ''}</td><td>${esc(e.title || 'Case')}${e.kind === 'ref' ? ' <span class="chip">Referral</span>' : ''}</td><td style="white-space:nowrap">${dm(e.date)}</td><td>${esc(e.pay || '')}</td><td class="r">${x.fee ? inr(x.fee) : '—'}</td><td>${hsays}</td><td class="r">${x.got ? inr(x.got) : '—'}</td><td style="white-space:nowrap">${x.on ? dm(x.on) : '—'}</td><td>${bank}</td><td>${st}</td><td>${team}</td><td class="small">${esc(e.notes || '')}</td><td><div class="row" style="gap:4px;flex-wrap:nowrap">${acts}</div></td></tr>`; });
   const cols = ['Patient', 'Procedure', 'Date', 'Cash / Ins / Ref', 'Expected', 'Hospital says', 'Received', 'Credited on', 'Bank', 'Status', 'Team', 'Notes', ''];
   return `<div class="ct-wrap"><table class="tbl ct"><thead><tr>${cols.map((c, i) => `<th class="${[4, 6].includes(i) ? 'r' : ''}">${c}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`;
+}
+/* Hospital payout list (v36): a file with what a hospital plans to pay per case. Fills the matching cases (expected amount and
+   team paid by the hospital); a case not found is added on the month's last day with "Please check". Shown first, saved on OK. */
+function payoutFind(hid, r, month){
+  const tk = nameToks(r.patient), near = x => { const a = nameToks(x.patient); return tk.some(t => a.some(u => u === t || (t.length >= 5 && u.length >= 5 && (editDist(t, u) <= 2 || t.startsWith(u) || u.startsWith(t))))); };
+  const from = addDays(month + '-01', -20), to = addDays(month + '-28', 25);
+  return (D().events || []).find(e => e.hosp === hid && !e.cancelled && e.kind !== 'ref' && e.date >= from && e.date <= to && near(e));
+}
+function payoutPlan(p){
+  const d = D(), hs = d.hospitals || [], k = hospKey(p.hosp), al = (d.hospAlias || {})[k];
+  const h = hs.find(x => x.id === al) || hs.find(x => hospKey(x.name) === k) || hs.find(x => hospLike(x.name, p.hosp));
+  return {h, rows: (p.rows || []).map(r => ({r, e: h ? payoutFind(h.id, r, p.month) : null}))};
+}
+function payoutSheet(p){
+  S.payout = p; const pl = payoutPlan(p), last = monthEnd(p.month);
+  sheet('Hospital payout list', `<p class="small muted" style="margin:0">${esc(pl.h ? pl.h.name : p.hosp)} · ${MON[Number(p.month.slice(5)) - 1]} ${p.month.slice(0, 4)} · not paid yet, so these stay in Amount pending.</p>
+    <div class="list">${pl.rows.map(({r, e}) => `<div class="item" style="align-items:flex-start"><div class="grow"><div class="t">${pname(r.patient)} · ${esc(r.title || 'Case')}</div>
+      <div class="small muted">${e ? `Your case on ${fmtDay(e.date)} · expected ${e.fee ? inr(e.fee) : 'not added'} → <b style="font-weight:600;color:var(--ink)">${inr(r.fee)}</b>` : `Not found in the calendar · will be added on ${fmtDay(last)} with "Please check"`}</div>
+      ${(r.team || []).length ? `<div class="small muted">Team, paid by the hospital: ${r.team.map(t => esc(t.name) + ' (' + esc(t.role) + ') ' + inr(t.amount)).join(' · ')}</div>` : ''}${r.notes ? `<div class="small muted">${esc(r.notes)}</div>` : ''}</div><span class="amt">${inr(r.fee)}</span></div>`).join('')}</div>
+    <div class="row between"><b style="font-weight:600">Your total</b><b class="amt">${inr(sum(pl.rows, x => x.r.fee))}</b></div>
+    <button class="btn block" data-act="payout-save">Save to my cases</button>`);
+}
+const monthEnd = m => { const d0 = parseD(m + '-01'); d0.setMonth(d0.getMonth() + 1); d0.setDate(0); return ymd(d0); };
+function payoutSave(){
+  const p = S.payout; if (!p) return; const d = D(), pl = payoutPlan(p), hid = pl.h ? pl.h.id : addHosp(p.hosp); let n = 0, a = 0;
+  pl.rows.forEach(({r, e}) => {
+    if (!e) { e = {id: uid('ev'), kind: 'case', title: r.title || 'Case', type: 'Case', date: monthEnd(p.month), time: '', endDate: '', endTime: '', allDay: true, owner: p.owner || 'me', hosp: hid, patient: r.patient, fee: 0, notes: 'Please check: date not known (from hospital payout list)'}; d.events.push(e); a++; } else n++;
+    e.fee = Number(r.fee) || e.fee; if (r.notes) e.notes = [e.notes, r.notes].filter(Boolean).join(' · ');
+    const team = teamOf(e).slice(); (r.team || []).forEach(t => { const o = team.find(x => hospKey(x.name) === hospKey(t.name)); const v = {name: t.name, role: t.role, payer: 'hospital', amount: Number(t.amount) || 0, status: 'pending'};
+      if (o) Object.assign(o, v); else team.push(Object.assign({id: uid('tm')}, v)); });
+    e.team = team; });
+  S.payout = null; persist(); closeSheet(); toast(`${n} case${n === 1 ? '' : 's'} updated${a ? `, ${a} added (please check the dates)` : ''}`);
 }
 /* Income: only money that really came, by the month it came. */
 function incomeData(){
@@ -3195,6 +3253,9 @@ document.addEventListener('click', async ev => {
   const d = S.data;
   switch (a) {
     case 'go': S.page = el.dataset.p; S.query=''; S.sheet = null; render(); scrollTo(0,0); break;
+    case 'payout-save': payoutSave(); break;
+    case 'h-same': { const B = D().hospitals.find(h => h.id === el.dataset.drop), A = D().hospitals.find(h => h.id === el.dataset.keep); hospMerge(el.dataset.keep, el.dataset.drop); persist(); render(); toast(B && A ? `"${B.name}" joined "${A.name}"` : 'Joined'); break; }
+    case 'h-diff': { const d = D(); d.hospDiff = d.hospDiff || {}; d.hospDiff[el.dataset.k] = 1; persist(); render(); toast('Kept as different places'); break; }
     case 'inc-h': S.incH = el.dataset.v || ''; render(); scrollTo(0, 0); break;
     case 'sub': if (el.dataset.s === 'money') S.incH = ''; S.sub[el.dataset.s] = el.dataset.v; if (el.dataset.s==='reports') S.sub.roff = 0; render(); break;
     case 'area': S.areaFilter = el.dataset.k ? (S.areaFilter===el.dataset.k?null:el.dataset.k) : null; render(); break;
@@ -3409,7 +3470,7 @@ document.addEventListener('change', async ev => {
   if (ev.target.id === 'ev-hosp' || ev.target.id === 'ci-hosp') { const w = document.getElementById('ev-newhosp-wrap'); if (w) { w.hidden = ev.target.value !== '__new'; if (!w.hidden) document.getElementById('ev-newhosp').focus(); } return; }
   if (ev.target.id === 'imp-cases' && ev.target.files[0]) {
     // Old cases from a file she downloads (v29). Same rules as reading them from the Sheet: nothing already in the app is changed.
-    try { const l = JSON.parse(await ev.target.files[0].text()); if (!Array.isArray(l)) throw 0;
+    try { const l = JSON.parse(await ev.target.files[0].text()); if (l && l.type === 'payout' && l.month && Array.isArray(l.rows)) { ev.target.value = ''; payoutSheet(l); return; } if (!Array.isArray(l)) throw 0;
       const d = S.data, st = {}; let n = 0; l.forEach((c, i) => { if (c && takeMail('file' + i, {data: 'plain:' + JSON.stringify(Object.assign({}, c, {type: 'case'})), updated: 1}, d, st)) n++; });
       persist(); render(); toast(n ? n + ' old case' + (n === 1 ? '' : 's') + ' added' : 'These cases are already in the app'); } catch(e){ toast('That file is not a cases file'); }
     ev.target.value = ''; return; }
