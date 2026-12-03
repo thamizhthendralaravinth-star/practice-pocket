@@ -959,7 +959,7 @@ function refreshSyncBar(){ const el = document.getElementById('syncbar'); if (el
 document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(() => syncNow(), 800); });
 addEventListener('online', () => syncNow());
 
-const APP_V = '28';
+const APP_V = '29';
 function syncCard(){
   const cfg = syncCfg(), st = (S.data._sync || {}), other = NM[OWNER()==='me'?'husband':'me'];
   if (!cfg) return `<div class="card stack"><div class="row" style="gap:12px">${il('il-family',90,72)}<div class="grow"><h2 style="font-size:15px">Share with ${esc(other.toLowerCase())}'s phone</h2><p class="small muted" style="margin:2px 0 0">Both devices show the same entries, through a Google Sheet that only you own. It takes about 5 minutes, once.</p></div></div>
@@ -2059,7 +2059,7 @@ function hcBody(){
   S.hc = S.hc || {h: null, pend: false, open: {}};
   const hs = hcData(), h = S.hc.h != null ? hs.find(z => z.id === S.hc.h) : null;
   const view = S.profile === 'together' ? 'Together' : NM[S.profile] || NM.me;
-  const who = `<div class="row wrap small" style="gap:8px;align-items:center"><span class="muted">Showing: <b style="font-weight:500;color:var(--ink)">${esc(view)}</b></span><button class="link small" data-act="profiles">Change view</button><button class="btn sm ghost" data-act="ref-add" style="margin-left:auto">${ic('plus')} Add referral</button></div>`;
+  const who = `<div class="row wrap small" style="gap:8px;align-items:center"><span class="muted">Showing: <b style="font-weight:500;color:var(--ink)">${esc(view)}</b></span><button class="link small" data-act="profiles">Change view</button><label class="btn sm ghost" style="margin-left:auto">${ic('in')} Import old cases<input type="file" accept=".json,application/json,text/plain" id="imp-cases" hidden></label><button class="btn sm ghost" data-act="ref-add">${ic('plus')} Add referral</button></div>`;
   if (!h) {
     return `<div class="stack">${who}${hs.length ? `<div class="list">${hs.map(z => `<button class="item hc-h" data-act="hc-open" data-id="${esc(z.id)}" style="width:100%;text-align:left;flex-wrap:wrap;align-items:flex-start"><span class="dot">${ic('clinic')}</span><div class="grow" style="min-width:160px"><div class="t">${esc(z.name)}</div><div class="small muted">${z.l.length} case${z.l.length === 1 ? '' : 's'} · expected ${inr(z.exp)} · received ${inr(z.got)}</div><div class="row wrap" style="gap:6px;margin-top:4px">${hcTags(z.np, z.pend, z.nadd)}</div></div>${ic('next')}</button>`).join('')}</div>`
       : empty('il-piggy', 'No cases yet', 'Add a case to the calendar and choose the hospital. It shows here the same day, so you can add the amount later.')}</div>`;
@@ -3170,6 +3170,12 @@ document.addEventListener('click', ev => {
 document.addEventListener('change', async ev => {
   if (ev.target.id === 'ev-dlen') { evApply(ev.target.closest('form')); return; }
   if (ev.target.id === 'ev-hosp') { const w = document.getElementById('ev-newhosp-wrap'); if (w) { w.hidden = ev.target.value !== '__new'; if (!w.hidden) document.getElementById('ev-newhosp').focus(); } return; }
+  if (ev.target.id === 'imp-cases' && ev.target.files[0]) {
+    // Old cases from a file she downloads (v29). Same rules as reading them from the Sheet: nothing already in the app is changed.
+    try { const l = JSON.parse(await ev.target.files[0].text()); if (!Array.isArray(l)) throw 0;
+      const d = S.data, st = {}; let n = 0; l.forEach((c, i) => { if (c && takeMail('file' + i, {data: 'plain:' + JSON.stringify(Object.assign({}, c, {type: 'case'})), updated: 1}, d, st)) n++; });
+      persist(); render(); toast(n ? n + ' old case' + (n === 1 ? '' : 's') + ' added' : 'These cases are already in the app'); } catch(e){ toast('That file is not a cases file'); }
+    ev.target.value = ''; return; }
   if (['cap-photo','cap-pick','doc-photo','xp-photo'].includes(ev.target.id) && ev.target.files[0]) { try { gotPhoto(ev.target.id, await shrinkPhoto(ev.target.files[0], ev.target.id === 'xp-photo' ? 640 : 1000)); } catch(e){ toast('Could not read that photo'); } return; }
   if (ev.target.dataset.act === 'autolock') { S.data.settings.autoLock = Number(ev.target.value); persist(); render(); toast('Auto-lock updated'); }
 });
