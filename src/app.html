@@ -959,7 +959,7 @@ function refreshSyncBar(){ const el = document.getElementById('syncbar'); if (el
 document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(() => syncNow(), 800); });
 addEventListener('online', () => syncNow());
 
-const APP_V = '29';
+const APP_V = '30';
 function syncCard(){
   const cfg = syncCfg(), st = (S.data._sync || {}), other = NM[OWNER()==='me'?'husband':'me'];
   if (!cfg) return `<div class="card stack"><div class="row" style="gap:12px">${il('il-family',90,72)}<div class="grow"><h2 style="font-size:15px">Share with ${esc(other.toLowerCase())}'s phone</h2><p class="small muted" style="margin:2px 0 0">Both devices show the same entries, through a Google Sheet that only you own. It takes about 5 minutes, once.</p></div></div>
@@ -1385,7 +1385,7 @@ function pMyDay(){
   const anyCard = `<div class="md-card any"><div class="row between"><h3>Anytime to-dos</h3><span class="small muted">${anyT.length}</span></div><div class="small muted">Sorted High, Medium, Low. Tap one to move it to a day.</div>
     ${anyT.length ? grp : `<p class="small muted" style="margin:6px 0 0">Nothing waiting. Add a to-do and choose Anytime.</p>`}</div>`;
   const acts = `<div class="md-acts"><button class="act" data-act="td-add"><span class="ai">${ic('todo')}</span>Add task</button><button class="act" data-act="add-event"><span class="ai">${ic('cal')}</span>Add event</button><button class="act" data-act="xp-start"><span class="ai">${ic('money')}</span>Add expense</button>
-    <div class="act-sub">${MODE === 'laptop' ? `<button data-act="xp-start" data-v="1">${ic('mic')} Mic</button>` : ''}<button data-act="cam-live">${ic('camera')} Camera to capture bill</button></div></div>`;
+    <div class="act-sub">${MODE === 'laptop' ? `<button data-act="xp-start" data-v="1">${ic('mic')} Mic</button>` : ''}<button data-act="cam-live">${ic('camera')} Camera to capture bill</button></div><button class="act" data-act="cash-add"><span class="ai">${ic('in')}</span>Add income</button></div>`;
   const notes = d.notes || [];
   const notesCard = notes.length ? `<div class="md-card"><div class="row between"><h3>Voice and photo notes</h3><span class="small muted">${notes.length}</span></div><div class="list">${notes.map(n => `<div class="item">${n.photo ? `<img src="${n.photo}" alt="" style="width:40px;height:40px;border-radius:8px;object-fit:cover">` : ''}<div class="grow"><div class="t">${esc(n.text)}</div><div class="small muted">${fmtDay(n.date)} · ${n.photo ? 'photo' : 'voice'} note</div></div><button class="btn sm ghost" data-act="note-todo" data-id="${n.id}">Make to-do</button><button class="iconbtn" style="width:30px;height:30px;background:transparent" data-act="note-edit" data-id="${n.id}" aria-label="Edit">${ic('edit')}</button><button class="iconbtn" style="width:30px;height:30px;background:transparent" data-act="note-del" data-id="${n.id}" aria-label="Delete">${ic('x')}</button></div>`).join('')}</div></div>` : '';
   const dues = upcomingDue(7);
@@ -1515,10 +1515,11 @@ function pClinics(){
   const folders = h ? (D().folders[h.id] || []) : [];
   const chips = `<div class="pills">${hs.map(x => `<button class="pill ${x.id===selId?'on':''}" data-act="sub" data-s="hosp" data-v="${x.id}">${esc(x.name)}</button>`).join('')}<button class="pill" data-act="hosp-add">${ic('plus')} Add</button></div>`;
   const evCount = h ? D().events.filter(e => e.hosp === h.id && (evEnd(e) >= today() || e.repeat)).length : 0;
-  const dueAmt = h ? sum(D().income.filter(i => i.hosp === h.id && i.status !== 'Paid')) : 0;
+  // Pending = the same case figures as Money > Hospital payments (v30). Before, it read only old Income entries, so cases never showed here.
+  const hz = h ? hcData().find(z => z.id === h.id) : null, dueAmt = hz ? hz.pend : 0;
   const hCard = h ? `<div class="card"><div class="row between"><span class="chip">${esc(h.kind||'Hospital')}</span><span class="small muted">${esc(h.place||'')}</span></div>
       <h2 style="font-size:19px;margin-top:10px">${esc(h.name)}</h2><div class="small muted">${esc(termsText(h.terms))}</div>
-      <div class="row wrap" style="margin-top:12px;gap:8px"><span class="pill" style="height:30px;border:1px solid var(--line)">${ic('cal')} ${evCount} coming up</span><span class="pill" style="height:30px;border:1px solid var(--line)">${ic('money')} ${inr(dueAmt)} pending</span></div>
+      <div class="row wrap" style="margin-top:12px;gap:8px"><span class="pill" style="height:30px;border:1px solid var(--line)">${ic('cal')} ${evCount} coming up</span><button class="pill" style="height:30px;border:1px solid var(--line)" data-act="hc-open" data-id="${h.id}">${ic('money')} ${inr(dueAmt)} pending${hz && hz.nadd ? ' · ' + hz.nadd + ' amount' + (hz.nadd === 1 ? '' : 's') + ' to add' : ''} ›</button></div>
       <div class="row" style="margin-top:12px;gap:8px"><button class="btn sm ghost" data-act="hosp-edit" data-id="${h.id}">${ic('edit')} Rename</button><button class="btn sm ghost" data-act="hosp-terms" data-id="${h.id}">${ic('money')} Payment terms</button><button class="btn sm ghost" data-act="hosp-del" data-id="${h.id}">${ic('trash')} Remove</button></div></div>` : '';
   const none = `<div class="card">${empty('il-hospital','Add the places you work','Your hospitals and clinics show up here, each with its own folders.', `<button class="btn sm" data-act="hosp-add">${ic('plus')} Add a hospital</button>`)}
      <div class="small muted" style="text-align:center;margin-top:6px">Quick add your usual places:</div>
@@ -1554,8 +1555,10 @@ function pMoney(){
   const addBtn = (what, label) => `<button class="btn sm" data-act="money-add" data-w="${what}">${ic('plus')} ${label}</button>`;
   const del = (w, id) => `<button class="iconbtn" style="width:30px;height:30px;background:transparent" data-act="money-edit" data-w="${w}" data-id="${id}" aria-label="Edit">${ic('edit')}</button><button class="iconbtn" style="width:30px;height:30px;background:transparent" data-act="money-del" data-w="${w}" data-id="${id}" aria-label="Delete">${ic('x')}</button>`;
   if (tab === 'income') {
-    const l = [...inc].sort((a,b) => String(b.date||'').localeCompare(String(a.date||'')));
-    body = `<div class="card"><div class="sec-h" style="margin-top:0"><h2>Payments</h2>${addBtn('income','Add payment')}</div>${l.length ? `<p class="small muted" style="margin:0 0 6px">Received this month ${inr(mIn)}. Still to come, from all months: ${inr(pend)}. The list shows all months.</p>` : ''}${l.length?`<div class="list">${l.map(i => `<div class="item"><span class="dot">${ic('in')}</span><div class="grow"><div class="t">${esc(hospName(i.hosp)||i.source||'Payment')}</div><div class="small muted">${fmtDay(i.date)} · ${esc(i.mode)}${i.acct?' · '+esc(acctLabel(i.acct)):''}</div>${i.det && mailDet(i.det) ? `<div class="small muted">${mailDet(i.det)}</div>` : ''}</div><span class="chip ${i.status==='Paid'?'ok':i.status==='Overdue'?'bad':'warn'}">${esc(i.status)}</span><span class="amt">${inr(i.amount)}</span>${del('income',i.id)}</div>`).join('')}</div>`:empty('il-piggy','No payments yet','Add what each hospital pays you. Mark it Expected until it reaches the bank.')}</div>`;
+    const l = incList(inc), bt = incByType(inc, mk);
+    body = `<div class="card"><div class="sec-h" style="margin-top:0"><h2>Income</h2><button class="btn sm" data-act="cash-add">${ic('plus')} Add income</button></div>
+      <div class="row wrap small" style="gap:14px;margin:0 0 8px"><span>Cash this month <b>${inr(bt.cash)}</b></span><span>Bank this month <b>${inr(bt.bank)}</b></span></div>${incFilterBar()}
+      ${l.length ? `<div class="list">${l.map(i => `<div class="item"><span class="dot">${ic('in')}</span><div class="grow"><div class="t">${incTitle(i)} ${incTag(i)}</div><div class="small muted">${[fmtDay(i.date), isCash(i) ? hospName(i.hosp) : i.mode, i.acct ? acctLabel(i.acct) : '', S.profile === 'together' ? whoName(i.owner) : '', i.note || ''].filter(Boolean).map(esc).join(' · ')}</div>${i.det && mailDet(i.det) ? `<div class="small muted">${mailDet(i.det)}</div>` : ''}</div>${isCash(i) ? '' : `<span class="chip ${i.status==='Paid'?'ok':i.status==='Overdue'?'bad':'warn'}">${esc(i.status)}</span>`}<span class="amt">${inr(i.amount)}</span>${del('income',i.id)}</div>`).join('')}</div>` : empty('il-piggy','No income here yet','Tap Add income for cash you receive. Money that reaches the bank comes in from your bank emails.')}</div>`;
   } else if (tab === 'hosp') {
     body = hcBody();
   } else if (tab === 'check') {
@@ -2052,7 +2055,7 @@ const hcTags = (np, pend, nadd) => (np ? `<span class="chip bad">${np} pending �
 function hcBtns(x){
   const id = x.e.id;
   return `<button class="btn sm ghost" data-act="hc-edit" data-id="${id}">${ic('edit')} Edit</button>`
-    + (x.st !== 'paid' ? `<button class="btn sm" data-act="hc-paid" data-id="${id}">Paid</button><button class="btn sm ghost" data-act="hc-part" data-id="${id}">Part paid</button>` : '');
+    + (x.st !== 'paid' ? `<button class="btn sm ghost" data-act="hc-paid" data-id="${id}">${ic('in')} Mark received</button>` : '');
 }
 function hcWho(x){ return x.e.kind === 'ref' ? '<span class="chip">Referral</span>' : ''; }
 function hcBody(){
@@ -2094,6 +2097,44 @@ function hcCsv(){
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + lines.join('\r\n')], {type: 'text/csv'}));
   a.download = h.name.replace(/[^\w\- ]+/g, '').trim() + ' payments.csv'; document.body.appendChild(a); a.click(); a.remove(); toast('Downloaded. It opens in Excel.');
 }
+// Cash income (v30): Add income is cash only; bank income comes from the bank emails.
+const CASH_TYPES = ['Referral amount', 'OP charges', 'Procedure charges', 'Others'];
+function incTypes(){
+  const d = S.data, l = [...CASH_TYPES];
+  [...(d.incTypes || []), ...(d.income || []).filter(i => i.cash).map(i => i.type)].forEach(t => { t = String(t || '').trim(); if (t && !l.some(x => x.toLowerCase() === t.toLowerCase())) l.push(t); });
+  return l;
+}
+const isCash = i => !!i.cash || /^cash$/i.test(i.mode || '');
+function cashSheet(id, type){
+  const it = id ? (D().income || []).find(x => x.id === id) : null;
+  const ty = it ? it.type || 'Others' : type || '';
+  const owner = it ? (it.owner === 'husband' ? 'husband' : 'me') : (S.profile === 'husband' ? 'husband' : 'me');
+  sheet(it ? 'Edit cash income' : 'Add income', `<form class="stack" data-form="cash-in"><input type="hidden" name="id" value="${it ? esc(it.id) : ''}">
+    <p class="small muted" style="margin:0">For cash you receive. Money that reaches the bank is read from your bank emails.</p>
+    <div class="field"><label>Type</label><div class="rseg" role="radiogroup" style="flex-wrap:wrap">${incTypes().map((t, i) => `<label class="r-t${i}"><input type="radio" name="type" value="${esc(t)}" ${t === ty ? 'checked' : ''} required><span>${esc(t)}</span></label>`).join('')}<button type="button" class="pill" data-act="inc-type-new" style="border:1px dashed var(--ink);background:transparent">${ic('plus')} Add type</button></div></div>
+    <div class="row" id="ci-newtype-wrap" hidden style="gap:8px"><input class="input" id="ci-newtype" maxlength="30" placeholder="For example: Clinic rent share"><button type="button" class="btn sm" data-act="inc-type-save">Save type</button></div>
+    <div class="row wrap">${fld('ci-amount', 'Amount (₹)', `<input class="input" id="ci-amount" name="amount" inputmode="decimal" required value="${it ? esc(it.amount) : ''}">`)}${fld('ci-date', 'Date', `<input class="input" type="date" id="ci-date" name="date" required value="${it ? esc(it.date) : today()}">`)}</div>
+    ${fld('ci-hosp', 'From which hospital or clinic', `<select class="input" id="ci-hosp" name="hosp" data-act="hosp-pick">${hospPickOpts(it ? it.hosp : '')}</select>`)}
+    <div class="field" id="ev-newhosp-wrap" hidden><label for="ev-newhosp">New hospital or clinic name</label><input class="input" id="ev-newhosp" name="newhosp" maxlength="60"></div>
+    ${fld('ci-owner', 'For', sel('ci-owner', [['me', NM.me], ['husband', NM.husband]], owner))}
+    ${fld('ci-note', 'Note <span class="muted">(optional)</span>', `<input class="input" id="ci-note" name="note" maxlength="120" value="${it ? esc(it.note || '') : ''}" placeholder="For example: morning OP, 13 patients">`)}
+    <button class="btn block" type="submit">Save</button></form>`);
+}
+function incFilterBar(){
+  const f = S.incF || '';
+  return `<div class="pills" style="margin:0 0 8px">${[['','All'],['cash','Cash'],['bank','Bank']].map(([k, l]) => `<button class="pill ${f === k ? 'on' : ''}" data-act="inc-f" data-v="${k}">${l}</button>`).join('')}</div>`;
+}
+function incList(inc){
+  const f = S.incF || '';
+  return [...inc].filter(i => !f || (f === 'cash') === isCash(i)).sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+}
+const incTitle = i => isCash(i) ? esc(i.type || 'Cash') : esc(hospName(i.hosp) || i.source || 'Payment');
+const incTag = i => isCash(i) ? '<span class="chip ok" style="font-size:11px">Cash</span>' : '<span class="chip" style="font-size:11px">Bank</span>';
+function incByType(inc, mk){
+  const by = {}, bh = {}; inc.filter(i => monthKey(i.date) === mk && i.status === 'Paid').forEach(i => { const k = isCash(i) ? i.type || 'Cash' : 'Bank: hospital payments'; by[k] = (by[k] || 0) + Number(i.amount); const h = hospName(i.hosp) || i.source || 'Not set'; bh[h] = (bh[h] || 0) + Number(i.amount); });
+  const bars = o => { const e = Object.entries(o).sort((a, b) => b[1] - a[1]), tot = e.reduce((s, x) => s + x[1], 0); return e.length ? e.map(([n, v]) => `<div style="margin-bottom:8px"><div class="row between small"><span>${esc(n)}</span><span class="num">${inr(v)}</span></div><div class="bar" style="margin-top:4px"><i style="width:${Math.max(3, v / tot * 100)}%"></i></div></div>`).join('') : '<p class="small muted" style="margin:0">Fills in as income comes.</p>'; };
+  return {type: bars(by), hosp: bars(bh), cash: sum(inc.filter(i => monthKey(i.date) === mk && isCash(i))), bank: sum(inc.filter(i => monthKey(i.date) === mk && !isCash(i) && i.status === 'Paid'))};
+}
 function caseEditSheet(id){
   const e = D().events.find(x => x.id === id); if (!e) return;
   const fee = Number(e.fee) || 0, got = e.paid ? Number(e.paid.amount) || 0 : 0;
@@ -2112,9 +2153,11 @@ function caseEditSheet(id){
 function paySheet(id, part){
   const e = D().events.find(x => x.id === id); if (!e) return;
   const fee = Number(e.fee) || 0, got = e.paid ? Number(e.paid.amount) || 0 : 0;
-  sheet(part ? 'Part paid' : 'Mark as paid', `<form class="stack" data-form="case-got"><input type="hidden" name="id" value="${e.id}">
+  sheet('Mark received', `<form class="stack" data-form="case-got"><input type="hidden" name="id" value="${e.id}">
     <p class="small muted" style="margin:0">${e.patient ? pname(e.patient) + ' · ' : ''}${esc(e.title || 'Case')} · ${fmtDay(e.date)}${fee ? ' · expected ' + inr(fee) : ''}</p>
-    <div class="row wrap">${fld('cg-amount', part ? 'Total received so far (₹)' : 'Amount received (₹)', `<input class="input" id="cg-amount" name="amount" inputmode="decimal" value="${part ? (got || '') : (fee || got || '')}">`)}${fld('cg-date', 'Received on', `<input class="input" type="date" id="cg-date" name="date" value="${today()}">`)}</div>
+    <p class="small" style="margin:0">Use this only when the money has come. Until then the case stays Pending.</p>
+    ${fee ? `<div class="field"><label>How much came?</label>${rseg('how', [['full', 'Full amount ' + inr(fee)], ['part', 'Part amount']], part ? 'part' : 'full')}</div>` : ''}
+    <div class="row wrap">${fld('cg-amount', fee ? 'Total received so far (₹)' : 'Amount received (₹)', `<input class="input" id="cg-amount" name="amount" inputmode="decimal" value="${part ? (got || '') : (fee || got || '')}">`)}${fld('cg-date', 'Received on', `<input class="input" type="date" id="cg-date" name="date" value="${today()}">`)}</div>
     <button class="btn block" type="submit">Save</button></form>`);
 }
 function refSheet(){
@@ -2596,13 +2639,12 @@ function lpMoney(){
     side = panel('This month', 'By bucket', `<span class="amt">${inr(tot)}</span>`, bars(by('bucket'))) + panel('This month', 'By category', '', bars(by('category')))
       + panel('Email', `From bank emails: ${mailNew().length} to add`, plink('em-goto','Accounts'), `<p class="small muted" style="margin:0">${(D().emails||[]).filter(e=>e.addr).length ? 'Read only. Payments found in your Gmail show at the top of this page for you to add.' : 'Connect Gmail (read only) and payments found in bank emails show at the top of this page for you to add.'}</p>${(D().emails||[]).length?'':`<button class="btn sm" data-act="em-add" style="margin-top:8px">${ic('plus')} Connect Gmail</button>`}`);
   } else if (tab === 'income') {
-    const l = [...inc].sort((a,b) => String(b.date||'').localeCompare(String(a.date||'')));
-    main = panel('Income', 'Payments from hospitals and clinics', addB('income','Add payment'),
-      lpTable([{h:'Date'},{h:'From'},{h:'Paid by'},{h:'Into'},{h:'Status'},{h:'Amount',r:1},{h:''}],
-        l.map(i => `<tr><td class="num">${fmtDay(i.date)}</td><td>${esc(hospName(i.hosp)||i.source||'')}${i.det && mailDet(i.det) ? `<div class="small muted">${mailDet(i.det)}</div>` : ''}</td><td>${esc(i.mode||'')}</td><td>${esc(acctLabel(i.acct)||'')}</td><td><span class="chip ${i.status==='Paid'?'ok':i.status==='Overdue'?'bad':'warn'}">${esc(i.status)}</span></td><td class="r amt">${inr(i.amount)}</td><td>${delB('income',i.id)}</td></tr>`),
-        `<div class="empty">${il('il-piggy',120,96)}<h3>No payments yet</h3><p>Add what each hospital pays. Keep it as Expected until it reaches the bank.</p></div>`), 'wide');
-    const byH = {}; inc.filter(i => monthKey(i.date)===mk && i.status==='Paid').forEach(i => { const n = hospName(i.hosp)||i.source||'Other'; byH[n] = (byH[n]||0) + Number(i.amount); });
-    side = panel('This month', 'By hospital', '', Object.keys(byH).length ? `<div class="list">${Object.entries(byH).map(([n,v]) => `<div class="item"><div class="grow">${esc(n)}</div><span class="amt">${inr(v)}</span></div>`).join('')}</div>` : '<p class="small muted" style="margin:0">Fills in as payments arrive.</p>');
+    const l = incList(inc), bt = incByType(inc, mk);
+    main = panel('Income', 'Cash you add, and bank payments from your emails', `${incFilterBar().replace('margin:0 0 8px','margin:0')}<button class="btn sm" data-act="cash-add">${ic('plus')} Add income</button>`,
+      lpTable([{h:'Date'},{h:'How'},{h:'Type'},{h:'From'},{h:'For'},{h:'Note'},{h:'Amount',r:1},{h:''}],
+        l.map(i => `<tr><td class="num">${fmtDay(i.date)}</td><td>${incTag(i)}</td><td>${isCash(i) ? esc(i.type || 'Cash') : 'Hospital payment'}</td><td>${esc(hospName(i.hosp)||i.source||'')}</td><td>${esc(whoName(i.owner))}</td><td class="small">${isCash(i) ? esc(i.note || '') : [esc(i.mode || ''), esc(acctLabel(i.acct) || ''), i.status !== 'Paid' ? esc(i.status) : ''].filter(Boolean).join(' · ') + (i.det && mailDet(i.det) ? `<div class="small muted">${mailDet(i.det)}</div>` : '')}</td><td class="r amt">${inr(i.amount)}</td><td>${delB('income',i.id)}</td></tr>`),
+        `<div class="empty">${il('il-piggy',120,96)}<h3>No income here yet</h3><p>Press Add income for cash you receive. Bank payments come in from your bank emails.</p></div>`), 'wide');
+    side = panel('This month', 'By type', '', bt.type) + panel('This month', 'By hospital or clinic', '', bt.hosp) + panel('This month', 'Cash and bank', '', `<div class="row between"><span>Cash</span><b class="num">${inr(bt.cash)}</b></div><div class="row between" style="margin-top:6px"><span>Bank</span><b class="num">${inr(bt.bank)}</b></div>`);
   } else if (tab === 'dues') {
     const l = D().dues.map(d => ({...d, next: nextDue(d)})).sort((a,b) => (a.next||'9').localeCompare(b.next||'9'));
     main = panel('Reminders', 'EMIs, insurance and bills', addB('dues','Add a due'),
@@ -2949,6 +2991,7 @@ function render(){
 function openLockQuiet(){ S.lock = newLock(); }
 
 /* ================= events ================= */
+document.addEventListener('change', ev => { const t = ev.target; if (t.name === 'how' && t.closest('form[data-form=case-got]')) { const f = t.form, e = S.data.events.find(x => x.id === f.elements.id.value); f.elements.amount.value = t.value === 'full' && e ? (e.fee || '') : ''; if (t.value === 'part') f.elements.amount.focus(); } });
 document.addEventListener('toggle', ev => { const t = ev.target; if (t.matches && t.matches('details[data-mk]') && S.hc) S.hc.open[t.dataset.mk] = t.open; }, true);
 document.addEventListener('click', async ev => {
   const el = ev.target.closest('[data-act]'); if (!el) return;
@@ -3114,7 +3157,13 @@ document.addEventListener('click', async ev => {
     case 'money-add': moneySheet(el.dataset.w); break;
     case 'ask-try': { const q = el.dataset.q; S.sub.ask = [...(S.sub.ask||[]), {me:true, t:q}, {me:false, t:answer(q)}]; render(); break; }
     case 'ask-claude': { const txt = askSummary(); try { await navigator.clipboard.writeText(txt); toast('Summary copied. In Claude, press Ctrl+V and add your question.'); } catch (e) { sheet('Copy this summary', `<textarea class="input" rows="10" style="height:auto" readonly>${esc(txt)}</textarea><p class="small muted" style="margin:0">Select all, copy, then paste it in Claude.</p>`); } window.open('https://claude.ai/new', '_blank', 'noopener'); break; }
-    case 'money-edit': moneySheet(el.dataset.w, null, el.dataset.id); break;
+    case 'money-edit': { const it0 = el.dataset.w === 'income' && d.income.find(x => x.id === el.dataset.id); if (it0 && isCash(it0)) cashSheet(it0.id); else moneySheet(el.dataset.w, null, el.dataset.id); break; }
+    case 'cash-add': cashSheet(); break;
+    case 'inc-f': S.incF = el.dataset.v; render(); break;
+    case 'inc-type-new': { const w = document.getElementById('ci-newtype-wrap'); if (w) { w.hidden = false; document.getElementById('ci-newtype').focus(); } break; }
+    case 'inc-type-save': { const n = (document.getElementById('ci-newtype').value || '').replace(/\s+/g, ' ').trim().slice(0, 30); if (!n) { toast('Type a name'); break; } d.incTypes = d.incTypes || []; if (!incTypes().some(x => x.toLowerCase() === n.toLowerCase())) d.incTypes.push(n); persist();
+      const f = document.querySelector('form[data-form=cash-in]'), keep = {amount: f.elements.amount.value, date: f.elements.date.value, hosp: f.elements.hosp.value, owner: f.elements.owner.value, note: f.elements.note.value, id: f.elements.id.value};
+      cashSheet(keep.id || null, n); const g = document.querySelector('form[data-form=cash-in]'); ['amount','date','hosp','owner','note'].forEach(k => { if (keep[k]) g.elements[k].value = keep[k]; }); const r = [...g.querySelectorAll('input[name=type]')].find(x => x.value === n); if (r) r.checked = true; toast('Type added'); break; }
     case 'money-del': { const w = el.dataset.w, id = el.dataset.id; let rm; if (w === 'budget') { rm = ['budget', {k:id, v:d.budget[id]}]; delete d.budget[id]; } else { const it = d[w].find(x => x.id === id); rm = it && [w, it]; d[w] = d[w].filter(x => x.id !== id); } persist(); render(); if (rm) undoable('Deleted', [rm]); break; }
     case 'roff': S.sub.roff = Math.max(0, (S.sub.roff||0) + Number(el.dataset.n)); render(); break;
     case 'clear-search': S.query=''; render(); break;
@@ -3169,7 +3218,7 @@ document.addEventListener('click', ev => {
 }, true);
 document.addEventListener('change', async ev => {
   if (ev.target.id === 'ev-dlen') { evApply(ev.target.closest('form')); return; }
-  if (ev.target.id === 'ev-hosp') { const w = document.getElementById('ev-newhosp-wrap'); if (w) { w.hidden = ev.target.value !== '__new'; if (!w.hidden) document.getElementById('ev-newhosp').focus(); } return; }
+  if (ev.target.id === 'ev-hosp' || ev.target.id === 'ci-hosp') { const w = document.getElementById('ev-newhosp-wrap'); if (w) { w.hidden = ev.target.value !== '__new'; if (!w.hidden) document.getElementById('ev-newhosp').focus(); } return; }
   if (ev.target.id === 'imp-cases' && ev.target.files[0]) {
     // Old cases from a file she downloads (v29). Same rules as reading them from the Sheet: nothing already in the app is changed.
     try { const l = JSON.parse(await ev.target.files[0].text()); if (!Array.isArray(l)) throw 0;
@@ -3262,6 +3311,11 @@ document.addEventListener('submit', ev => {
     persist(); feeSheet(e.id); toast(old ? 'Saved' : 'Added ' + (o.name || o.role));
   }
   else if (name === 'case-fee') { const e = d.events.find(x => x.id === v('id')); if (!e) return; e.fee = Number(String(v('fee')).replace(/[^\d.]/g, '')) || 0; persist(); feeSheet(e.id); toast(e.fee ? 'Expected amount saved' : 'Expected amount removed'); }
+  else if (name === 'cash-in') { const amt = Number(String(v('amount')).replace(/[^\d.]/g, '')) || 0; if (!amt) { toast('Type the amount'); return; } if (!v('type')) { toast('Choose a type'); return; }
+    const hosp = resolveHosp(v('hosp'), v('newhosp')); if (v('hosp') === '__new' && !hosp) { toast('Type the hospital or clinic name'); return; }
+    const o = {type: v('type'), amount: amt, date: v('date') || today(), hosp: hosp || '', owner: v('owner') || 'me', note: v('note'), cash: true, mode: 'Cash', status: 'Paid', source: ''};
+    const ex = v('id') && d.income.find(x => x.id === v('id')); if (ex) Object.assign(ex, o); else d.income.push(Object.assign({id: uid('in')}, o));
+    persist(); closeSheet(); toast(ex ? 'Changes saved' : 'Income added'); }
   else if (name === 'case-edit') { const e = d.events.find(x => x.id === v('id')); if (!e) return;
     e.patient = v('patient'); e.title = v('title') || e.title; if (v('date')) { const sh = e.endDate ? Math.round((parseD(e.endDate) - parseD(e.date)) / 864e5) : 0; e.date = v('date'); if (e.endDate) e.endDate = addDays(e.date, sh); }
     e.hosp = v('hosp'); e.owner = v('owner') || e.owner; e.pay = v('pay'); e.notes = v('notes'); e.fee = Number(String(v('fee')).replace(/[^\d.]/g, '')) || 0;
