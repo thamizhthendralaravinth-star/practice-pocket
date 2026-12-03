@@ -968,7 +968,7 @@ function refreshSyncBar(){ const el = document.getElementById('syncbar'); if (el
 document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(() => syncNow(), 800); });
 addEventListener('online', () => syncNow());
 
-const APP_V = '36';
+const APP_V = '37';
 function syncCard(){
   const cfg = syncCfg(), st = (S.data._sync || {}), other = NM[OWNER()==='me'?'husband':'me'];
   if (!cfg) return `<div class="card stack"><div class="row" style="gap:12px">${il('il-family',90,72)}<div class="grow"><h2 style="font-size:15px">Share with ${esc(other.toLowerCase())}'s phone</h2><p class="small muted" style="margin:2px 0 0">Both devices show the same entries, through a Google Sheet that only you own. It takes about 5 minutes, once.</p></div></div>
@@ -1179,7 +1179,7 @@ function hospSameCard(){ const l = hospPairs(); if (!l.length) return '';
   const nm = h => `<b style="font-weight:600">${esc(h.name)}</b> <span class="small muted">· ${hospUse(h.id)} entr${hospUse(h.id) === 1 ? 'y' : 'ies'}</span>`;
   return `<div class="card stack" style="background:var(--beige);border-color:#E6D9BF;gap:8px"><b style="font-weight:600">Are these the same place?</b><p class="small muted" style="margin:0">Pick the name to keep. Everything under the other name moves to it, and that name is remembered for later imports and emails.</p>
     ${l.map(([a, b, k]) => `<div class="stack" style="gap:6px;padding-top:8px;border-top:1px solid #E6D9BF"><div>${nm(a)}<br>${nm(b)}</div><div class="row wrap" style="gap:6px"><button class="btn sm" data-act="h-same" data-keep="${a.id}" data-drop="${b.id}">Same · keep "${esc(a.name)}"</button><button class="btn sm" data-act="h-same" data-keep="${b.id}" data-drop="${a.id}">Same · keep "${esc(b.name)}"</button><button class="btn sm ghost" data-act="h-diff" data-k="${k}">Different places</button></div></div>`).join('')}</div>`; }
-function hospMerge(keep, drop){ const d = D(), A = d.hospitals.find(h => h.id === keep), B = d.hospitals.find(h => h.id === drop); if (!A || !B) return;
+function hospMerge(keep, drop){ const d = S.data, A = d.hospitals.find(h => h.id === keep), B = d.hospitals.find(h => h.id === drop); if (!A || !B) return;
   ['events', 'income', 'todos', 'expenses', 'stmts'].forEach(k => (d[k] || []).forEach(x => { if (x.hosp === drop) x.hosp = keep; }));
   if (d.folders && d.folders[drop]) { d.folders[keep] = (d.folders[keep] || []).concat(d.folders[drop]); delete d.folders[drop]; }
   if (!A.terms && B.terms) A.terms = B.terms;
@@ -1940,7 +1940,9 @@ function caseDue(e){
 }
 const NAME_STOP = /^(mrs|miss|ms|mr|dr|baby|devi|kumari|smt|wife|lscs|case|surgery|delivery|tlh|lap|hysterectomy|iui|ivf|op)$/;
 const nameToks = s => String(s || '').toLowerCase().replace(/[^a-z]+/g, ' ').split(' ').filter(w => w.length >= 3 && !NAME_STOP.test(w));
-function nameScore(a, b){ const B = nameToks(b); return nameToks(a).filter(x => B.some(y => y === x || (x.length >= 5 && y.length >= 5 && (x.startsWith(y) || y.startsWith(x))))).length; }
+// Spelling can differ between her calendar and the hospital (for example an extra h or a doubled letter): initials and dots are ignored, th/dh/sh and double letters are evened out, and 1-2 letters may differ.
+const nameSnd = w => w.replace(/([tdsk])h/g, '$1').replace(/(.)\1+/g, '$1').replace(/y/g, 'i').replace(/ee/g, 'i');
+function nameScore(a, b){ const B = nameToks(b); return nameToks(a).filter(x => B.some(y => { if (y === x) return true; if (x.length < 5 || y.length < 5) return false; if (x.startsWith(y) || y.startsWith(x)) return true; const p = nameSnd(x), q = nameSnd(y); return p === q || (Math.min(p.length, q.length) >= 5 && editDist(p, q) <= 2); })).length; }
 const stmtHosp = s => s.hosp || mailHosp(s.party) || mailHosp(s.dom);
 // Money that reached a bank: credits read from bank emails, and payments you marked Paid by hand.
 function bankCredits(){
@@ -2239,7 +2241,7 @@ function caseTable(l, mode){
     const bank = e.paid ? (e.paid.credit ? '✓ bank' : 'marked received') : s && s.bank ? '✓ ' + esc(s.bank.label || 'bank') : r.bank ? '✓ ' + esc(r.bank.label || 'bank') : '<span class="muted">not yet</span>';
     const st = f ? `<span class="chip bad">${esc(f)}</span>` : x.st === 'paid' ? '<span class="chip ok">Paid</span>' : x.st === 'part' ? `<span class="chip warn">Part · ${inr(x.pend)} left</span>` : x.st === 'add' ? '<span class="chip warn">Amount to add</span>' : `<span class="chip bad">Pending${r.lateDays ? ' · ' + r.lateDays + ' days late' : ''}</span>`;
     const team = teamOf(e).map(t => esc(t.name || t.role) + (t.payer === 'hospital' ? ' (hospital)' : t.payer === 'me' ? ' (I pay)' : '')).join(', ');
-    const acts = `<button class="btn sm ghost" data-act="hc-edit" data-id="${e.id}">${ic('edit')}</button>` + (mode === 'pend' ? `<button class="btn sm ghost" data-act="hc-paid" data-id="${e.id}">Received</button>${f ? `<button class="btn sm" data-act="pi-checked" data-id="${e.id}">✓ Checked</button>` : ''}<button class="btn sm ghost" data-act="pi-cancel" data-id="${e.id}">Cancel</button>` : '');
+    const acts = `<button class="btn sm ghost" data-act="hc-edit" data-id="${e.id}">${ic('edit')}</button>` + (mode === 'pend' ? `<button class="btn sm ghost" data-act="tm-edit" data-id="${e.id}">${ic('plus')} Team</button><button class="btn sm ghost" data-act="hc-paid" data-id="${e.id}">Received</button>${f ? `<button class="btn sm" data-act="pi-checked" data-id="${e.id}">✓ Checked</button>` : ''}<button class="btn sm ghost" data-act="pi-cancel" data-id="${e.id}">Cancel</button>` : '');
     return `<tr class="ct-row" data-id="${e.id}"><td>${e.patient ? pname(e.patient) : '<span class="muted">—</span>'}${x.chk ? ' <span class="chip warn">Please check</span>' : ''}</td><td>${esc(e.title || 'Case')}${e.kind === 'ref' ? ' <span class="chip">Referral</span>' : ''}</td><td style="white-space:nowrap">${dm(e.date)}</td><td>${esc(e.pay || '')}</td><td class="r">${x.fee ? inr(x.fee) : '—'}</td><td>${hsays}</td><td class="r">${x.got ? inr(x.got) : '—'}</td><td style="white-space:nowrap">${x.on ? dm(x.on) : '—'}</td><td>${bank}</td><td>${st}</td><td>${team}</td><td class="small">${esc(e.notes || '')}</td><td><div class="row" style="gap:4px;flex-wrap:nowrap">${acts}</div></td></tr>`; });
   const cols = ['Patient', 'Procedure', 'Date', 'Cash / Ins / Ref', 'Expected', 'Hospital says', 'Received', 'Credited on', 'Bank', 'Status', 'Team', 'Notes', ''];
   return `<div class="ct-wrap"><table class="tbl ct"><thead><tr>${cols.map((c, i) => `<th class="${[4, 6].includes(i) ? 'r' : ''}">${c}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`;
@@ -2341,10 +2343,10 @@ function teamBody(){
     else if (t.status === 'paid') body = `<div class="small" style="margin-top:4px">${inr(t.amount)} · ${esc(t.route || '')} · ${t.paidOn ? fmtDay(t.paidOn) : ''} <button class="link small" data-act="tf-unpay" data-e="${r.e.id}" data-t="${t.id}">Not paid</button></div>`;
     else if (t.payer === 'me') body = `<form class="pi-tf" data-form="tf-pay"><input type="hidden" name="eid" value="${r.e.id}"><input type="hidden" name="tid" value="${t.id}">
       <input class="input" name="amount" inputmode="decimal" placeholder="Amount ₹" value="${t.amount ? esc(t.amount) : ''}" aria-label="Amount"><select class="input" name="mode" aria-label="Mode"><option value="">Mode</option>${TF_MODES.map(m => `<option ${t.route === m ? 'selected' : ''}>${m}</option>`).join('')}</select><input class="input" type="date" name="date" aria-label="Paid on" value="${esc(t.paidOn || '')}"><button class="btn sm" type="submit">Mark paid</button></form>`;
-    return `<div class="item" style="flex-wrap:wrap;align-items:flex-start"><div class="grow" style="min-width:200px"><div class="row between" style="gap:8px"><span class="t">${esc(t.name || 'Name not added')} · ${esc(t.role || '')}</span>${tag}</div><div class="small muted">${sub(r)}</div>${t.status !== 'paid' ? who(r) : ''}${body}</div><button class="iconbtn" style="width:30px;height:30px;background:transparent" data-act="tm-edit" data-id="${r.e.id}" data-t="${t.id}" aria-label="Edit">${ic('edit')}</button></div>`; };
+    return `<div class="item" style="flex-wrap:wrap;align-items:flex-start"><div class="grow" style="min-width:200px"><div class="row between" style="gap:8px"><span class="t">${esc(t.name || 'Name not added')} · ${esc(t.role || '')}</span>${tag}</div><div class="small muted">${sub(r)}</div>${t.status !== 'paid' ? who(r) : ''}${body}</div><button class="iconbtn" style="width:30px;height:30px;background:transparent" data-act="tm-edit" data-id="${r.e.id}" data-t="${t.id}" aria-label="Edit">${ic('edit')}</button><button class="iconbtn" style="width:30px;height:30px;background:transparent" data-act="tm-del" data-id="${r.e.id}" data-t="${t.id}" aria-label="Remove">${ic('trash')}</button></div>`; };
   const tile = (k, v, c) => `<div class="kpi"><div class="k">${k}</div><div class="v" ${c ? `style="color:var(--${c})"` : ''}>${v}</div></div>`;
   return `<div class="stack"><div class="kpis">${tile('I pay, not paid yet', due.length + (due.length === 1 ? ' person' : ' people'), due.length ? 'bad' : '')}${tile('Amount still to pay', inr(sum(due, r => r.t.amount)))}${tile('Paid by me this month', inr(sum(paid.filter(r => monthKey(r.t.paidOn || '') === monthKey(today())), r => r.t.amount)))}${tile('Hospital pays', hosp.length)}</div>
-    <div class="pills" style="margin:0">${[['due','To pay'],['paid','Paid'],['hosp','Hospital pays'],['all','All']].map(([k, lb]) => `<button class="pill ${f === k ? 'on' : ''}" data-act="tf-f" data-v="${k}">${lb}</button>`).join('')}</div>
+    <div class="row wrap" style="gap:8px;align-items:center"><div class="pills" style="margin:0">${[['due','To pay'],['paid','Paid'],['hosp','Hospital pays'],['all','All']].map(([k, lb]) => `<button class="pill ${f === k ? 'on' : ''}" data-act="tf-f" data-v="${k}">${lb}</button>`).join('')}</div><button class="btn sm" data-act="tm-pick" style="margin-left:auto">${ic('plus')} Add team details</button></div>
     ${l.length ? `<div class="list">${l.map(row).join('')}</div>` : empty('il-family', f === 'due' ? 'Nothing to pay' : 'Nothing here', 'Team members you add on a case (anaesthetist, assistant) show here by themselves.')}</div>`;
 }
 /* Recently deleted: kept 30 days. */
@@ -2433,12 +2435,17 @@ function teamSheet(eid, tid){
   const names = teamNames();
   sheet(tid ? 'Edit team payment' : 'Add team payment', `<form class="stack" data-form="team-pay"><input type="hidden" name="eid" value="${e.id}"><input type="hidden" name="tid" value="${esc(tid || '')}">
     <div class="row wrap">${fld('tp-role', 'Role', sel('tp-role', TEAM_ROLES, t.role))}${fld('tp-name', 'Name', `<input class="input" id="tp-name" name="name" maxlength="60" list="tp-names" value="${esc(t.name || '')}" placeholder="For example: Dr. Kumar"><datalist id="tp-names">${names.map(n => `<option value="${esc(n)}">`).join('')}</datalist>`)}</div>
-    ${fld('tp-amount', 'Amount (₹)', `<input class="input" id="tp-amount" name="amount" inputmode="decimal" value="${t.amount ? esc(t.amount) : ''}">`)}
+    ${fld('tp-amount', 'Amount (₹) <span class="muted">(can add later)</span>', `<input class="input" id="tp-amount" name="amount" inputmode="decimal" value="${t.amount ? esc(t.amount) : ''}">`)}
     ${fld('tp-status', 'Paid yet?', sel('tp-status', [['pending','Not paid yet'],['paid','Paid']], t.status))}
     <div class="row wrap">${fld('tp-paidon', 'Paid on', `<input class="input" type="date" id="tp-paidon" name="paidon" value="${esc(t.paidOn || '')}">`)}${fld('tp-payer', 'Paid by', sel('tp-payer', [['me','Me'],['hospital','The hospital']], t.payer))}</div>
     ${fld('tp-route', 'How', sel('tp-route', [['','Not set'], ...TEAM_ROUTES], t.route || ''))}
     ${fld('tp-note', 'Note <span class="muted">(optional)</span>', `<input class="input" id="tp-note" name="note" maxlength="120" value="${esc(t.note || '')}" placeholder="For example: hospital office said paid with October bills">`)}
     <button class="btn block" type="submit">Save</button></form>`);
+}
+function teamPickSheet(){
+  const l = D().events.filter(e => (e.kind === 'case' || (e.kind === 'event' && e.hosp)) && !e.cancelled && e.date >= addDays(today(), -180)).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 60);
+  sheet('Add team details', `<p class="small muted" style="margin:0">Pick the case. Then add the name, role and who pays. The amount can come later.</p>
+    <div class="list">${l.map(e => `<button class="item" style="width:100%;text-align:left;background:transparent;border:0;font:inherit;color:inherit" data-act="tm-edit" data-id="${e.id}"><div class="grow"><div class="t">${e.patient ? pname(e.patient) + ' · ' : ''}${esc(e.title || 'Case')}</div><div class="small muted">${esc(hospName(e.hosp) || 'No hospital')} · ${fmtDay(e.date)} · ${teamOf(e).length ? teamOf(e).length + ' in team' : 'no team yet'}</div></div>${ic('next')}</button>`).join('') || '<p class="small muted">No cases in the last 6 months. Add a case in the calendar first.</p>'}</div>`);
 }
 function teamPendHtml(){
   const l = []; D().events.forEach(e => { if (e.kind === 'case') teamOf(e).forEach(t => { if (t.status !== 'paid') l.push({e, t}); }); });
@@ -2551,14 +2558,14 @@ function pReports(){
   let html = '', title;
   const moneyBlock = (from, to, label) => {
     const inR = x => x.date >= from && x.date <= to;
-    const inc = D().income.filter(i => inR(i) && i.status==='Paid'), exp = D().expenses.filter(inR);
+    const incL = incomeData().filter(inR), inc = incL.map(x => ({amount: x.amt})), exp = D().expenses.filter(inR);
     const byB = {}, byC = {}, byH = {};
     exp.forEach(e => { byB[e.bucket||'Not set'] = (byB[e.bucket||'Not set']||0) + Number(e.amount); byC[e.category||'Others'] = (byC[e.category||'Others']||0) + Number(e.amount); });
-    inc.forEach(i => { const n = hospName(i.hosp)||i.source||'Other'; byH[n] = (byH[n]||0) + Number(i.amount); });
+    incL.forEach(x => { const n = x.kind === 'hosp' ? x.name : x.kind === 'cash' ? 'Cash: ' + (x.i.type || 'Others') : 'Other bank credits'; byH[n] = (byH[n]||0) + x.amt; });
     const tbl = (o, none) => Object.keys(o).length ? `<div class="list">${Object.entries(o).sort((a,b)=>b[1]-a[1]).map(([n,v]) => `<div class="item"><div class="grow">${esc(n)}</div><span class="amt">${inr(v)}</span></div>`).join('')}</div>` : `<p class="small muted" style="margin:0">${none}</p>`;
     const net = sum(inc) - sum(exp);
     return `<div class="card stack"><h2 style="font-size:15px">${label}</h2><div class="kpis"><div class="kpi" style="background:var(--sage-l)"><div class="k">Money in</div><div class="v">${inr(sum(inc))}</div></div><div class="kpi" style="background:var(--sage-l)"><div class="k">Spent</div><div class="v">${inr(sum(exp))}</div></div><div class="kpi" style="background:var(--sage-l)"><div class="k">In minus spent</div><div class="v">${net<0?'−':''}${inr(Math.abs(net))}</div></div></div>
-      <div class="small muted">Income by hospital</div>${tbl(byH,'No payments in this period.')}<div class="small muted">Spending by bucket</div>${tbl(byB,'No spending in this period.')}<div class="small muted">Spending by category</div>${tbl(byC,'No spending in this period.')}</div>`;
+      <div class="small muted">Income by hospital and cash</div>${tbl(byH,'No payments in this period.')}<div class="small muted">Spending by bucket</div>${tbl(byB,'No spending in this period.')}<div class="small muted">Spending by category</div>${tbl(byC,'No spending in this period.')}</div>`;
   };
   if (tab === 'weekly') {
     // The weekly report is made on Sunday morning: it plans the coming week (Monday first) and looks back at money for the week just gone.
@@ -2575,6 +2582,17 @@ function pReports(){
       <div class="card stack"><h2 style="font-size:15px">Bills and EMIs due this week</h2>${dues.length ? `<div class="list">${dues.map(d => `<div class="item"><div class="grow"><div class="t">${esc(d.name)}</div><div class="small muted">${fmtDay(d.next)}</div></div><span class="amt">${inr(d.amount)}</span></div>`).join('')}</div>` : '<p class="small muted" style="margin:0">Nothing due this week.</p>'}
         <h2 style="font-size:15px">To-dos dated this week</h2>${todos.length ? `<div class="list">${todos.map(todoRow).join('')}</div>` : '<p class="small muted" style="margin:0">No dated to-dos this week.</p>'}</div>
       ${moneyBlock(addDays(sun,-6), sun, 'Money last week')}`;
+  } else if (tab === 'yearly') {
+    // For her auditor: the financial year April to March.
+    const y0 = (t.getMonth() >= 3 ? t.getFullYear() : t.getFullYear() - 1) - off, from = y0 + '-04-01', to = (y0 + 1) + '-03-31';
+    title = `April ${y0} to March ${y0 + 1}`;
+    const cs = hcData().flatMap(h => h.l.filter(x => x.e.date >= from && x.e.date <= to).map(x => Object.assign({hn: h.name}, x)));
+    const tds = sum(cs, x => x.r.g ? Number(x.r.g.t) || 0 : 0);
+    const byH = {}; cs.forEach(x => { const o = byH[x.hn] = byH[x.hn] || {n: 0, exp: 0, got: 0, pend: 0}; o.n++; o.exp += x.fee; o.got += x.got; o.pend += x.pend; });
+    html = `<div class="kpis"><div class="kpi"><div class="k">Cases</div><div class="v">${cs.length}</div></div><div class="kpi"><div class="k">TDS shown by hospitals</div><div class="v">${inr(tds)}</div></div></div>
+      <div class="card stack"><h2 style="font-size:15px">Cases by hospital</h2><div class="ct-wrap"><table class="tbl ct"><thead><tr><th>Hospital</th><th class="r">Cases</th><th class="r">Expected</th><th class="r">Received</th><th class="r">Pending</th></tr></thead><tbody>${Object.entries(byH).sort((a, b) => b[1].exp - a[1].exp).map(([n, o]) => `<tr><td>${esc(n)}</td><td class="r">${o.n}</td><td class="r">${inr(o.exp)}</td><td class="r">${inr(o.got)}</td><td class="r">${inr(o.pend)}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">No cases this year.</td></tr>'}</tbody></table></div></div>
+      ${moneyBlock(from, to, 'Money for the year')}
+      <div class="row wrap" style="gap:8px"><button class="btn sm" data-act="yr-csv" data-from="${from}" data-to="${to}">${ic('report')} Download Excel for auditor</button><button class="btn sm ghost" data-act="print">Print or save as PDF</button></div>`;
   } else {
     const d = new Date(t.getFullYear(), t.getMonth() - (off+1), 1);
     const from = ymd(d), to = ymd(new Date(d.getFullYear(), d.getMonth()+1, 0));
@@ -2582,10 +2600,10 @@ function pReports(){
     const evs = D().events.filter(e => e.date >= from && e.date <= to).length, done = D().todos.filter(x => x.done && x.doneOn && x.doneOn >= from && x.doneOn <= to).length;
     html = `<div class="kpis"><div class="kpi"><div class="k">Cases and clinics</div><div class="v">${evs}</div></div><div class="kpi"><div class="k">To-dos done</div><div class="v">${done}</div></div></div>${moneyBlock(from, to, 'Money for the month')}`;
   }
-  const head = `<div class="pills"><button class="pill ${tab==='weekly'?'on':''}" data-act="sub" data-s="reports" data-v="weekly">Weekly (Sunday morning)</button><button class="pill ${tab==='monthly'?'on':''}" data-act="sub" data-s="reports" data-v="monthly">Monthly (1st)</button></div>
+  const head = `<div class="pills"><button class="pill ${tab==='weekly'?'on':''}" data-act="sub" data-s="reports" data-v="weekly">Weekly (Sunday morning)</button><button class="pill ${tab==='monthly'?'on':''}" data-act="sub" data-s="reports" data-v="monthly">Monthly (1st)</button><button class="pill ${tab==='yearly'?'on':''}" data-act="sub" data-s="reports" data-v="yearly">Yearly, for auditor</button></div>
     <div class="row between"><button class="iconbtn" data-act="roff" data-n="1" aria-label="Earlier">${ic('back')}</button><b style="font-weight:600">${esc(title)}</b><button class="iconbtn" data-act="roff" data-n="-1" aria-label="Later" ${off<=0?'disabled style="opacity:.35"':''}>${ic('next')}</button></div>`;
-  const note = `<div class="card row" style="gap:12px">${il('il-chart',70,56)}<div class="small muted grow">${tab==='weekly'?'Arrives every Sunday morning so you can plan the week ahead, starting with Monday.':'Arrives on the 1st of each month.'}</div></div>`;
-  if (MODE === 'laptop') return `${header('Reports','Weekly on Sunday morning, monthly on the 1st')}${head}<div class="cols two"><div class="stack">${html}</div><div class="stack">${note}</div></div>`;
+  const note = `<div class="card row" style="gap:12px">${il('il-chart',70,56)}<div class="small muted grow">${tab==='weekly'?'Arrives every Sunday morning so you can plan the week ahead, starting with Monday.':tab==='yearly'?'April to March. Download Excel gives every income entry, case and expense for your auditor.':'Arrives on the 1st of each month.'}</div></div>`;
+  if (MODE === 'laptop') return `${header('Reports','Weekly, monthly, and yearly for your auditor')}${head}<div class="cols two"><div class="stack">${html}</div><div class="stack">${note}</div></div>`;
   return `${header('Reports')}${head}${html}${note}`;
 }
 
@@ -2597,24 +2615,57 @@ function raniDaily(){
 }
 
 function pInsights(){
-  const t = parseD(today());
-  const months = Array.from({length:6}, (_, i) => { const d = new Date(t.getFullYear(), t.getMonth()-5+i, 1); return ymd(d).slice(0,7); });
-  const inc = months.map(m => sum(D().income.filter(i => monthKey(i.date)===m && i.status==='Paid')));
-  const exp = months.map(m => sum(D().expenses.filter(i => monthKey(i.date)===m)));
-  const has = inc.some(Boolean) || exp.some(Boolean);
-  const max = Math.max(1, ...inc, ...exp);
-  const W = 560, H = 220, L = 54, B = 28, cw = (W - L - 10) / 6;
-  const nice = v => v >= 100000 ? '₹' + (v/100000).toFixed(1) + 'L' : v >= 1000 ? '₹' + Math.round(v/1000) + 'K' : '₹' + v;
-  const chart = has ? `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Money in and out for six months">
-    ${[0,.5,1].map(f => { const y = H - B - f*(H-B-14); return `<line x1="${L}" x2="${W-6}" y1="${y}" y2="${y}" stroke="#ECE8DF"/><text x="${L-8}" y="${y+4}" text-anchor="end">${nice(Math.round(max*f))}</text>`; }).join('')}
-    ${months.map((m, i) => { const x = L + i*cw + cw*.18; const bw = cw*.3; const h1 = inc[i]/max*(H-B-14), h2 = exp[i]/max*(H-B-14); return `<rect x="${x}" y="${H-B-h1}" width="${bw}" height="${h1}" rx="4" fill="#1B3358"/><rect x="${x+bw+4}" y="${H-B-h2}" width="${bw}" height="${h2}" rx="4" fill="#5E9A4B"/><text x="${x+bw+2}" y="${H-8}" text-anchor="middle">${MON[Number(m.slice(5))-1].slice(0,3)}</text>`; }).join('')}
-  </svg><div class="row small" style="gap:14px;margin-top:6px"><span class="row" style="gap:6px"><i style="width:10px;height:10px;border-radius:3px;background:#1B3358;display:inline-block"></i>Money in</span><span class="row" style="gap:6px"><i style="width:10px;height:10px;border-radius:3px;background:#5E9A4B;display:inline-block"></i>Money out</span></div>` : empty('il-chart','Charts appear as you add money','After a few weeks of entries you will see income, spending and the busiest hospitals here.');
-  const hs = D().hospitals.map(h => [h.name, sum(D().income.filter(i => i.hosp===h.id && i.status==='Paid')), D().events.filter(e => e.hosp===h.id).length]).filter(x => x[1] || x[2]);
-  return `${header('Insights','How the practice is doing')}
-    <div class="cols two"><div class="card"><h2 style="font-size:15px;margin-bottom:10px">Last 6 months</h2>${chart}</div>
-    <div class="card"><h2 style="font-size:15px;margin-bottom:10px">By hospital</h2>${hs.length?`<div class="list">${hs.map(([n,v,c]) => `<div class="item"><div class="grow"><div class="t">${esc(n)}</div><div class="small muted">${c} on calendar</div></div><span class="amt">${inr(v)}</span></div>`).join('')}</div>`:'<p class="small muted" style="margin:0">Add hospitals and payments to compare them here.</p>'}</div></div>`;
+  // v37: her picks 1,2,3,5,6,7,8 plus an expense split, round charts wherever a share is shown. Uses the same case and income records as Money.
+  const per = S.insP || 'month', t = today(), td = parseD(t);
+  const fyStart = ymd(new Date(td.getMonth() >= 3 ? td.getFullYear() : td.getFullYear() - 1, 3, 1));
+  const from = per === 'month' ? t.slice(0, 7) + '-01' : per === '6m' ? ymd(new Date(td.getFullYear(), td.getMonth() - 5, 1)) : fyStart;
+  const inP = dt => dt && dt >= from && dt <= t;
+  const months = Array.from({length: 6}, (_, i) => ymd(new Date(td.getFullYear(), td.getMonth() - 5 + i, 1)).slice(0, 7));
+  const PAL = ['#1B3358', '#2E6B2A', '#C9962A', '#8FA8C8', '#B9C9A0', '#E3C98A', '#9AA3AE'];
+  const short = v => v >= 100000 ? '₹' + (v / 100000).toFixed(1).replace(/\.0$/, '') + 'L' : v >= 1000 ? '₹' + Math.round(v / 1000) + 'K' : '₹' + Math.round(v);
+  const top = (o, n) => { const e = Object.entries(o).filter(x => x[1] > 0).sort((a, b) => b[1] - a[1]); return e.length > n ? e.slice(0, n - 1).concat([['Others', e.slice(n - 1).reduce((s, x) => s + x[1], 0)]]) : e; };
+  const donut = (parts, mid, sub) => { parts = parts.filter(x => x[1] > 0); const tot = parts.reduce((s, x) => s + x[1], 0); if (!tot) return '<p class="small muted" style="margin:0">Fills in as entries come.</p>';
+    let a0 = -Math.PI / 2; const arcs = parts.map(([, v], i) => { const a1 = a0 + 2 * Math.PI * v / tot, big = a1 - a0 > Math.PI ? 1 : 0;
+      const p = parts.length === 1 ? `<circle cx="60" cy="60" r="48" stroke="${PAL[0]}" stroke-width="18" fill="none"/>` : `<path d="M${(60 + 48 * Math.cos(a0)).toFixed(1)},${(60 + 48 * Math.sin(a0)).toFixed(1)} A48,48 0 ${big} 1 ${(60 + 48 * Math.cos(a1)).toFixed(1)},${(60 + 48 * Math.sin(a1)).toFixed(1)}" stroke="${PAL[i % PAL.length]}" stroke-width="18" fill="none"/>`; a0 = a1; return p; }).join('');
+    return `<div class="row" style="gap:14px;align-items:center;flex-wrap:wrap"><svg viewBox="0 0 120 120" width="128" height="128" role="img" aria-label="${esc(sub)}">${arcs}<text x="60" y="60" text-anchor="middle" font-size="14" font-weight="700" fill="#1B3358">${mid}</text><text x="60" y="76" text-anchor="middle" font-size="9" fill="#6B7280">${esc(sub)}</text></svg>
+      <div class="stack" style="gap:4px;flex:1;min-width:150px">${parts.map(([n, v], i) => `<div class="row small" style="gap:6px"><i style="width:10px;height:10px;border-radius:3px;background:${PAL[i % PAL.length]};display:inline-block;flex:none"></i><span class="grow">${esc(n)}</span><b style="font-weight:600">${Math.round(v / tot * 100)}%</b></div>`).join('')}</div></div>`; };
+  const card = (h, body, note) => `<div class="card"><h2 style="font-size:15px;margin-bottom:10px">${h}</h2>${body}${note ? `<p class="small muted" style="margin:8px 0 0">${note}</p>` : ''}</div>`;
+  const hsd = hcData(), cases = hsd.flatMap(h => h.l.map(x => Object.assign({hn: h.name}, x)));
+  const cP = cases.filter(x => inP(x.e.date));
+  // 1 cases per month by hospital
+  const hc = {}; cases.forEach(x => { if (months.includes(monthKey(x.e.date))) hc[x.hn] = (hc[x.hn] || 0) + 1; });
+  const hn = top(hc, 4).map(x => x[0]), mx = Math.max(1, ...months.map(m => cases.filter(x => monthKey(x.e.date) === m).length));
+  const c1 = cases.length ? `<div class="row" style="gap:12px;align-items:flex-end;height:150px">${months.map(m => { const l = cases.filter(x => monthKey(x.e.date) === m); return `<div class="stack" style="gap:4px;align-items:center;flex:1"><span class="small" style="font-weight:600">${l.length || ''}</span><div style="display:flex;flex-direction:column-reverse;width:24px">${hn.map((n, i) => { const c = l.filter(x => n === 'Others' ? !hn.includes(x.hn) : x.hn === n).length; return c ? `<i style="display:block;height:${c / mx * 110}px;background:${PAL[i]}"></i>` : ''; }).join('')}</div><span class="small muted">${MON[Number(m.slice(5)) - 1].slice(0, 3)}</span></div>`; }).join('')}</div><div class="row wrap small" style="gap:10px;margin-top:8px">${hn.map((n, i) => `<span class="row" style="gap:5px"><i style="width:10px;height:10px;border-radius:3px;background:${PAL[i]};display:inline-block"></i>${esc(n)}</span>`).join('')}</div>` : '<p class="small muted" style="margin:0">Cases you add in the calendar with a hospital show here.</p>';
+  // 2 by procedure
+  const pr = {}; cP.forEach(x => { const k = String(x.e.title || 'Case').trim(); pr[k] = (pr[k] || 0) + 1; });
+  // 3 expected / received / pending
+  const eh = hsd.map(h => { const l = h.l.filter(x => inP(x.e.date)); return {n: h.name, got: sum(l, x => x.got), pend: sum(l, x => x.pend), exp: sum(l, x => x.fee)}; }).filter(x => x.exp || x.got).sort((a, b) => b.exp - a.exp).slice(0, 6);
+  const emx = Math.max(1, ...eh.map(x => Math.max(x.exp, x.got + x.pend)));
+  const c3 = eh.length ? eh.map(x => `<div style="margin-bottom:9px"><div class="row between small"><span>${esc(x.n)}</span><span class="muted">${short(x.got)} got · <b style="color:var(--bad);font-weight:600">${short(x.pend)} pending</b> · ${short(x.exp)} expected</span></div><div style="display:flex;height:10px;border-radius:5px;overflow:hidden;background:#F1EEE8;margin-top:4px"><i style="display:block;width:${x.got / emx * 100}%;background:${PAL[0]}"></i><i style="display:block;width:${x.pend / emx * 100}%;background:${PAL[2]}"></i></div></div>`).join('') + `<div class="row small" style="gap:10px"><span class="row" style="gap:5px"><i style="width:10px;height:10px;border-radius:3px;background:${PAL[0]};display:inline-block"></i>Received</span><span class="row" style="gap:5px"><i style="width:10px;height:10px;border-radius:3px;background:${PAL[2]};display:inline-block"></i>Pending</span></div>` : '<p class="small muted" style="margin:0">Add expected amounts on your cases to see this.</p>';
+  // 5 short payments
+  const sh = cases.filter(x => x.r.st === 'short' && !x.e.checked && inP(x.e.date));
+  const c5 = sh.length ? `<div class="ct-wrap"><table class="tbl ct"><thead><tr><th>Patient</th><th>Hospital</th><th class="r">Expected</th><th class="r">Short</th></tr></thead><tbody>${sh.map(x => `<tr><td>${x.e.patient ? pname(x.e.patient) : esc(x.e.title || 'Case')}</td><td>${esc(x.hn)}</td><td class="r">${inr(x.fee)}</td><td class="r" style="color:var(--bad);font-weight:600">${inr(x.r.short)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="small muted" style="margin:0">No short payments in this period.</p>';
+  // 6 team fees
+  const tr = []; D().events.forEach(e => { if (inP(e.date)) teamOf(e).forEach(tm => tr.push(tm)); });
+  const tv = tm => Number(tm.amount) || 0, tAmt = sum(tr, tv) > 0;
+  const tParts = [['Paid by me', tr.filter(x => x.payer !== 'hospital' && x.status === 'paid')], ['Still to pay', tr.filter(x => x.payer !== 'hospital' && x.status !== 'paid')], ['Hospital pays', tr.filter(x => x.payer === 'hospital')]].map(([n, l]) => [n, tAmt ? sum(l, tv) : l.length]);
+  // 7 income by source
+  const inc = incomeData().filter(x => inP(x.date)), src = {};
+  inc.forEach(x => { const k = x.kind === 'hosp' ? x.name : x.kind === 'cash' ? 'Cash: ' + (x.i.type || 'Others') : 'Other bank credits'; src[k] = (src[k] || 0) + x.amt; });
+  const incTot = sum(inc, x => x.amt);
+  // 8 income vs expenses
+  const allInc = incomeData(), mi = months.map(m => sum(allInc.filter(x => monthKey(x.date) === m), x => x.amt)), mo = months.map(m => sum(D().expenses.filter(x => monthKey(x.date) === m)));
+  const imx = Math.max(1, ...mi, ...mo);
+  const c8 = mi.some(Boolean) || mo.some(Boolean) ? `<div class="row" style="gap:12px;align-items:flex-end;height:150px">${months.map((m, i) => `<div class="stack" style="gap:4px;align-items:center;flex:1"><div class="row" style="gap:3px;align-items:flex-end"><i title="${inr(mi[i])}" style="display:block;width:12px;height:${mi[i] / imx * 120}px;background:${PAL[0]};border-radius:3px 3px 0 0"></i><i title="${inr(mo[i])}" style="display:block;width:12px;height:${mo[i] / imx * 120}px;background:${PAL[2]};border-radius:3px 3px 0 0"></i></div><span class="small muted">${MON[Number(m.slice(5)) - 1].slice(0, 3)}</span></div>`).join('')}</div><div class="row small" style="gap:10px;margin-top:8px"><span class="row" style="gap:5px"><i style="width:10px;height:10px;border-radius:3px;background:${PAL[0]};display:inline-block"></i>Money in</span><span class="row" style="gap:5px"><i style="width:10px;height:10px;border-radius:3px;background:${PAL[2]};display:inline-block"></i>Money out</span></div>` : '<p class="small muted" style="margin:0">Fills in as money comes and goes.</p>';
+  // expense split
+  const ex = D().expenses.filter(x => inP(x.date)), eb = {}; ex.forEach(x => { const k = x.bucket || 'Others'; eb[k] = (eb[k] || 0) + (Number(x.amount) || 0); });
+  const pl = {month: 'this month', '6m': 'last 6 months', year: 'this year'}[per];
+  const sw = `<div class="pills" style="margin:0 0 12px">${[['month', 'This month'], ['6m', 'Last 6 months'], ['year', 'This year (Apr–Mar)']].map(([k, l]) => `<button class="pill ${per === k ? 'on' : ''}" data-act="ins-p" data-v="${k}">${l}</button>`).join('')}</div>`;
+  const cards = [card('Cases per month, by hospital', c1, 'Last 6 months.'), card('Cases by procedure', donut(top(pr, 6), String(cP.length), 'cases ' + pl)), card('Expected, received and pending', c3, 'By hospital, for cases ' + pl + '.'),
+    card('Short payments', c5, 'Hospital paid less than expected, after TDS.'), card('Team fees', donut(tParts, tAmt ? short(sum(tr, tv)) : String(tr.length), tAmt ? pl : 'people ' + pl)),
+    card('Income by source', donut(top(src, 6), short(incTot), pl)), card('Income vs expenses', c8, 'Last 6 months. Bank and cash income, so case payments count.'), card('Where the money went', donut(top(eb, 6), short(sum(ex)), pl), 'Expenses by bucket.')];
+  return `${header('Insights', 'How the practice is doing')}${sw}<div class="${MODE === 'laptop' ? 'cols two' : 'stack'}" style="${MODE === 'laptop' ? 'align-items:start' : ''}">${MODE === 'laptop' ? `<div class="stack">${cards.filter((_, i) => i % 2 === 0).join('')}</div><div class="stack">${cards.filter((_, i) => i % 2 === 1).join('')}</div>` : cards.join('')}</div>`;
 }
-
 function pPharmacy(){
   const s = D().settings;
   return `${header('Pharmacy','Summary from the Rani Clinic app')}
@@ -2726,7 +2777,7 @@ function pSecurity0(){
 }
 
 function pMore(){
-  const items = [['calendar','Month calendar','il-calendar','The whole month at a glance'],['todos','All to-dos','il-clipboard','Filters and finished ones'],['docs','Documents','il-camera','Bills and IDs, locked'],['reports','Reports','il-chart','Weekly and monthly'],['security','Security','il-lock','Lock and privacy'],['bin','Recently deleted','il-folder','Restore within 30 days']];
+  const items = [['calendar','Month calendar','il-calendar','The whole month at a glance'],['todos','All to-dos','il-clipboard','Filters and finished ones'],['docs','Documents','il-camera','Bills and IDs, locked'],['insights','Insights','il-chart','Round charts: cases, income, team fees'],['reports','Reports','il-chart','Weekly and monthly'],['security','Security','il-lock','Lock and privacy'],['bin','Recently deleted','il-folder','Restore within 30 days']];
   return `${header('More')}<div class="menu-grid">${items.map(([p,l,i,s]) => `<button data-act="go" data-p="${p}">${il(i)}<b style="font-weight:600">${l}</b><span class="small muted">${s}</span></button>`).join('')}</div>
     <div class="card row" style="gap:12px">${il('il-family',90,72)}<div class="grow"><b style="font-weight:500">Whose entries to show</b><p class="small muted" style="margin:2px 0 8px">Me, ${esc(NM[OWNER()==='me'?'husband':'me'])} or Together. No extra pattern needed.</p><button class="btn sm" data-act="profiles">Change view</button></div></div>`;
 }
@@ -3095,7 +3146,7 @@ function pDocs(){
   const isId = f === 'ids';
   const show = S.idsShow && S.idsShow > Date.now();
   const list = docs.filter(d => d.folder === f);
-  const body = list.length ? `<div class="grid2">${list.map(d => `<div class="folder" style="gap:8px"><div style="position:relative;border-radius:12px;overflow:hidden;background:var(--sage-l);aspect-ratio:4/3;max-width:100%">${d.photo?`<img src="${d.photo}" alt="${esc(d.title)}" style="width:100%;height:100%;object-fit:cover;${isId&&!show?'filter:blur(14px)':''}">`:''}</div><b>${esc(d.title)}</b><span class="small muted">${d.last4?(isId&&!show?'••••••'+esc(d.last4):'Ends in '+esc(d.last4)):fmtDay(d.date)}</span><button class="link small" style="align-self:flex-start" data-act="doc-del" data-id="${d.id}">Delete</button></div>`).join('')}</div>`
+  const body = list.length ? `<div class="grid2">${list.map(d => `<div class="folder" style="gap:8px"><div style="position:relative;border-radius:12px;overflow:hidden;background:var(--sage-l);aspect-ratio:4/3;max-width:100%">${d.photo?`<img src="${d.photo}" alt="${esc(d.title)}" style="width:100%;height:100%;object-fit:cover;${isId&&!show?'filter:blur(14px)':''}">`:''}</div><b>${esc(d.title)}</b><span class="small muted">${d.last4?(isId&&!show?'••••••'+esc(d.last4):'Ends in '+esc(d.last4)):fmtDay(d.date)}</span><div class="row" style="gap:12px"><button class="link small" data-act="doc-ren" data-id="${d.id}">Rename</button><button class="link small" data-act="doc-del" data-id="${d.id}">Delete</button></div></div>`).join('')}</div>`
     : `<div class="card">${empty(isId?'il-lock':'il-folder', 'Nothing saved here yet', isId?'Keep photos of your PAN, Aadhaar and other IDs here. They stay blurred until you tap Show.':'Tap the camera button to add the first one.')}</div>`;
   return `${header(meta_[1])}<div class="row between"><button class="pill" data-act="doc-folder" data-v="">${ic('back')} All folders</button><button class="btn sm" data-act="doc-new" data-f="${f}">${ic('camera')} Add</button></div>
     ${isId?`<div class="banner row between"><span>${ic('lock')} Extra lock: opened with your pattern. Photos are blurred.</span><button class="btn sm" data-act="ids-show">${show?'Hide now':'Show for 30s'}</button></div>`:''}${body}${note}`;
@@ -3194,7 +3245,7 @@ function render(){
   if (S.lock || !S.unlocked) { if (!S.lock) openLockQuiet(); root.innerHTML = lockScreen(); return; }
   const pages = {today:pMyDay, plan:pPlan, calendar:pCalendar, todos:pTodos, clinics:pClinics, money:pMoney, reports:pReports, insights:pInsights, pharmacy:pPharmacy, ask:pAsk, security:pSecurity, more:pMore, docs:pDocs, bin:pBin};
   let page = S.page;
-  if (MODE === 'phone' && ['insights','pharmacy','ask'].includes(page)) page = 'more';
+  if (MODE === 'phone' && ['pharmacy','ask'].includes(page)) page = 'more';
   if (MODE === 'laptop' && page === 'more') page = 'today';
   const content = syncBar() + (pages[page] || pToday)();
   const sheetHtml = S.sheet ? `<div class="scrim" data-act="scrim"><div class="sheet" role="dialog" aria-modal="true" aria-label="${esc(S.sheet.title)}"><div class="grab"></div><div class="row between"><h2 style="font-size:18px">${esc(S.sheet.title)}</h2><button class="iconbtn" data-act="close" aria-label="Close">${ic('x')}</button></div>${S.sheet.inner}</div></div>` : '';
@@ -3204,7 +3255,7 @@ function render(){
       <div class="grp">Capture</div><div class="row" style="gap:6px;padding:0 6px"><button class="btn sm grow" data-act="cap-mode" data-v="voice">${ic('mic')} Voice</button><button class="btn sm ghost grow" data-act="cap-mode" data-v="camera">${ic('camera')} Photo</button></div>
       <div style="flex:1"></div><div class="side-note">${ic('shield')}<span>Locked with a pattern. Data is encrypted on this computer.</span></div><button class="nav" data-act="lock-now">${ic('lock')}Lock</button></aside><main class="main">${content}</main></div>${sheetHtml}`;
   } else {
-    const active = ['calendar','plan','todos','reports','security','docs'].includes(page) ? 'more' : page;
+    const active = ['calendar','plan','todos','reports','security','docs','insights','bin'].includes(page) ? 'more' : page;
     root.innerHTML = `<div class="app">${content}</div>
       <div class="tabbar"><nav aria-label="Main">
         <button class="${active==='today'?'on':''}" data-act="go" data-p="today" aria-label="My day">${ic('home')}</button>
@@ -3255,7 +3306,7 @@ document.addEventListener('click', async ev => {
     case 'go': S.page = el.dataset.p; S.query=''; S.sheet = null; render(); scrollTo(0,0); break;
     case 'payout-save': payoutSave(); break;
     case 'h-same': { const B = D().hospitals.find(h => h.id === el.dataset.drop), A = D().hospitals.find(h => h.id === el.dataset.keep); hospMerge(el.dataset.keep, el.dataset.drop); persist(); render(); toast(B && A ? `"${B.name}" joined "${A.name}"` : 'Joined'); break; }
-    case 'h-diff': { const d = D(); d.hospDiff = d.hospDiff || {}; d.hospDiff[el.dataset.k] = 1; persist(); render(); toast('Kept as different places'); break; }
+    case 'h-diff': { const d = S.data; d.hospDiff = d.hospDiff || {}; d.hospDiff[el.dataset.k] = 1; persist(); render(); toast('Kept as different places'); break; }
     case 'inc-h': S.incH = el.dataset.v || ''; render(); scrollTo(0, 0); break;
     case 'sub': if (el.dataset.s === 'money') S.incH = ''; S.sub[el.dataset.s] = el.dataset.v; if (el.dataset.s==='reports') S.sub.roff = 0; render(); break;
     case 'area': S.areaFilter = el.dataset.k ? (S.areaFilter===el.dataset.k?null:el.dataset.k) : null; render(); break;
@@ -3304,7 +3355,8 @@ document.addEventListener('click', async ev => {
     case 'doc-new': S.docDraft = {folder: el.dataset.f || 'bills'}; docSheet(); break;
     case 'doc-folder': { const v = el.dataset.v; if (v === 'ids' && !(S.idsOpen > Date.now())) { verifyThen('Draw your pattern to open ID documents', () => { S.idsOpen = Date.now() + 120000; S.page = 'docs'; S.sub.docs = 'ids'; }); } else { S.sub.docs = v || null; S.page = 'docs'; render(); } break; }
     case 'ids-show': S.idsShow = (S.idsShow > Date.now()) ? 0 : Date.now() + 30000; render(); if (S.idsShow) setTimeout(() => { if (S.page==='docs') render(); }, 30500); break;
-    case 'doc-del': d.docs = d.docs.filter(x => x.id !== el.dataset.id); persist(); render(); break;
+    case 'doc-del': { const it = d.docs.find(x => x.id === el.dataset.id); d.docs = d.docs.filter(x => x.id !== el.dataset.id); persist(); render(); if (it) undoable('Document deleted', [['docs', it]]); break; }
+    case 'doc-ren': { const it = d.docs.find(x => x.id === el.dataset.id); if (!it) break; sheet('Rename document', `<form class="stack" data-form="doc-ren"><input type="hidden" name="id" value="${esc(it.id)}">${fld('dr-t', 'Name', `<input class="input" id="dr-t" name="title" maxlength="80" required value="${esc(it.title || '')}">`)}<button class="btn block" type="submit">Save</button></form>`); break; }
     case 'xp-start': S.xp = {started:false, f:{}, src: el.dataset.v ? 'voice' : 'typed'}; expenseSheet(); if (el.dataset.v) setTimeout(() => { const b = document.querySelector('.sheet [data-act=listen]'); b && b.click(); }, 120); break;
     case 'xp-pick': { const k = el.dataset.k; S.xp.f[k] = k === 'amount' ? Number(el.dataset.v) : el.dataset.v; expenseSheet(); break; }
     case 'xp-edit': { const f = S.xp.f; S.sheet = null; moneySheet('expenses', f); break; }
@@ -3391,8 +3443,16 @@ document.addEventListener('click', async ev => {
     case 'chk-fee': feeSheet(el.dataset.id); break;
     case 'chk-got': gotSheet(el.dataset.id); break;
     case 'tm-add': teamSheet(el.dataset.id); break;
+    case 'print': window.print(); break;
+    case 'yr-csv': { const f = el.dataset.from, to = el.dataset.to, q = x => '"' + String(x == null ? '' : x).replace(/"/g, '""') + '"', L = [['Type', 'Date', 'Hospital or source', 'Patient', 'Procedure', 'Expected', 'Received', 'Received on', 'Pending', 'Amount', 'Category', 'Bucket', 'Note'].map(q).join(',')];
+      hcData().forEach(h => h.l.filter(x => x.e.date >= f && x.e.date <= to).forEach(x => L.push(['Case', x.e.date, h.name, x.e.patient, x.e.title, x.fee, x.got, x.on, x.pend, '', '', '', x.e.notes].map(q).join(','))));
+      (D().income || []).filter(i => isCash(i) && i.date >= f && i.date <= to).forEach(i => L.push(['Cash income', i.date, hospName(i.hosp), '', i.type, '', '', '', '', i.amount, '', '', i.note].map(q).join(',')));
+      D().expenses.filter(x => x.date >= f && x.date <= to).forEach(x => L.push(['Expense', x.date, '', '', '', '', '', '', '', x.amount, x.category, x.bucket, x.note].map(q).join(',')));
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + L.join('\n')], {type: 'text/csv'})); a.download = 'my-life-' + f.slice(0, 4) + '-' + to.slice(2, 4) + '.csv'; document.body.appendChild(a); a.click(); a.remove(); toast('Excel file downloaded'); break; }
+    case 'ins-p': S.insP = el.dataset.v; render(); break;
+    case 'tm-pick': teamPickSheet(); break;
     case 'tm-edit': teamSheet(el.dataset.id, el.dataset.t); break;
-    case 'tm-del': { const e = d.events.find(x => x.id === el.dataset.id); if (!e) break; const t = teamOf(e).find(x => x.id === el.dataset.t); e.team = teamOf(e).filter(x => x.id !== el.dataset.t); persist(); feeSheet(e.id); if (t) toast('Removed ' + (t.name || t.role)); break; }
+    case 'tm-del': { const e = d.events.find(x => x.id === el.dataset.id); if (!e) break; const t = teamOf(e).find(x => x.id === el.dataset.t); e.team = teamOf(e).filter(x => x.id !== el.dataset.t); persist(); if (S.sheet) feeSheet(e.id); else render(); if (t) toast('Removed ' + (t.name || t.role), () => { e.team = teamOf(e).concat([t]); persist(); render(); }); break; }
     case 'chk-unpaid': { const e = d.events.find(x => x.id === el.dataset.id); if (e) { delete e.paid; persist(); render(); toast('Marked as not received'); } break; }
     case 'hosp-edit': { const h = d.hospitals.find(x => x.id === el.dataset.id); textSheet('Rename', 'Name', h.name, 'hosp-rename', `data-id="${h.id}"`); break; }
     case 'hosp-del': { const h = d.hospitals.find(x => x.id === el.dataset.id); confirmSheet('Remove '+h.name+'?', 'Its folders are removed too. Calendar entries and payments stay, without the hospital name.', 'hosp-del-yes', h.id, 'Remove'); break; }
@@ -3557,12 +3617,13 @@ document.addEventListener('submit', ev => {
     else { d.notes.unshift({id:uid('vn'), text, date:today()}); persist(); closeSheet(); toast('Saved to voice inbox'); }
   }
   else if (name === 'hosp-terms') { const h = d.hospitals.find(x => x.id === v('id')); if (!h) return; const ty = v('type'); h.terms = ty ? {type: ty, day: Math.min(28, Math.max(1, Number(v('day')) || 1)), days: Math.min(365, Math.max(1, Number(v('days')) || 40))} : {}; persist(); closeSheet(); toast('Saved · ' + termsText(h.terms)); }
+  else if (name === 'doc-ren') { const it = d.docs.find(x => x.id === v('id')); if (it && v('title')) { it.title = v('title'); persist(); closeSheet(); toast('Renamed'); } }
   else if (name === 'team-pay') {
-    const e = d.events.find(x => x.id === v('eid')); if (!e) return; const a = Number(String(v('amount')).replace(/[^\d.]/g, '')) || 0; if (!a) { toast('Type the amount'); return; }
-    const paid = v('status') === 'paid', o = {role: v('role') || 'Other', name: v('name'), amount: a, status: paid ? 'paid' : 'pending', paidOn: paid ? (v('paidon') || today()) : '', payer: v('payer') === 'hospital' ? 'hospital' : 'me', route: paid ? v('route') : '', note: v('note')};
+    const e = d.events.find(x => x.id === v('eid')); if (!e) return; const a = Number(String(v('amount')).replace(/[^\d.]/g, '')) || 0; const paid = v('status') === 'paid'; if (!a && paid) { toast('Type the amount you paid'); return; } if (!v('name')) { toast('Type the name'); return; }
+    const o = {role: v('role') || 'Other', name: v('name'), amount: a, status: paid ? 'paid' : 'pending', paidOn: paid ? (v('paidon') || today()) : '', payer: v('payer') === 'hospital' ? 'hospital' : 'me', route: paid ? v('route') : '', note: v('note')};
     e.team = teamOf(e).slice(); const old = e.team.find(x => x.id === v('tid'));
     if (old) Object.assign(old, o); else e.team.push(Object.assign({id: uid('tm')}, o));
-    persist(); feeSheet(e.id); toast(old ? 'Saved' : 'Added ' + (o.name || o.role));
+    persist(); if (S.page === 'money' && ['team', 'pending', 'income'].includes(S.sub.money)) closeSheet(); else feeSheet(e.id); toast(old ? 'Saved' : 'Added ' + (o.name || o.role));
   }
   else if (name === 'case-fee') { const e = d.events.find(x => x.id === v('id')); if (!e) return; e.fee = Number(String(v('fee')).replace(/[^\d.]/g, '')) || 0; persist(); feeSheet(e.id); toast(e.fee ? 'Expected amount saved' : 'Expected amount removed'); }
   else if (name === 'cash-in') { const amt = Number(String(v('amount')).replace(/[^\d.]/g, '')) || 0; if (!amt) { toast('Type the amount'); return; } if (!v('type')) { toast('Choose a type'); return; }
