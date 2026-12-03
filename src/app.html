@@ -411,6 +411,14 @@ body.laptop .side button.nav:hover{background:#E9F3E3}
 
 .hc-tbl td,.hc-tbl th{white-space:nowrap;padding-left:8px;padding-right:8px}.hc-tbl td.small{white-space:normal;min-width:120px}.hc-tbl .chip{white-space:nowrap}
 button.item.hc-h{background:transparent;border:0;font:inherit;color:inherit;cursor:pointer}
+/* Pending, Income, Team fees (v32) */
+.pi-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:6px;max-width:520px}
+.pi-st{border-radius:8px;padding:6px 8px;font-size:11.5px;background:#F4F1EA;display:flex;flex-direction:column;gap:1px}.pi-st b{font-size:13px}
+.pi-st.y{background:#E6F0E4;color:var(--leaf-d)}.pi-st.n{background:#FBE4E1;color:var(--bad)}.pi-st.w{background:#FBF1DC;color:var(--fen-d)}
+.pi-team{margin-top:6px;font-size:12px;background:#FAF7F1;border-radius:8px;padding:6px 8px;max-width:520px}
+.pi-tf{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px;max-width:520px}.pi-tf .input{height:38px}.pi-tf button{grid-column:1/-1}
+@media (min-width:900px){.pi-tf{grid-template-columns:1fr 1fr 1fr auto}.pi-tf button{grid-column:auto}}
+details.pi-inc>summary::-webkit-details-marker{display:none}details.pi-inc{display:block}
 </style>
 
 <!-- Original illustrations: small, friendly, sage/black/peach -->
@@ -959,7 +967,7 @@ function refreshSyncBar(){ const el = document.getElementById('syncbar'); if (el
 document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(() => syncNow(), 800); });
 addEventListener('online', () => syncNow());
 
-const APP_V = '32';
+const APP_V = '33';
 function syncCard(){
   const cfg = syncCfg(), st = (S.data._sync || {}), other = NM[OWNER()==='me'?'husband':'me'];
   if (!cfg) return `<div class="card stack"><div class="row" style="gap:12px">${il('il-family',90,72)}<div class="grow"><h2 style="font-size:15px">Share with ${esc(other.toLowerCase())}'s phone</h2><p class="small muted" style="margin:2px 0 0">Both devices show the same entries, through a Google Sheet that only you own. It takes about 5 minutes, once.</p></div></div>
@@ -1095,12 +1103,14 @@ function toast(msg, undoFn){
   if (!t) { t = document.createElement('div'); t.className = 'toast'; t.setAttribute('role','status'); document.body.appendChild(t); }
   t.textContent = msg; t.hidden = false;
   if (undoFn) { const b = document.createElement('button'); b.type = 'button'; b.className = 'toast-undo'; b.textContent = 'Undo'; b.onclick = () => { t.hidden = true; undoFn(); }; t.appendChild(b); }
-  clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, undoFn ? 7000 : 2200);
+  clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, undoFn ? 10000 : 2200);
 }
 // After a delete, offer Undo for 7 seconds. Only the removed entries are put back, so anything synced meanwhile is kept.
 function undoable(msg, removed, patches){
+  binAdd(removed, msg);
   toast(msg, () => {
     const d = S.data; if (!d) return;
+    const ids = new Set(removed.map(([, it]) => it && it.id)); d.bin = (d.bin || []).filter(b => !ids.has(b.item.id));
     removed.forEach(([list, it]) => { if (list === 'budget') { if (it.v != null) d.budget[it.k] = it.v; } else if (!(d[list] || []).some(x => x.id === it.id)) (d[list] = d[list] || []).push(it); });
     (patches || []).forEach(([list, id, f]) => { const x = (d[list] || []).find(y => y.id === id); if (x) Object.assign(x, f); });
     persist(); render(); toast('Put back');
@@ -1540,10 +1550,10 @@ function raniCard(){
     <form class="row" data-form="rani"><input class="input" id="rani-link" name="link" placeholder="Rani Clinic app address (https://…)" value="${esc(s.raniLink)}" style="height:40px"><button class="btn sm" type="submit">Save</button></form></div>`;
 }
 
-const MONEY_TABS = [['expenses','Expenses'],['income','Income'],['hosp','Hospital payments'],['check','Check payments'],['dues','EMIs & bills'],['investments','Investments'],['accounts','Accounts']];
+const MONEY_TABS = [['expenses','Expenses'],['pending','Amount pending'],['income','Income'],['team','Team fees'],['dues','EMIs & bills'],['investments','Investments'],['accounts','Accounts']];
 function pMoney(){
   if (MODE === 'laptop') return lpMoney();
-  const tab = S.sub.money || 'expenses';
+  const tab = ({hosp:'pending', check:'pending'})[S.sub.money] || S.sub.money || 'expenses';
   const t = today(), mk = monthKey(t);
   const inc = D().income, exp = D().expenses;
   const mIn = sum(inc.filter(i => monthKey(i.date)===mk && i.status==='Paid'));
@@ -1555,14 +1565,11 @@ function pMoney(){
   const addBtn = (what, label) => `<button class="btn sm" data-act="money-add" data-w="${what}">${ic('plus')} ${label}</button>`;
   const del = (w, id) => `<button class="iconbtn" style="width:30px;height:30px;background:transparent" data-act="money-edit" data-w="${w}" data-id="${id}" aria-label="Edit">${ic('edit')}</button><button class="iconbtn" style="width:30px;height:30px;background:transparent" data-act="money-del" data-w="${w}" data-id="${id}" aria-label="Delete">${ic('x')}</button>`;
   if (tab === 'income') {
-    const l = incList(inc), bt = incByType(inc, mk);
-    body = `<div class="card"><div class="sec-h" style="margin-top:0"><h2>Income</h2><button class="btn sm" data-act="cash-add">${ic('plus')} Add cash income</button></div>
-      <div class="row wrap small" style="gap:14px;margin:0 0 8px"><span>Cash this month <b>${inr(bt.cash)}</b></span><span>Bank this month <b>${inr(bt.bank)}</b></span></div>${incFilterBar()}
-      ${l.length ? `<div class="list">${l.map(i => `<div class="item"><span class="dot">${ic('in')}</span><div class="grow"><div class="t">${incTitle(i)} ${incTag(i)}</div><div class="small muted">${[fmtDay(i.date), isCash(i) ? hospName(i.hosp) : i.mode, i.acct ? acctLabel(i.acct) : '', S.profile === 'together' ? whoName(i.owner) : '', i.note || ''].filter(Boolean).map(esc).join(' · ')}</div>${i.det && mailDet(i.det) ? `<div class="small muted">${mailDet(i.det)}</div>` : ''}</div>${isCash(i) ? '' : `<span class="chip ${i.status==='Paid'?'ok':i.status==='Overdue'?'bad':'warn'}">${esc(i.status)}</span>`}<span class="amt">${inr(i.amount)}</span>${del('income',i.id)}</div>`).join('')}</div>` : empty('il-piggy','No income here yet','Tap Add cash income for cash you receive. Money that reaches the bank comes in from your bank emails.')}</div>`;
-  } else if (tab === 'hosp') {
-    body = hcBody();
-  } else if (tab === 'check') {
-    body = checkBody();
+    body = incomeBody();
+  } else if (tab === 'pending') {
+    body = pendingBody();
+  } else if (tab === 'team') {
+    body = teamBody();
   } else if (tab === 'expenses') {
     body = expensesBody();
   } else if (tab === 'dues') {
@@ -1909,12 +1916,20 @@ const stmtHosp = s => s.hosp || mailHosp(s.party) || mailHosp(s.dom);
 // Money that reached a bank: credits read from bank emails, and payments you marked Paid by hand.
 function bankCredits(){
   const l = [];
-  (D().emailDrafts || []).forEach(x => { if (x.type === 'in' && x.src !== 'hosp' && x.status !== 'skipped') l.push({id: x.id, amount: Number(x.amount) || 0, date: x.date, label: mailBankLabel(x)}); });
-  (D().income || []).forEach(i => { if (i.status === 'Paid' && !i.mail && i.date) l.push({id: i.id, amount: Number(i.amount) || 0, date: i.date, label: acctLabel(i.acct) || i.mode || 'marked paid'}); });
+  (D().emailDrafts || []).forEach(x => { if (x.type === 'in' && x.src !== 'hosp' && x.status !== 'skipped') l.push({id: x.id, amount: Number(x.amount) || 0, date: x.date, label: mailBankLabel(x), party: x.party || ''}); });
+  (D().income || []).forEach(i => { if (i.status === 'Paid' && !i.mail && i.date && !isCash(i)) l.push({id: i.id, amount: Number(i.amount) || 0, date: i.date, label: acctLabel(i.acct) || i.mode || 'marked paid'}); });
   return l.sort((a, b) => String(a.date).localeCompare(String(b.date)));
+}
+// A bank credit that pays one case straight (no hospital statement): the sender's name has the hospital's name,
+// the amount is the expected amount or that less 10% TDS, and it came within 4 months of the case.
+function directCredit(e, fee, credits, used){
+  const hn = (hospName(e.hosp) || '').toLowerCase().split(/[^a-z]+/).filter(w => w.length > 3 && !/^(hospital|hospitals|clinic|multispeciality|centre|center)$/.test(w));
+  if (!hn.length) return null;
+  return credits.find(c => !used.has(c.id) && c.party && hn.some(w => c.party.toLowerCase().includes(w)) && c.date >= e.date && c.date <= addDays(e.date, 120) && (Math.abs(c.amount - fee) <= 1 || Math.abs(c.amount - fee * 0.9) <= 1)) || null;
 }
 function payChain(){
   const d = D(), t = today(), credits = bankCredits(), used = new Set();
+  d.events.forEach(e => { if (e.paid && e.paid.credit) used.add(e.paid.credit); });
   const all = (d.stmts || []).filter(s => mailMine(s)).map(s => Object.assign({}, s, {hosp: stmtHosp(s)})).sort((a, b) => String(a.date).localeCompare(String(b.date)));
   const st = all.filter(s => !(s.kind === 'notice' && all.some(o => o !== s && o.kind !== 'notice' && Math.abs(o.amount - s.amount) <= 1 && dayGap(o.date, s.date) <= 10)));
   st.forEach(s => {
@@ -1929,7 +1944,7 @@ function payChain(){
     g.g += Number(l.g) || 0; g.t += Number(l.t) || 0; g.a += Number(l.a) || 0; if (l.s) g.svc.push(l.s); if (l.d && (!g.d || l.d < g.d)) g.d = l.d;
   }));
   const prevMon = p => { const d0 = parseD(p + '-01'); d0.setMonth(d0.getMonth() - 1); return ymd(d0).slice(0, 7); };
-  const cases = d.events.filter(e => (e.kind === 'case' || e.kind === 'ref' || (e.kind === 'event' && e.hosp)) && e.date && e.date <= t && e.date >= addDays(t, -400)).sort((a, b) => a.date.localeCompare(b.date));
+  const cases = d.events.filter(e => !e.cancelled && (e.kind === 'case' || e.kind === 'ref' || (e.kind === 'event' && e.hosp)) && e.date && e.date <= t && e.date >= addDays(t, -400)).sort((a, b) => a.date.localeCompare(b.date));
   const rows = cases.map(e => {
     let best = null, bs = 0;
     groups.forEach(g => {
@@ -1945,13 +1960,14 @@ function payChain(){
       r.short = fee && best.g < fee - 1 ? Math.round(fee - best.g) : 0;
       r.st = best.s.late ? 'notbank' : r.short ? 'short' : best.s.bank ? 'ok' : 'waitbank';
     }
+    else if (fee && (r.bank = directCredit(e, fee, credits, used))) { used.add(r.bank.id); r.st = 'ok'; }
     else if (!fee) r.st = 'nofee';
     else if (hospTerms(e.hosp).type === 'ins') r.st = 'ins';
     else r.st = due && t > due ? 'late' : 'wait';
     r.lateDays = !best && !e.paid && due && t > due ? Math.round(dayGap(t, due)) : 0;
     return r;
   });
-  return {rows, st, extra: groups.filter(g => !g.used)};
+  return {rows, st, extra: groups.filter(g => !g.used), free: credits.filter(c => !used.has(c.id))};
 }
 const CHK = {ok:['ok','Matched'], short:['bad','Short'], notbank:['bad','Hospital says paid, not in bank'], waitbank:['warn','Waiting for bank'], late:['bad','Not paid yet'], wait:['', 'Not due yet'], ins:['warn','Waiting for insurance'], nofee:['warn','Expected amount pending'], new:['','Amount to add after discharge']};
 const whoName = o => o === 'husband' ? NM.husband : o === 'both' || o === 'together' ? 'Together' : NM.me;
@@ -2023,7 +2039,7 @@ function chkNudge(tab){
   if (tab === 'check') return '';
   const ch = payChain(), c = chkCounts(ch), nb = ch.st.filter(s => s.late).length;
   const bits = [c.short ? c.short + ' short' : '', nb ? nb + ' said paid, not in bank' : '', c.late ? c.late + ' overdue' : '', c.nofee ? c.nofee + ' expected amount' + (c.nofee === 1 ? '' : 's') + ' pending' : ''].filter(Boolean);
-  return bits.length ? `<div class="banner" style="margin-bottom:10px;display:flex;align-items:center;gap:8px;flex-wrap:wrap">${ic('money')}<span class="grow">Hospital payments: ${bits.join(', ')}.</span><button class="btn sm" data-act="sub" data-s="money" data-v="check">Check payments</button></div>` : '';
+  return bits.length ? `<div class="banner" style="margin-bottom:10px;display:flex;align-items:center;gap:8px;flex-wrap:wrap">${ic('money')}<span class="grow">Hospital payments: ${bits.join(', ')}.</span><button class="btn sm" data-act="sub" data-s="money" data-v="pending">See Amount pending</button></div>` : '';
 }
 function checkBody(){
   const p = checkParts();
@@ -2039,10 +2055,11 @@ const HC_ST = {paid:['ok','Paid'], part:['warn','Part paid'], pend:['bad','Pendi
 const PAY_OPTS = [['','Not set'],['Cash','Cash'],['Insurance','Insurance']];
 function hcRow(r){
   const e = r.e, fee = Number(e.fee) || 0;
-  const got = e.paid ? Number(e.paid.amount) || 0 : (r.st === 'ok' && r.g ? Math.round(r.g.g) : 0);
-  const on = e.paid ? e.paid.date || '' : (r.st === 'ok' && r.g && r.g.s.bank ? r.g.s.bank.date : '');
-  const st = !fee ? (got ? 'paid' : 'add') : got >= fee - 1 ? 'paid' : got > 0 ? 'part' : 'pend';
-  return {r, e, fee, got, on, st, pend: fee && got < fee ? fee - got : 0, chk: /please check/i.test(e.notes || '')};
+  const got = e.paid ? Number(e.paid.amount) || 0 : r.bank ? Number(r.bank.amount) || 0 : (r.g && r.g.s.bank && ['ok','short'].includes(r.st) ? Math.round(r.g.g) : 0);
+  const on = e.paid ? e.paid.date || '' : r.bank ? r.bank.date : (r.g && r.g.s.bank ? r.g.s.bank.date : '');
+  // A direct bank credit net of TDS counts as fully paid; "Checked" closes a case she has verified.
+  const st = e.checked && got ? 'paid' : !fee ? (got ? 'paid' : 'add') : (got >= fee - 1 || (r.bank && got >= fee * 0.9 - 1)) ? 'paid' : got > 0 ? 'part' : 'pend';
+  return {r, e, fee, got, on, st, pend: st !== 'paid' && fee && got < fee ? fee - got : 0, chk: /please check/i.test(e.notes || '')};
 }
 function hcData(){
   const by = {};
@@ -2134,6 +2151,130 @@ function incByType(inc, mk){
   const by = {}, bh = {}; inc.filter(i => monthKey(i.date) === mk && i.status === 'Paid').forEach(i => { const k = isCash(i) ? i.type || 'Cash' : 'Bank: hospital payments'; by[k] = (by[k] || 0) + Number(i.amount); const h = hospName(i.hosp) || i.source || 'Not set'; bh[h] = (bh[h] || 0) + Number(i.amount); });
   const bars = o => { const e = Object.entries(o).sort((a, b) => b[1] - a[1]), tot = e.reduce((s, x) => s + x[1], 0); return e.length ? e.map(([n, v]) => `<div style="margin-bottom:8px"><div class="row between small"><span>${esc(n)}</span><span class="num">${inr(v)}</span></div><div class="bar" style="margin-top:4px"><i style="width:${Math.max(3, v / tot * 100)}%"></i></div></div>`).join('') : '<p class="small muted" style="margin:0">Fills in as income comes.</p>'; };
   return {type: bars(by), hosp: bars(bh), cash: sum(inc.filter(i => monthKey(i.date) === mk && isCash(i))), bank: sum(inc.filter(i => monthKey(i.date) === mk && !isCash(i) && i.status === 'Paid'))};
+}
+/* ===== Pending, Income and Team fees (v32) =====
+   One record per case (the calendar event) feeds Pending, Income, Team fees, Clinics and the totals. */
+const TF_MODES = ['Cash','GPay','BHIM','Bank transfer','Cheque'];
+const caseFlag = x => x.e.checked ? '' : x.r.st === 'short' ? 'Short by ' + inr(x.r.short) : x.r.st === 'notbank' ? 'Hospital says paid, not in bank' : '';
+function caseSteps(x){
+  const e = x.e, r = x.r, g = r.g, s = g && g.s;
+  const box = (cls, k, v, sub) => `<div class="pi-st ${cls}"><span>${k}</span><b>${v}</b>${sub ? `<span>${sub}</span>` : ''}</div>`;
+  const exp = x.fee ? box('y', 'Expected', inr(x.fee)) : box('w', 'Expected', 'add amount');
+  const hs = g ? box('y', 'Hospital says', inr(g.g), 'paid ' + fmtDay(s.date).replace(/^\w+, /, '')) : box('', 'Hospital says', 'not yet');
+  let bk;
+  if (e.paid) bk = box(x.pend ? 'n' : 'y', 'Bank', inr(e.paid.amount), e.paid.date ? fmtDay(e.paid.date).replace(/^\w+, /, '') : 'marked');
+  else if (s && s.bank) bk = box(r.st === 'short' ? 'n' : 'y', 'Bank', inr(g.a || g.g), fmtDay(s.bank.date).replace(/^\w+, /, ''));
+  else if (r.bank) bk = box('y', 'Bank', inr(r.bank.amount), fmtDay(r.bank.date).replace(/^\w+, /, ''));
+  else bk = box(r.st === 'notbank' ? 'n' : '', 'Bank', 'not yet', r.st === 'notbank' ? 'check' : '');
+  return `<div class="pi-steps">${exp}${hs}${bk}</div>`;
+}
+function teamLine(e){
+  const tm = teamOf(e); if (!tm.length) return '';
+  return `<div class="pi-team">${tm.map(t => `${esc(t.name || t.role)}${t.name ? ' · ' + esc(t.role) : ''}${t.amount ? ' ' + inr(t.amount) : ''} · ${t.payer === 'hospital' ? 'Hospital pays' : t.payer === 'me' ? 'I pay · ' + (t.status === 'paid' ? '<b style="color:var(--ok)">Paid</b>' : '<b style="color:var(--bad)">Due</b>') : 'who pays not set'}`).join('<br>')}</div>`;
+}
+function pendRow(x){
+  const e = x.e, f = caseFlag(x), id = e.id;
+  return `<div class="item pi-case" style="flex-wrap:wrap;align-items:flex-start"><div class="grow" style="min-width:200px">
+    <div class="t">${e.patient ? `<span class="pname">${pname(e.patient)}</span> · ` : ''}${esc(e.title || 'Case')} · ${fmtDay(e.date).replace(/^\w+, /, '')} ${e.kind === 'ref' ? '<span class="chip">Referral</span>' : ''}${x.chk ? ' <span class="chip warn">Please check</span>' : ''}</div>
+    ${caseSteps(x)}${f ? `<div style="margin-top:6px"><span class="chip bad">${esc(f)}</span></div>` : ''}${teamLine(e)}${e.notes ? `<div class="small muted" style="margin-top:4px">${esc(e.notes)}</div>` : ''}
+    <div class="row wrap" style="gap:6px;margin-top:8px"><button class="btn sm ghost" data-act="hc-edit" data-id="${id}">${ic('edit')} Edit</button><button class="btn sm ghost" data-act="hc-paid" data-id="${id}">${ic('in')} Mark received</button>${f ? `<button class="btn sm" data-act="pi-checked" data-id="${id}">${ic('check')} Checked</button>` : ''}<button class="btn sm ghost" data-act="pi-cancel" data-id="${id}">Cancel</button></div></div></div>`;
+}
+function pendData(){
+  return hcData().map(h => { const l = h.l.filter(x => x.st !== 'paid'); return Object.assign({}, h, {l, look: l.filter(x => caseFlag(x)).length, pendAll: sum(l, x => x.pend)}); }).filter(h => h.l.length);
+}
+function pendingBody(){
+  S.hc = S.hc || {h: null, pend: true, open: {}};
+  const hs = pendData(), h = S.hc.h != null ? hs.find(z => z.id === S.hc.h) : null;
+  const all = hs.flatMap(z => z.l), dueTeam = D().events.flatMap(e => teamOf(e).filter(t => t.payer !== 'hospital' && t.status !== 'paid'));
+  const view = S.profile === 'together' ? 'Together' : NM[S.profile] || NM.me;
+  const tile = (k, v, c, sub, act) => `<${act ? `button data-act="${act}" style="text-align:left;font:inherit;color:inherit;cursor:pointer"` : 'div'} class="kpi"><div class="k">${k}</div><div class="v" ${c ? `style="color:var(--${c})"` : ''}>${v}</div>${sub ? `<div class="small muted">${sub}</div>` : ''}</${act ? 'button' : 'div'}>`;
+  const tools = `<div class="row wrap small" style="gap:8px;align-items:center"><span class="muted">Showing: <b style="font-weight:500;color:var(--ink)">${esc(view)}</b></span><button class="link small" data-act="profiles">Change view</button><label class="btn sm ghost" style="margin-left:auto">${ic('in')} Import old cases<input type="file" accept=".json,application/json,text/plain" id="imp-cases" hidden></label><button class="btn sm ghost" data-act="ref-add">${ic('plus')} Add referral</button></div>`;
+  if (!h) {
+    const kp = `<div class="kpis">${tile('Pending from hospitals', inr(sum(all, x => x.pend)), 'bad')}${tile('Needs a look', all.filter(x => caseFlag(x)).length, all.some(x => caseFlag(x)) ? 'bad' : '', 'short or not in bank')}${tile('Amounts to add', all.filter(x => x.st === 'add').length, all.some(x => x.st === 'add') ? 'warn' : '')}${tile('Team fees to pay', dueTeam.length + ' ' + (dueTeam.length === 1 ? 'person' : 'people'), '', 'see Team fees ›', 'pi-team')}</div>`;
+    return `<div class="stack">${tools}${kp}${hs.length ? `<div class="list">${hs.map(z => `<button class="item hc-h" data-act="hc-open" data-id="${esc(z.id)}" style="width:100%;text-align:left;flex-wrap:wrap;align-items:flex-start"><span class="dot">${ic('clinic')}</span><div class="grow" style="min-width:160px"><div class="t">${esc(z.name)}</div><div class="small muted">${z.l.length} case${z.l.length === 1 ? '' : 's'} waiting${z.look ? ` · <b style="font-weight:500;color:var(--bad)">${z.look} need${z.look === 1 ? 's' : ''} a look</b>` : ''}</div><div class="row wrap" style="gap:6px;margin-top:4px">${hcTags(z.np, z.pend, z.nadd)}</div></div>${ic('next')}</button>`).join('')}</div>`
+      : empty('il-piggy', 'Nothing pending', 'Cases you add to the calendar with a hospital show here until the money reaches your bank.')}</div>`;
+  }
+  const months = {}; h.l.forEach(x => (months[monthKey(x.e.date)] = months[monthKey(x.e.date)] || []).push(x));
+  const keys = Object.keys(months).sort().reverse();
+  return `<div class="stack"><div class="row wrap" style="gap:8px;align-items:center"><button class="btn sm ghost" data-act="hc-back">‹ All hospitals</button><h2 style="margin:0;font-size:18px">${esc(h.name)}</h2><button class="btn sm ghost" data-act="hc-csv" style="margin-left:auto">${ic('report')} Download Excel</button></div>
+    <div class="kpis">${tile('Amount pending', inr(h.pendAll), h.pendAll ? 'bad' : '')}${tile('Cases waiting', h.l.length)}${tile('Needs a look', h.look, h.look ? 'bad' : '')}${tile('Amounts to add', h.nadd, h.nadd ? 'warn' : '')}</div>
+    ${keys.map((k, i) => { const l = months[k].sort((a, b) => b.e.date.localeCompare(a.e.date)); const open = k in S.hc.open ? S.hc.open[k] : i === 0 || l.some(x => caseFlag(x));
+      return `<details class="hc-m card" data-mk="${k}" ${open ? 'open' : ''}><summary><span class="t">${MON[Number(k.slice(5)) - 1]} ${k.slice(0, 4)}</span><span class="small muted">${l.length} waiting</span><span class="row wrap" style="gap:6px;margin-left:auto">${hcTags(l.filter(x => x.pend).length, sum(l, x => x.pend), l.filter(x => x.st === 'add').length)}</span></summary><div class="list" style="margin-top:8px">${l.map(pendRow).join('')}</div></details>`; }).join('')}</div>`;
+}
+/* Income: only money that really came, by the month it came. */
+function incomeData(){
+  const ch = payChain(), hs = hcData(), out = [];
+  const byCredit = {};
+  hs.forEach(h => h.l.forEach(x => { if (!x.got) return;
+    const s = x.r.g && x.r.g.s, cid = x.e.paid ? (x.e.paid.credit || '') : s && s.bank ? s.bank.id : x.r.bank ? x.r.bank.id : '';
+    const date = x.on || x.e.date, key = cid ? 'c:' + cid : 'm:' + x.e.id;
+    const g = byCredit[key] = byCredit[key] || {kind: 'hosp', date, hosp: h.id, name: h.name, l: [], amt: 0, label: s && s.bank ? s.bank.label : x.r.bank ? x.r.bank.label : x.e.paid && !cid ? 'marked received' : ''};
+    g.l.push(x); g.amt += x.got; }));
+  out.push(...Object.values(byCredit));
+  (D().income || []).filter(i => isCash(i)).forEach(i => out.push({kind: 'cash', date: i.date, amt: Number(i.amount) || 0, i}));
+  (ch.free || []).forEach(c => out.push({kind: 'free', date: c.date, amt: c.amount, c}));
+  return out.filter(x => x.date).sort((a, b) => b.date.localeCompare(a.date));
+}
+function incomeBody(){
+  const l = incomeData(), t = today(), mk = monthKey(t), f = S.incF || '';
+  const shown = l.filter(x => !f || (f === 'cash' ? x.kind === 'cash' : x.kind !== 'cash'));
+  const months = {}; shown.forEach(x => (months[monthKey(x.date)] = months[monthKey(x.date)] || []).push(x));
+  const keys = Object.keys(months).sort().reverse();
+  const tile = (k, v) => `<div class="kpi"><div class="k">${k}</div><div class="v">${v}</div></div>`;
+  const row = x => {
+    if (x.kind === 'cash') { const i = x.i; return `<div class="item"><span class="dot">${ic('in')}</span><div class="grow"><div class="t">${esc(i.type || 'Cash')} <span class="chip ok" style="font-size:11px">Cash</span></div><div class="small muted">${[fmtDay(i.date), hospName(i.hosp), S.profile === 'together' ? whoName(i.owner) : '', i.note].filter(Boolean).map(esc).join(' · ')}</div></div><span class="amt">${inr(x.amt)}</span><button class="iconbtn" style="width:30px;height:30px;background:transparent" data-act="money-edit" data-w="income" data-id="${i.id}" aria-label="Edit">${ic('edit')}</button><button class="iconbtn" style="width:30px;height:30px;background:transparent" data-act="money-del" data-w="income" data-id="${i.id}" aria-label="Delete">${ic('x')}</button></div>`; }
+    const inc0 = x.kind === 'free' && (D().income || []).find(i => i.id === x.c.id);
+    if (inc0) return `<div class="item"><span class="dot">${ic('in')}</span><div class="grow"><div class="t">${esc(hospName(inc0.hosp) || inc0.source || 'Payment')}</div><div class="small muted">${[fmtDay(inc0.date), inc0.mode, inc0.acct ? acctLabel(inc0.acct) : ''].filter(Boolean).map(esc).join(' · ')}</div></div><span class="amt">${inr(x.amt)}</span><button class="btn sm ghost" data-act="pi-link" data-id="${esc(x.c.id)}">Link to a case</button><button class="iconbtn" style="width:30px;height:30px;background:transparent" data-act="money-edit" data-w="income" data-id="${inc0.id}" aria-label="Edit">${ic('edit')}</button><button class="iconbtn" style="width:30px;height:30px;background:transparent" data-act="money-del" data-w="income" data-id="${inc0.id}" aria-label="Delete">${ic('x')}</button></div>`;
+    if (x.kind === 'free') return `<div class="item"><span class="dot">${ic('bank')}</span><div class="grow"><div class="t">Other bank credit</div><div class="small muted">${fmtDay(x.date)}${x.c.label ? ' · ' + esc(x.c.label) : ''}${x.c.party ? ' · ' + esc(x.c.party) : ''} · not matched to a case</div></div><span class="amt">${inr(x.amt)}</span><button class="btn sm ghost" data-act="pi-link" data-id="${esc(x.c.id)}">Link to a case</button></div>`;
+    return `<details class="item pi-inc"><summary style="display:flex;gap:10px;align-items:center;cursor:pointer;list-style:none;width:100%"><span class="dot">${ic('clinic')}</span><div class="grow"><div class="t">${esc(x.name)} · ${x.l.length === 1 ? (x.l[0].e.patient ? pname(x.l[0].e.patient) : esc(x.l[0].e.title || 'Case')) : x.l.length + ' cases'}${x.l.some(y => y.pend) ? ' <span class="chip warn" style="font-size:11px">part</span>' : ''}</div><div class="small muted">${fmtDay(x.date)}${x.label ? ' · ' + esc(x.label) : ''}</div></div><span class="amt">${inr(x.amt)}</span></summary>
+      <div class="small" style="padding:6px 0 0 42px">${x.l.map(y => `${y.e.patient ? pname(y.e.patient) : ''} · ${esc(y.e.title || 'Case')} · ${fmtDay(y.e.date).replace(/^\w+, /, '')} · ${inr(y.got)}${y.pend ? ` <b style="font-weight:500;color:var(--bad)">(${inr(y.pend)} still pending)</b>` : ''}`).join('<br>')}</div></details>`;
+  };
+  return `<div class="stack"><div class="kpis">${tile('Received this month', inr(sum(l.filter(x => monthKey(x.date) === mk), x => x.amt)))}${tile('Cash this month', inr(sum(l.filter(x => x.kind === 'cash' && monthKey(x.date) === mk), x => x.amt)))}${tile('Hospital payments this month', inr(sum(l.filter(x => x.kind === 'hosp' && monthKey(x.date) === mk), x => x.amt)))}</div>
+    <div class="row wrap" style="gap:8px;align-items:center">${incFilterBar().replace('margin:0 0 8px', 'margin:0')}<button class="btn sm" data-act="cash-add" style="margin-left:auto">${ic('plus')} Add cash income</button></div>
+    <p class="small muted" style="margin:0">Only money that has really come. Cases move here from Pending when the bank credit matches, or when you press Mark received.</p>
+    ${keys.length ? keys.map((k, i) => `<details class="hc-m card" data-mk="in-${k}" ${(('in-' + k) in ((S.hc || {}).open || {}) ? S.hc.open['in-' + k] : i === 0) ? 'open' : ''}><summary><span class="t">${MON[Number(k.slice(5)) - 1]} ${k.slice(0, 4)}</span><span class="amt" style="margin-left:auto">${inr(sum(months[k], x => x.amt))}</span></summary><div class="list" style="margin-top:8px">${months[k].map(row).join('')}</div></details>`).join('')
+      : empty('il-piggy', 'Nothing received yet', 'Payments show here once they reach your bank, and cash once you add it.')}</div>`;
+}
+function linkSheet(cid){
+  const c = (payChain().free || []).find(x => x.id === cid); if (!c) return;
+  const l = hcData().flatMap(h => h.l.filter(x => x.st !== 'paid').map(x => Object.assign({hn: h.name}, x)));
+  const pt = String(c.party || '').toLowerCase(); l.sort((a, b) => (pt.includes((b.hn || '').toLowerCase().split(' ')[0]) ? 1 : 0) - (pt.includes((a.hn || '').toLowerCase().split(' ')[0]) ? 1 : 0) || Math.abs((a.pend || a.fee) - c.amount) - Math.abs((b.pend || b.fee) - c.amount));
+  sheet('Link to a case', `<p class="small muted" style="margin:0">${inr(c.amount)} on ${fmtDay(c.date)}${c.party ? ' from ' + esc(c.party) : ''}. Pick the case it paid.</p>
+    <div class="list">${l.slice(0, 30).map(x => `<button class="item" style="width:100%;text-align:left;background:transparent;border:0;font:inherit;color:inherit" data-act="pi-link-to" data-id="${x.e.id}" data-c="${esc(cid)}"><div class="grow"><div class="t">${x.e.patient ? pname(x.e.patient) + ' · ' : ''}${esc(x.e.title || 'Case')}</div><div class="small muted">${esc(x.hn)} · ${fmtDay(x.e.date)} · ${x.fee ? 'expected ' + inr(x.fee) : 'amount not added'}</div></div>${ic('next')}</button>`).join('') || '<p class="small muted">No pending cases.</p>'}</div>`);
+}
+/* Team fees: every team member on every case. */
+function teamBody(){
+  const f = S.tf || 'due', rows = [];
+  D().events.forEach(e => teamOf(e).forEach(t => rows.push({e, t})));
+  rows.sort((a, b) => b.e.date.localeCompare(a.e.date));
+  const due = rows.filter(r => r.t.payer !== 'hospital' && r.t.status !== 'paid'), paid = rows.filter(r => r.t.payer !== 'hospital' && r.t.status === 'paid'), hosp = rows.filter(r => r.t.payer === 'hospital');
+  const l = f === 'paid' ? paid : f === 'hosp' ? hosp : f === 'all' ? rows : due;
+  const sub = r => `${r.e.patient ? pname(r.e.patient) + ' · ' : ''}${esc(r.e.title || 'Case')} · ${esc(hospName(r.e.hosp) || '')} · ${fmtDay(r.e.date).replace(/^\w+, /, '')}`;
+  const who = r => `<div class="rseg" style="margin-top:6px"><label><input type="radio" name="who-${r.e.id}-${r.t.id}" data-act="tf-who" data-e="${r.e.id}" data-t="${r.t.id}" data-p="me" ${r.t.payer === 'me' ? 'checked' : ''}><span>I pay</span></label><label><input type="radio" name="who-${r.e.id}-${r.t.id}" data-act="tf-who" data-e="${r.e.id}" data-t="${r.t.id}" data-p="hospital" ${r.t.payer === 'hospital' ? 'checked' : ''}><span>Hospital pays</span></label></div>`;
+  const row = r => { const t = r.t;
+    const tag = t.payer === 'hospital' ? '<span class="chip">Hospital pays</span>' : t.status === 'paid' ? '<span class="chip ok">I pay · Paid</span>' : t.payer === 'me' ? '<span class="chip bad">I pay · Due</span>' : '<span class="chip warn">Who pays?</span>';
+    let body = '';
+    if (t.payer === 'hospital') body = `<div class="small muted" style="margin-top:4px">From the patient's bill. Nothing for you to pay.</div>`;
+    else if (t.status === 'paid') body = `<div class="small" style="margin-top:4px">${inr(t.amount)} · ${esc(t.route || '')} · ${t.paidOn ? fmtDay(t.paidOn) : ''} <button class="link small" data-act="tf-unpay" data-e="${r.e.id}" data-t="${t.id}">Not paid</button></div>`;
+    else if (t.payer === 'me') body = `<form class="pi-tf" data-form="tf-pay"><input type="hidden" name="eid" value="${r.e.id}"><input type="hidden" name="tid" value="${t.id}">
+      <input class="input" name="amount" inputmode="decimal" placeholder="Amount ₹" value="${t.amount ? esc(t.amount) : ''}" aria-label="Amount"><select class="input" name="mode" aria-label="Mode"><option value="">Mode</option>${TF_MODES.map(m => `<option ${t.route === m ? 'selected' : ''}>${m}</option>`).join('')}</select><input class="input" type="date" name="date" aria-label="Paid on" value="${esc(t.paidOn || '')}"><button class="btn sm" type="submit">Mark paid</button></form>`;
+    return `<div class="item" style="flex-wrap:wrap;align-items:flex-start"><div class="grow" style="min-width:200px"><div class="row between" style="gap:8px"><span class="t">${esc(t.name || 'Name not added')} · ${esc(t.role || '')}</span>${tag}</div><div class="small muted">${sub(r)}</div>${t.status !== 'paid' ? who(r) : ''}${body}</div><button class="iconbtn" style="width:30px;height:30px;background:transparent" data-act="tm-edit" data-id="${r.e.id}" data-t="${t.id}" aria-label="Edit">${ic('edit')}</button></div>`; };
+  const tile = (k, v, c) => `<div class="kpi"><div class="k">${k}</div><div class="v" ${c ? `style="color:var(--${c})"` : ''}>${v}</div></div>`;
+  return `<div class="stack"><div class="kpis">${tile('I pay, not paid yet', due.length + (due.length === 1 ? ' person' : ' people'), due.length ? 'bad' : '')}${tile('Amount still to pay', inr(sum(due, r => r.t.amount)))}${tile('Paid by me this month', inr(sum(paid.filter(r => monthKey(r.t.paidOn || '') === monthKey(today())), r => r.t.amount)))}${tile('Hospital pays', hosp.length)}</div>
+    <div class="pills" style="margin:0">${[['due','To pay'],['paid','Paid'],['hosp','Hospital pays'],['all','All']].map(([k, lb]) => `<button class="pill ${f === k ? 'on' : ''}" data-act="tf-f" data-v="${k}">${lb}</button>`).join('')}</div>
+    ${l.length ? `<div class="list">${l.map(row).join('')}</div>` : empty('il-family', f === 'due' ? 'Nothing to pay' : 'Nothing here', 'Team members you add on a case (anaesthetist, assistant) show here by themselves.')}</div>`;
+}
+/* Recently deleted: kept 30 days. */
+function binAdd(removed, msg){
+  const d = S.data; if (!d) return; const now = Date.now();
+  d.bin = (d.bin || []).filter(x => x.at > now - 30 * 864e5);
+  removed.forEach(([list, it]) => { if (list !== 'budget' && it && it.id) d.bin.push({id: uid('bn'), list, item: it, at: now, msg}); });
+}
+function pBin(){
+  const now = Date.now(), l = (S.data.bin || []).filter(x => x.at > now - 30 * 864e5).sort((a, b) => b.at - a.at);
+  const name = x => { const it = x.item; return it.title || it.note || it.name || it.text || it.type || it.bank || 'Entry'; };
+  const what = {events:'Calendar', todos:'To-do', income:'Income', expenses:'Expense', dues:'EMI or bill', investments:'Investment', accounts:'Bank account', notes:'Note', hospitals:'Hospital'};
+  return `${header('Recently deleted', 'Kept for 30 days')}<div class="card">${l.length ? `<div class="list">${l.map(x => `<div class="item"><span class="dot">${ic('trash')}</span><div class="grow"><div class="t">${esc(name(x))}</div><div class="small muted">${esc(what[x.list] || x.list)} · deleted ${fmtDay(new Date(x.at).toISOString().slice(0, 10))} · ${Math.max(0, 30 - Math.floor((now - x.at) / 864e5))} days left</div></div>${x.item.amount ? `<span class="amt">${inr(x.item.amount)}</span>` : ''}<button class="btn sm" data-act="bin-restore" data-id="${x.id}">Restore</button></div>`).join('')}</div>` : empty('il-folder', 'Nothing deleted', 'Anything you delete stays here for 30 days, so you can put it back.')}</div>`;
 }
 function caseEditSheet(id){
   const e = D().events.find(x => x.id === id); if (!e) return;
@@ -2502,7 +2643,7 @@ function pSecurity0(){
 }
 
 function pMore(){
-  const items = [['calendar','Month calendar','il-calendar','The whole month at a glance'],['todos','All to-dos','il-clipboard','Filters and finished ones'],['docs','Documents','il-camera','Bills and IDs, locked'],['reports','Reports','il-chart','Weekly and monthly'],['security','Security','il-lock','Lock and privacy']];
+  const items = [['calendar','Month calendar','il-calendar','The whole month at a glance'],['todos','All to-dos','il-clipboard','Filters and finished ones'],['docs','Documents','il-camera','Bills and IDs, locked'],['reports','Reports','il-chart','Weekly and monthly'],['security','Security','il-lock','Lock and privacy'],['bin','Recently deleted','il-folder','Restore within 30 days']];
   return `${header('More')}<div class="menu-grid">${items.map(([p,l,i,s]) => `<button data-act="go" data-p="${p}">${il(i)}<b style="font-weight:600">${l}</b><span class="small muted">${s}</span></button>`).join('')}</div>
     <div class="card row" style="gap:12px">${il('il-family',90,72)}<div class="grow"><b style="font-weight:500">Whose entries to show</b><p class="small muted" style="margin:2px 0 8px">Me, ${esc(NM[OWNER()==='me'?'husband':'me'])} or Together. No extra pattern needed.</p><button class="btn sm" data-act="profiles">Change view</button></div></div>`;
 }
@@ -2610,7 +2751,7 @@ function lpTable(cols, rows, emptyHtml){
   return `<div class="tbl-wrap"><table class="tbl"><thead><tr>${cols.map(c => `<th class="${c.r?'r':''}">${esc(c.h)}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`;
 }
 function lpMoney(){
-  const tab = S.sub.money || 'expenses';
+  const tab = ({hosp:'pending', check:'pending'})[S.sub.money] || S.sub.money || 'expenses';
   const t = today(), mk = monthKey(t);
   const inc = D().income, exp = D().expenses;
   const mIn = sum(inc.filter(i => monthKey(i.date)===mk && i.status==='Paid')), pend = sum(inc.filter(i => i.status!=='Paid')), mOut = sum(exp.filter(i => monthKey(i.date)===mk));
@@ -2620,13 +2761,13 @@ function lpMoney(){
   const delB = (w, id) => `<div class="row" style="gap:4px;flex-wrap:nowrap"><button class="iconbtn sm" data-act="money-edit" data-w="${w}" data-id="${id}" aria-label="Edit">${ic('edit')}</button><button class="iconbtn sm" data-act="money-del" data-w="${w}" data-id="${id}" aria-label="Delete">${ic('x')}</button></div>`;
   const addB = (w, l) => `<button class="btn sm" data-act="money-add" data-w="${w}">${ic('plus')} ${l}</button>`;
   let main = '', side = '';
-  if (tab === 'hosp') {
-    return `${lpHeader('Money', 'Spending, income, bills and investments')}${kpis}${emailInboxCard()}<div class="row between">${tabs}</div><section class="panel"><div class="pb">${hcBody()}</div></section>`;
+  if (['pending','income','team'].includes(tab)) {
+    return `${lpHeader('Money', 'Spending, income, bills and investments')}${kpis}${emailInboxCard()}<div class="row between">${tabs}</div><section class="panel"><div class="pb">${tab === 'pending' ? pendingBody() : tab === 'income' ? incomeBody() : teamBody()}</div></section>`;
   }
   if (tab === 'check') {
     const p = checkParts();
     main = `<div class="stack">${p.summary}${panel('Cases', 'Expected, hospital statement and bank, side by side', `<span class="chip ${p.need?'warn':''}">${p.need} to look at</span>`, p.cases)}${p.extra ? panel('Statements', 'On a hospital statement, not in your calendar', '', p.extra) : ''}</div>`;
-    side = panel('Pending', 'By hospital', '', p.hosp) + panel('Team', 'Payments not paid yet', '', p.team) + panel('Hospitals', 'What they say they paid', '', p.stmts);
+    side = panel('Amount pending', 'By hospital', '', p.hosp) + panel('Team', 'Payments not paid yet', '', p.team) + panel('Hospitals', 'What they say they paid', '', p.stmts);
   } else if (tab === 'expenses') {
     const l = [...exp].sort((a,b) => b.date.localeCompare(a.date));
     main = panel('Expenses', 'All spending', `<button class="btn sm" data-act="xp-start" data-v="1">${ic('mic')} Speak an expense</button><button class="btn sm ghost" data-act="xp-start">Type it</button><button class="btn sm ghost" data-act="voice-cam">${ic('camera')} Bill photo</button>`,
@@ -2722,6 +2863,9 @@ function eventSheet(prefill){
     <div data-show="event" data-f="place">${fld('ev-place','Where <span class="muted">(optional)</span>',`<input class="input" id="ev-place" name="place" maxlength="60" placeholder="For example: home, school, Chennai">`)}</div>
     <div data-show="case">${fld('ev-patient','Patient name (optional)',`<input class="input" id="ev-patient" name="patient" placeholder="Shown as initials when names are hidden" autocomplete="off">`)}</div>
     <div data-show="case">${fld('ev-fee','Expected amount (₹) <span class="muted">(optional, add after discharge)</span>',`<input class="input" id="ev-fee" name="fee" inputmode="decimal" placeholder="What the hospital should pay you, before TDS">`)}</div>
+    <div data-show="case" class="stack" style="gap:6px"><label style="font-weight:500">Team <span class="muted small">(name, role and who pays; the amount comes later in Team fees)</span></label>
+      ${[1,2,3].map(n => `<div class="row wrap" style="gap:6px"><input class="input" id="tm${n}-name" name="tm${n}name" maxlength="60" list="ev-tm-names" placeholder="Name" style="flex:2;min-width:120px" aria-label="Team member ${n} name"><select class="input" name="tm${n}role" style="flex:1;min-width:110px" aria-label="Role">${TEAM_ROLES.map(r => `<option>${r}</option>`).join('')}</select><select class="input" name="tm${n}payer" style="flex:1;min-width:120px" aria-label="Who pays"><option value="">Who pays?</option><option value="me">I pay</option><option value="hospital">Hospital pays</option></select></div>`).join('')}
+      <datalist id="ev-tm-names">${teamNames().map(n => `<option value="${esc(n)}">`).join('')}</datalist></div>
     <div data-f="person" data-ctonly>${fld('ev-person','Person or contact',`<input class="input" id="ev-person" name="person" maxlength="60" placeholder="Name or phone number">`)}</div>
     <div data-f="amount" data-ctonly>${fld('ev-amount','Amount (₹)',`<input class="input" id="ev-amount" name="amount" inputmode="decimal" placeholder="For example: 500">`)}</div>
     <div data-f="notes" data-ctonly>${fld('ev-notes','Notes',`<textarea class="input" id="ev-notes" name="notes" rows="2" maxlength="300" style="height:auto;padding-top:10px"></textarea>`)}</div>
@@ -2738,6 +2882,7 @@ function eventSheet(prefill){
     if (e.kind === 'duty') set('dlen', 'custom');
     if (e.kind === 'event' && !e.ctype) set('cat', e.type);
     ['enddate','endtime','place','patient','fee','person','notes','repeat','remind'].forEach(n => set(n, e[{enddate:'endDate', endtime:'endTime'}[n] || n]));
+    teamOf(e).slice(0, 3).forEach((t, i) => { set('tm' + (i + 1) + 'name', t.name); set('tm' + (i + 1) + 'role', t.role); set('tm' + (i + 1) + 'payer', t.payer === 'hospital' ? 'hospital' : t.payer === 'me' ? 'me' : ''); });
     if (e.amount) set('amount', e.amount);
     if (e.allDay) { f.elements.allday.value = '1'; const tg = f.querySelector('[data-act=ev-allday]'); if (tg) { tg.classList.add('on'); tg.setAttribute('aria-pressed', 'true'); } }
   }
@@ -2958,13 +3103,13 @@ async function changeLock(type, secret){
 
 /* ================= render ================= */
 const PAGES_PHONE = ['today','calendar','todos','more'];
-const NAV_LAPTOP = [['Daily',[['today','My day','home'],['clinics','Clinics','clinic'],['docs','Documents','folder']]],['Money',[['money','Money','money'],['insights','Insights','insight'],['reports','Reports','report'],['pharmacy','Pharmacy','pill']]],['Help',[['ask','Ask Claude','chat'],['security','Security','shield']]]];
+const NAV_LAPTOP = [['Daily',[['today','My day','home'],['clinics','Clinics','clinic'],['docs','Documents','folder']]],['Money',[['money','Money','money'],['insights','Insights','insight'],['reports','Reports','report'],['pharmacy','Pharmacy','pill']]],['Help',[['ask','Ask Claude','chat'],['security','Security','shield'],['bin','Recently deleted','trash']]]];
 function render(){
   const root = document.getElementById('root');
   const keepFocus = document.activeElement && document.activeElement.id;
   const caret = keepFocus && document.activeElement.selectionStart;
   if (S.lock || !S.unlocked) { if (!S.lock) openLockQuiet(); root.innerHTML = lockScreen(); return; }
-  const pages = {today:pMyDay, plan:pPlan, calendar:pCalendar, todos:pTodos, clinics:pClinics, money:pMoney, reports:pReports, insights:pInsights, pharmacy:pPharmacy, ask:pAsk, security:pSecurity, more:pMore, docs:pDocs};
+  const pages = {today:pMyDay, plan:pPlan, calendar:pCalendar, todos:pTodos, clinics:pClinics, money:pMoney, reports:pReports, insights:pInsights, pharmacy:pPharmacy, ask:pAsk, security:pSecurity, more:pMore, docs:pDocs, bin:pBin};
   let page = S.page;
   if (MODE === 'phone' && ['insights','pharmacy','ask'].includes(page)) page = 'more';
   if (MODE === 'laptop' && page === 'more') page = 'today';
@@ -3133,7 +3278,7 @@ document.addEventListener('click', async ev => {
     case 'hosp-add': textSheet('Add a hospital or clinic','Name','', 'hosp-new'); break;
     case 'hosp-quick': { const id = addHosp(el.dataset.n); S.sub.hosp = id; persist(); render(); toast('Added ' + el.dataset.n); break; }
     case 'hosp-terms': termsSheet(el.dataset.id); break;
-    case 'hc-open': S.hc = S.hc || {pend: false, open: {}}; S.hc.h = el.dataset.id || ''; S.hc.open = {}; S.page = 'money'; S.sub.money = 'hosp'; S.sheet = null; render(); scrollTo(0, 0); break;
+    case 'hc-open': S.hc = S.hc || {pend: false, open: {}}; S.hc.h = el.dataset.id || ''; S.hc.open = {}; S.page = 'money'; S.sub.money = 'pending'; S.sheet = null; render(); scrollTo(0, 0); break;
     case 'hc-back': if (S.hc) S.hc.h = null; render(); break;
     case 'hc-pend': S.hc.pend = !S.hc.pend; render(); break;
     case 'hc-csv': hcCsv(); break;
@@ -3141,6 +3286,21 @@ document.addEventListener('click', async ev => {
     case 'hc-paid': paySheet(el.dataset.id, false); break;
     case 'hc-part': paySheet(el.dataset.id, true); break;
     case 'ref-add': refSheet(); break;
+    case 'pi-team': S.sub.money = 'team'; render(); scrollTo(0, 0); break;
+    case 'tf-f': S.tf = el.dataset.v; render(); break;
+    case 'pi-checked': case 'pi-cancel': { const e = d.events.find(x => x.id === el.dataset.id); if (!e) break; const prev = {checked: e.checked, cancelled: e.cancelled, paid: e.paid};
+      if (a === 'pi-cancel') { e.cancelled = true; persist(); render(); undoable('Removed from Pending. The case stays in your calendar.', [], [['events', e.id, prev]]); break; }
+      const x = hcData().flatMap(h => h.l).find(y => y.e.id === e.id); const r = x && x.r, g = r && r.g;
+      e.checked = true; if (!e.paid) e.paid = {amount: x && x.got ? x.got : g ? Math.round(g.g) : Number(e.fee) || 0, date: (x && x.on) || (g && g.s.date) || today()};
+      persist(); render(); undoable('Marked as checked. Moved to Income.', [], [['events', e.id, prev]]); break; }
+    case 'pi-link': linkSheet(el.dataset.id); break;
+    case 'pi-link-to': { const e = d.events.find(x => x.id === el.dataset.id), c = (payChain().free || []).find(x => x.id === el.dataset.c); if (!e || !c) break; const prev = {paid: e.paid};
+      e.paid = {amount: c.amount, date: c.date, credit: c.id}; persist(); closeSheet(); undoable('Linked. The case moved to Income.', [], [['events', e.id, prev]]); break; }
+    case 'tf-who': { const e = d.events.find(x => x.id === el.dataset.e), t = e && teamOf(e).find(x => x.id === el.dataset.t); if (!t) break; t.payer = el.dataset.p; if (t.payer === 'hospital') t.route = 'Hospital paid them directly'; persist(); render(); break; }
+    case 'tf-unpay': { const e = d.events.find(x => x.id === el.dataset.e), t = e && teamOf(e).find(x => x.id === el.dataset.t); if (!t) break; const prev = {status: t.status, paidOn: t.paidOn, route: t.route};
+      t.status = 'pending'; const xid = 'tf-' + e.id + '-' + t.id, xp = d.expenses.find(x => x.id === xid); d.expenses = d.expenses.filter(x => x.id !== xid); persist(); render();
+      toast('Marked as not paid', () => { Object.assign(t, prev); if (xp) d.expenses.push(xp); persist(); render(); toast('Put back'); }); break; }
+    case 'bin-restore': { const b = (d.bin || []).find(x => x.id === el.dataset.id); if (!b) break; if (!(d[b.list] || []).some(x => x.id === b.item.id)) (d[b.list] = d[b.list] || []).push(b.item); d.bin = d.bin.filter(x => x !== b); persist(); render(); toast('Restored'); break; }
     case 'chk-fee': feeSheet(el.dataset.id); break;
     case 'chk-got': gotSheet(el.dataset.id); break;
     case 'tm-add': teamSheet(el.dataset.id); break;
@@ -3291,6 +3451,11 @@ document.addEventListener('submit', ev => {
     const copies = [...offs].map(k => Object.assign({}, obj, {id:uid('ev'), date:addDays(date, k), endDate:obj.endDate ? addDays(obj.endDate, k) : '', repeat:''}));
     const cMsg = copies.length ? ` and copied to ${copies.length} more day${copies.length === 1 ? '' : 's'}` : '';
     const old = editId && d.events.find(x => x.id === editId);
+    if (kind === 'case') { const prevT = old ? teamOf(old) : [], tm = [];
+      [1,2,3].forEach((n, i) => { const nm = v('tm' + n + 'name'), py = v('tm' + n + 'payer'), p0 = prevT[i];
+        if (!nm && !p0) return; if (!nm && p0 && !p0.name) { tm.push(p0); return; } if (!nm) return;
+        tm.push(Object.assign({status: 'pending'}, p0 || {id: uid('tm')}, {name: nm, role: v('tm' + n + 'role') || (p0 && p0.role) || 'Other', payer: py || (p0 && p0.payer) || ''})); });
+      obj.team = tm.concat(prevT.slice(3)); }
     if (old) { Object.assign(old, obj); d.events.push(...copies); S.sel = date; persist(); closeSheet(); toast('Changes saved' + cMsg); return; }
     d.events.push(Object.assign({id:uid('ev')}, obj), ...copies);
     S.sel = date; persist(); closeSheet(); const ow = v('owner'); toast(S.profile !== 'together' && ow !== S.profile && ow !== 'both' ? 'Added. It shows under ' + (PROFILES[ow]||PROFILES.together).label + ' and Together.' : 'Added to calendar' + cMsg);
@@ -3318,6 +3483,13 @@ document.addEventListener('submit', ev => {
     const o = {type: v('type'), amount: amt, date: v('date') || today(), hosp: hosp || '', owner: v('owner') || 'me', note: v('note'), cash: true, mode: 'Cash', status: 'Paid', source: ''};
     const ex = v('id') && d.income.find(x => x.id === v('id')); if (ex) Object.assign(ex, o); else d.income.push(Object.assign({id: uid('in')}, o));
     persist(); closeSheet(); toast(ex ? 'Changes saved' : 'Income added'); }
+  else if (name === 'tf-pay') { const e = d.events.find(x => x.id === v('eid')), t = e && teamOf(e).find(x => x.id === v('tid')); if (!t) return;
+    const amt = Number(String(v('amount')).replace(/[^\d.]/g, '')) || 0; if (!amt) { toast('Type the amount'); return; } if (!v('mode')) { toast('Choose how you paid'); return; } if (!v('date')) { toast('Choose the date you paid'); return; }
+    const prev = {amount: t.amount, route: t.route, paidOn: t.paidOn, status: t.status, payer: t.payer};
+    Object.assign(t, {amount: amt, route: v('mode'), paidOn: v('date'), status: 'paid', payer: 'me'});
+    const xid = 'tf-' + e.id + '-' + t.id; d.expenses = d.expenses.filter(x => x.id !== xid);
+    d.expenses.push({id: xid, note: 'Team fee · ' + (t.name || t.role) + (e.patient ? ' · ' + e.patient : ''), amount: amt, date: v('date'), category: 'Others', bucket: 'Clinic', mode: v('mode'), acct: '', owner: e.owner || 'me', src: 'team'});
+    persist(); render(); toast('Paid. Also saved as an expense.', () => { Object.assign(t, prev); d.expenses = d.expenses.filter(x => x.id !== xid); persist(); render(); toast('Put back'); }); }
   else if (name === 'case-edit') { const e = d.events.find(x => x.id === v('id')); if (!e) return;
     e.patient = v('patient'); e.title = v('title') || e.title; if (v('date')) { const sh = e.endDate ? Math.round((parseD(e.endDate) - parseD(e.date)) / 864e5) : 0; e.date = v('date'); if (e.endDate) e.endDate = addDays(e.date, sh); }
     e.hosp = v('hosp'); e.owner = v('owner') || e.owner; e.pay = v('pay'); e.notes = v('notes'); e.fee = Number(String(v('fee')).replace(/[^\d.]/g, '')) || 0;
