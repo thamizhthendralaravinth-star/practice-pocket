@@ -968,7 +968,7 @@ function refreshSyncBar(){ const el = document.getElementById('syncbar'); if (el
 document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(() => syncNow(), 800); });
 addEventListener('online', () => syncNow());
 
-const APP_V = '37';
+const APP_V = '38';
 function syncCard(){
   const cfg = syncCfg(), st = (S.data._sync || {}), other = NM[OWNER()==='me'?'husband':'me'];
   if (!cfg) return `<div class="card stack"><div class="row" style="gap:12px">${il('il-family',90,72)}<div class="grow"><h2 style="font-size:15px">Share with ${esc(other.toLowerCase())}'s phone</h2><p class="small muted" style="margin:2px 0 0">Both devices show the same entries, through a Google Sheet that only you own. It takes about 5 minutes, once.</p></div></div>
@@ -1820,15 +1820,18 @@ function takeMail(id, it, d, st){
     // so changes made in the app are kept when the same row is read again.
     const key = String(r.key || '').replace(/[^\w-]/g, '').slice(0, 40); if (!key) return false;
     const eid = 'imp-' + key, s2 = (v, k) => String(v || '').trim().slice(0, k), date = /^\d{4}-\d{2}-\d{2}$/.test(r.date) ? r.date : '';
-    if (!date || d.events.some(e => e.id === eid)) return false;
-    const hn = s2(r.hosp, 60); let h = hn ? d.hospitals.find(x => hospKey(x.name) === hospKey(hn)) : null;
+    d.impSeen = d.impSeen || {};
+    if (!date || d.impSeen[key] || d.events.some(e => e.id === eid)) return false;
+    // Her saved hospital name wins: an exact name, a name she joined before, or one clear look-alike (v38).
+    const hn = s2(r.hosp, 60), al = hn && (d.hospAlias || {})[hospKey(hn)], like = hn ? d.hospitals.filter(x => hospLike(x.name, hn)) : [];
+    let h = hn ? (d.hospitals.find(x => x.id === al) || d.hospitals.find(x => hospKey(x.name) === hospKey(hn)) || (like.length === 1 ? like[0] : null)) : null;
     if (hn && !h) { h = {id: uid('h'), name: hn, kind: /scan/i.test(hn) ? 'Scan centre' : /ivf|fertil/i.test(hn) ? 'IVF centre' : /clinic/i.test(hn) ? 'Clinic' : 'Hospital', place: ''}; d.hospitals.push(h); }
     const pat = s2(r.patient, 80), fp = x => [String(x.patient || '').toLowerCase().replace(/\s+/g, ' '), String(x.title || '').toLowerCase(), x.date].join('|');
     const e = {id: eid, kind: r.kind === 'ref' ? 'ref' : 'case', title: s2(r.title, 80) || 'Case', type: 'Case', date, time: '', endTime: '', endDate: '', owner: r.owner === 'husband' ? 'husband' : 'me',
       hosp: h ? h.id : '', patient: pat, fee: Math.max(0, Number(r.fee) || 0), pay: ['Cash','Insurance'].includes(r.pay) ? r.pay : '', notes: s2(r.notes, 300), imp: key};
-    if (pat && d.events.some(x => x.patient && x.owner === e.owner && fp(x) === fp(e))) return false;
+    if (pat && d.events.some(x => x.patient && x.owner === e.owner && fp(x) === fp(e))) { d.impSeen[key] = 1; return false; }
     if (r.paid && Number(r.paid.amount) > 0) e.paid = {amount: Number(r.paid.amount), date: /^\d{4}-\d{2}-\d{2}$/.test(r.paid.date) ? r.paid.date : ''};
-    d.events.push(e); return true;
+    d.impSeen[key] = 1; d.events.push(e); return true;
   }
   if (r.type === 'stmt' || r.src === 'hosp') {
     // A hospital's statement or "we have credited" email: kept as what the hospital says it paid, checked against the bank.
