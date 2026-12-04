@@ -675,7 +675,7 @@ function todoArea(title, area, hosp){ if (hosp) return {area:hospArea(hosp), hos
 function rollOver(){
   if (!S.data || !S.key) return 0;
   const T = today(); let n = 0;
-  (S.data.todos || []).forEach(x => { if (!x.done && x.date && x.date < T) { if (!x.orig) x.orig = x.date; if (x.star === x.date) x.star = T; x.date = T; x.time = ''; n++; } });
+  (S.data.todos || []).forEach(x => { if (!x.done && x.date && x.date < T && x.keepPast !== x.date) { if (!x.orig) x.orig = x.date; if (x.star === x.date) x.star = T; x.date = T; x.time = ''; n++; } });
   if (n) persist();
   return n;
 }
@@ -970,7 +970,7 @@ function refreshSyncBar(){ const el = document.getElementById('syncbar'); if (el
 document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(() => syncNow(), 800); });
 addEventListener('online', () => syncNow());
 
-const APP_V = '40';
+const APP_V = '41';
 function syncCard(){
   const cfg = syncCfg(), st = (S.data._sync || {}), other = NM[OWNER()==='me'?'husband':'me'];
   if (!cfg) return `<div class="card stack"><div class="row" style="gap:12px">${il('il-family',90,72)}<div class="grow"><h2 style="font-size:15px">Share with ${esc(other.toLowerCase())}'s phone</h2><p class="small muted" style="margin:2px 0 0">Both devices show the same entries, through a Google Sheet that only you own. It takes about 5 minutes, once.</p></div></div>
@@ -1402,7 +1402,7 @@ function todoForm(t){
     <div class="field"><label>Priority</label>${rseg('pri', PRI, t.id ? priOf(t) : (t.pri || ''), true)}</div>
     <div class="field"><label>Type <span class="muted">(leave empty to guess from the words)</span></label>${rseg('area', AREAS.map(a => [a.k, a.label]), t.area || '')}</div>
     <div class="field"><label>When</label>${rseg('when', [['any','Anytime'],['day','On a day'],['time','At a time']], t.when || when)}</div>
-    <div class="row wrap when-d"><div class="field grow"><label for="td-date">Day</label><input class="input" type="date" id="td-date" name="date" value="${t.date || (S.sel && S.sel >= today() ? S.sel : today())}"></div>
+    <div class="row wrap when-d"><div class="field grow"><label for="td-date">Day</label><input class="input" type="date" id="td-date" name="date" value="${t.date || S.sel || today()}"></div>
       <div class="field grow when-t"><label for="td-time">Start</label><input class="input" type="time" id="td-time" name="time" value="${t.time || ''}"></div>
       <div class="field grow when-t"><label for="td-len">How long</label>${sel('td-len', LEN_OPTS, len)}</div></div>
     <div class="row wrap">${hs.length ? `<div class="field grow"><label for="td-hosp">Hospital or clinic</label>${sel('td-hosp', [['', 'None'], ...hs.map(h => [h.id, h.name])], t.hosp || '')}</div>` : ''}
@@ -1749,7 +1749,7 @@ function pMoney(){
     body = `<div class="card"><div class="sec-h" style="margin-top:0"><h2>EMIs, insurance and bills</h2>${addBtn('dues','Add a due')}</div>${l.length?`<div class="list">${l.map(d => `<div class="item"><span class="dot">${ic('bell')}</span><div class="grow"><div class="t">${esc(d.name)}</div><div class="small muted">${esc(d.type)} · ${esc(d.repeat)}${d.next?' · next '+fmtDay(d.next):''}</div></div><span class="amt">${inr(d.amount)}</span>${del('dues',d.id)}</div>`).join('')}</div>`:empty('il-calendar','No dues added','Add EMIs, insurance premiums and bills so they show up a week before they are due.')}</div>`;
   } else if (tab === 'investments') {
     const l = D().investments; const inv = sum(l), cur = sum(l, x => x.current || x.amount);
-    body = `<div class="card"><div class="sec-h" style="margin-top:0"><h2>Investments</h2>${addBtn('investments','Add investment')}</div>${l.length?`<div class="row between small" style="margin-bottom:8px"><span class="muted">Put in ${inr(inv)}</span><span>Worth now <b>${inr(cur)}</b></span></div><div class="list">${l.map(i => `<div class="item"><span class="dot">${ic('grow')}</span><div class="grow"><div class="t">${esc(i.name)}</div><div class="small muted">${esc(i.type)}</div></div><span class="amt">${inr(i.current||i.amount)}</span>${del('investments',i.id)}</div>`).join('')}</div>`:empty('il-plant','No investments yet','Add fixed deposits, mutual funds, gold or PPF to watch them grow.')}</div>`;
+    body = `<div class="card"><div class="sec-h" style="margin-top:0"><h2>Investments</h2>${addBtn('investments','Add investment')}</div>${l.length?`<div class="row between small" style="margin-bottom:8px"><span class="muted">Put in ${inr(inv)}</span><span>Worth now <b>${inr(cur)}</b></span></div><div class="list">${l.map(i => `<div class="item"><span class="dot">${ic('grow')}</span><div class="grow"><div class="t">${esc(i.name)}</div><div class="small muted">${esc(i.type)}${i.date ? ' · since ' + fmtDay(i.date) : ''}</div></div><span class="amt">${inr(i.current||i.amount)}</span>${del('investments',i.id)}</div>`).join('')}</div>`:empty('il-plant','No investments yet','Add fixed deposits, mutual funds, gold or PPF to watch them grow.')}</div>`;
   } else {
     const l = D().accounts;
     body = `<div class="stack">${emailAccountsCard()}<div class="card"><div class="sec-h" style="margin-top:0"><h2>Banks found in your emails</h2><span class="chip">${mailBanks().length}</span></div>${mailBanks().length ? `<div class="list">${mailBanks().map(b => `<div class="item"><span class="dot">${ic('bank')}</span><div class="grow"><div class="t">${esc(b.label)}</div><div class="small muted">${b.n} email${b.n===1?'':'s'}${b.added ? '' : ' · not in your bank list yet'}</div></div>${b.added || !b.last4 ? '' : `<button class="btn sm ghost" data-act="mb-add" data-b="${esc(b.bank)}" data-l="${esc(b.last4)}">Add</button>`}</div>`).join('')}</div>` : empty('il-piggy','None found yet','After Gmail is connected, each bank that sends you alerts shows up here as its name and last digits, for example Canara ••5678.')}</div><div class="card"><div class="sec-h" style="margin-top:0"><h2>Bank accounts you added</h2>${addBtn('accounts','Add bank')}</div>
@@ -1769,7 +1769,7 @@ function expensesBody(){
       <div class="row wrap"><button class="btn sm" data-act="xp-start" data-v="1">${ic('mic')} Speak an expense</button><button class="btn sm ghost" data-act="xp-start">Type it</button></div></div>${il('il-mic')}</div></div>`;
   const month = mon.length ? `<div class="card stack"><div class="row between"><h2 style="font-size:15px">This month</h2><span class="amt">${inr(tot)}</span></div>
       <div class="small muted">By bucket</div>${bars(by('bucket'))}<div class="small muted" style="margin-top:6px">By category</div>${bars(by('category'))}</div>` : '';
-  const list = `<div class="card"><div class="sec-h" style="margin-top:0"><h2>Recent expenses</h2><button class="link" data-act="money-add" data-w="expenses">Full form</button></div>${exp.length ? `<p class="small muted" style="margin:0 0 6px">This month: ${mon.length} ${mon.length === 1 ? 'entry' : 'entries'}, ${inr(tot)}. The list shows the latest ${Math.min(60, exp.length)} of ${exp.length}, from all months.</p>` : ''}${l.length?`<div class="list">${l.map(e => `<div class="item">${e.photo?`<img src="${e.photo}" alt="Bill photo" style="width:34px;height:34px;border-radius:8px;object-fit:cover">`:`<span class="dot">${ic('out')}</span>`}<div class="grow"><div class="t">${esc(e.note||e.category)}</div><div class="small muted">${fmtDay(e.date)} · ${esc(e.category||'')} · ${esc(e.bucket||'')} · ${esc(e.mode||'')}${e.acct?' · '+esc(acctLabel(e.acct)):''}${e.mode==='Cheque' ? (e.cleared ? ' · <b style="font-weight:500;color:var(--ok)">Cheque cleared '+fmtDay(e.cleared)+'</b>' : ' · Cheque not yet debited') : ''}</div>${e.det ? `<div class="small muted">${mailDet(e.det)}</div>${e.det.gist ? `<div class="small muted" style="font-style:italic">From the bank email: "${esc(e.det.gist)}"</div>` : ''}` : ''}</div><span class="amt">${inr(e.amount)}</span><button class="iconbtn" style="width:30px;height:30px;background:transparent" data-act="money-edit" data-w="expenses" data-id="${e.id}" aria-label="Edit">${ic('edit')}</button><button class="iconbtn" style="width:30px;height:30px;background:transparent" data-act="money-del" data-w="expenses" data-id="${e.id}" aria-label="Delete">${ic('x')}</button></div>`).join('')}</div>`:empty('il-piggy','No expenses yet','Speak your first one above. It takes about ten seconds.')}</div>`;
+  const list = `<div class="card"><div class="sec-h" style="margin-top:0"><h2>Recent expenses</h2><button class="link" data-act="money-add" data-w="expenses">Full form</button></div>${exp.length ? `<p class="small muted" style="margin:0 0 6px">This month: ${mon.length} ${mon.length === 1 ? 'entry' : 'entries'}, ${inr(tot)}. The list shows the latest ${Math.min(60, exp.length)} of ${exp.length}, from all months.</p>` : ''}${l.length?`<div class="list">${l.map(e => `<div class="item">${e.photo?`<img src="${e.photo}" alt="Bill photo" style="width:34px;height:34px;border-radius:8px;object-fit:cover">`:`<span class="dot">${ic('out')}</span>`}<div class="grow"><div class="t">${esc(e.note||e.category)}</div><div class="small muted">${fmtDay(e.date)} · ${esc(e.category||'')} · ${esc(e.bucket||'')} · ${esc(e.mode||'')}${entryBank(e)?' · '+esc(entryBank(e)):''}${e.mode==='Cheque' ? (e.cleared ? ' · <b style="font-weight:500;color:var(--ok)">Cheque cleared '+fmtDay(e.cleared)+'</b>' : ' · Cheque not yet debited') : ''}</div>${e.det ? `<div class="small muted">${mailDet(e.det)}</div>${e.det.gist ? `<div class="small muted" style="font-style:italic">From the bank email: "${esc(e.det.gist)}"</div>` : ''}` : ''}</div><span class="amt">${inr(e.amount)}</span><button class="iconbtn" style="width:30px;height:30px;background:transparent" data-act="money-edit" data-w="expenses" data-id="${e.id}" aria-label="Edit">${ic('edit')}</button><button class="iconbtn" style="width:30px;height:30px;background:transparent" data-act="money-del" data-w="expenses" data-id="${e.id}" aria-label="Delete">${ic('x')}</button></div>`).join('')}</div>`:empty('il-piggy','No expenses yet','Speak your first one above. It takes about ten seconds.')}</div>`;
   const email = '';
   const tog = '';
   return `<div class="stack">${tog}${add}${month}${list}${email}</div>`;
@@ -2038,17 +2038,18 @@ function mailBanks(){ const m = {}; (D().emailDrafts || []).forEach(x => { if (!
 function mailMine(x){ return S.profile === 'together' || !x.owner || x.owner === 'together' || x.owner === S.profile; }
 function mailNew(){ return (D().emailDrafts || []).filter(x => x.status === 'new' && mailMine(x)).sort((a, b) => String(b.date).localeCompare(String(a.date))); }
 function mailAdd(x){
-  const d = D(), chq = mailCheque(x);
+  // v41: write to the full data, not the filtered view (in Me or Husband view the entry was lost).
+  const d = S.data, chq = mailCheque(x);
   if (chq) { chq.cleared = x.date; x.status = 'matched'; x.to = chq.id; return 'Cheque marked as cleared'; }
   if (x.type === 'in') {
     const exp = (d.income || []).find(i => i.status !== 'Paid' && Math.abs(Number(i.amount) - x.amount) <= 1 && i.date && dayGap(i.date, x.date) <= 60);
     if (exp) { exp.status = 'Paid'; exp.date = x.date; exp.acct = exp.acct || mailAcct(x); exp.mail = x.id; x.status = 'matched'; x.to = exp.id; return 'Marked as received: ' + (hospName(exp.hosp) || exp.source || 'payment'); }
-    d.income.push({id: uid('in'), hosp: mailHosp(x.party), source: x.party || 'From ' + (x.bank || 'bank') + ' email', amount: x.amount, date: x.date, mode: x.mode === 'Cheque' ? 'Cheque' : x.mode === 'UPI' ? 'BHIM UPI' : x.mode ? 'Bank transfer' : '', status: 'Paid', acct: mailAcct(x), mail: x.id, det: mailDetOf(x), owner: x.owner === 'husband' ? 'husband' : 'me'});
+    d.income.push({id: uid('in'), hosp: mailHosp(x.party), source: x.party || 'From ' + (x.bank || 'bank') + ' email', amount: x.amount, date: x.date, mode: x.mode === 'Cheque' ? 'Cheque' : x.mode === 'UPI' ? 'BHIM UPI' : x.mode ? 'Bank transfer' : '', status: 'Paid', acct: mailAcct(x), bank: x.bank || '', last4: x.last4 || '', mail: x.id, det: mailDetOf(x), owner: x.owner === 'husband' ? 'husband' : 'me'});
     x.status = 'added'; return 'Added to income';
   }
   const lo = String(x.party || '').toLowerCase(), pay = (d.payees || {})[lo] || {}, c = CAT_RX.find(([, r]) => r.test(' ' + lo + ' '));
   const cat = pay.category || (c ? c[0] : '');
-  d.expenses.push({id: uid('ex'), note: x.party || 'From ' + (x.bank || 'bank') + ' email', amount: x.amount, date: x.date, category: cat, bucket: pay.bucket || CAT_BUCKET[cat] || '', mode: x.mode === 'UPI' ? 'BHIM UPI' : x.mode === 'Card' ? 'Card' : x.mode === 'Cheque' ? 'Cheque' : x.mode ? 'Bank transfer' : '', acct: mailAcct(x), photo: '', src: 'email', mail: x.id, det: mailDetOf(x), owner: x.owner === 'husband' ? 'husband' : 'me'});
+  d.expenses.push({id: uid('ex'), note: x.party || 'From ' + (x.bank || 'bank') + ' email', amount: x.amount, date: x.date, category: cat, bucket: pay.bucket || CAT_BUCKET[cat] || '', mode: x.mode === 'UPI' ? 'BHIM UPI' : x.mode === 'Card' ? 'Card' : x.mode === 'Cheque' ? 'Cheque' : x.mode ? 'Bank transfer' : '', acct: mailAcct(x), bank: x.bank || '', last4: x.last4 || '', photo: '', src: 'email', mail: x.id, det: mailDetOf(x), owner: x.owner === 'husband' ? 'husband' : 'me'});
   x.status = 'added'; return 'Added to expenses';
 }
 // The extra details read from a bank email, as one short line.
@@ -2063,7 +2064,7 @@ function mailRow(x){
   const note = chq ? `<b style="font-weight:500;color:var(--ok)">Clears your cheque: ${esc(chq.note || '')}, ${fmtDay(chq.date)}</b>` : dup ? `<b style="font-weight:500;color:var(--warn)">Maybe already added: ${esc(dup.note || dup.source || hospName(dup.hosp) || '')}, ${fmtDay(dup.date)}</b>` : '';
   return `<div class="item" style="flex-wrap:wrap"><span class="dot">${ic(x.type === 'in' ? 'in' : 'out')}</span>
     <div class="grow" style="min-width:150px"><div class="t">${esc(x.party || (x.type === 'in' ? 'Money received' : 'Money spent'))}</div>
-    <div class="small muted">${x.type === 'in' ? 'Credited' : 'Debited'} · ${fmtDay(x.date)}${mailBankLabel(x) ? ' · ' + esc(mailBankLabel(x)) : ''}${x.mode ? ' · ' + esc(x.mode) : ''}</div>${mailDet(x) ? `<div class="small muted">${mailDet(x)}</div>` : ''}${x.gist ? `<div class="small muted" style="font-style:italic">"${esc(x.gist)}"</div>` : ''}${note ? `<div class="small">${note}</div>` : ''}</div>
+    <div class="small muted">${x.type === 'in' ? 'Credited' : 'Debited'} · ${fmtDay(x.date)}${' · ' + esc(mailBankLabel(x) || 'Bank not named in the email')}${x.mode ? ' · ' + esc(x.mode) : ''}</div>${mailDet(x) ? `<div class="small muted">${mailDet(x)}</div>` : ''}${x.gist ? `<div class="small muted" style="font-style:italic">"${esc(x.gist)}"</div>` : ''}${note ? `<div class="small">${note}</div>` : ''}</div>
     <span class="amt" style="${x.type === 'in' ? 'color:var(--ok)' : ''}">${x.type === 'in' ? '+' : '−'}${inr(x.amount)}</span>
     <div class="row" style="gap:6px;margin-left:auto"><button class="btn sm" data-act="md-add" data-id="${x.id}">${chq ? 'Mark cleared' : 'Add'}</button><button class="btn sm ghost" data-act="md-skip" data-id="${x.id}">${dup ? 'Skip, already added' : 'Skip'}</button></div></div>`;
 }
@@ -2433,7 +2434,7 @@ function payoutSheet(p){
 }
 const monthEnd = m => { const d0 = parseD(m + '-01'); d0.setMonth(d0.getMonth() + 1); d0.setDate(0); return ymd(d0); };
 function payoutSave(){
-  const p = S.payout; if (!p) return; const d = D(), pl = payoutPlan(p), hid = pl.h ? pl.h.id : addHosp(p.hosp); let n = 0, a = 0;
+  const p = S.payout; if (!p) return; const d = S.data, pl = payoutPlan(p), hid = pl.h ? pl.h.id : addHosp(p.hosp); let n = 0, a = 0;
   pl.rows.forEach(({r, e}) => {
     if (!e) { e = {id: uid('ev'), kind: 'case', title: r.title || 'Case', type: 'Case', date: monthEnd(p.month), time: '', endDate: '', endTime: '', allDay: true, owner: p.owner || 'me', hosp: hid, patient: r.patient, fee: 0, notes: 'Please check: date not known (from hospital payout list)'}; d.events.push(e); a++; } else n++;
     e.fee = Number(r.fee) || e.fee; if (r.notes) e.notes = [e.notes, r.notes].filter(Boolean).join(' · ');
@@ -2679,7 +2680,7 @@ function expenseSheet(){
   }
   const ask = xpNext(f);
   const row = (k, l, v) => `<div class="item" style="padding:8px 0"><span class="small muted" style="width:86px">${l}</span><div class="grow" style="font-weight:500">${v ? esc(v) : '<span class="muted">…</span>'}</div>${v?`<span class="chip ok">${ic('check')}</span>`:''}</div>`;
-  const table = `<div class="card" style="padding:6px 14px"><div class="list">${row('date','Date',fmtDay(f.date))}${row('amount','Amount',f.amount?inr(f.amount):'')}${row('note','What',f.note)}${row('category','Category',f.category)}${row('bucket','Bucket',f.bucket)}${row('mode','Paid by',f.mode)}${D().accounts.length?row('acct','Account',f.acct?acctLabel(f.acct):(f.acctSkip||f.mode==='Cash'?'Not needed':'')):''}</div></div>`;
+  const table = `<div class="card" style="padding:6px 14px"><div class="list"><div class="item" style="padding:8px 0"><label class="small muted" for="xp-date" style="width:86px">Date</label><div class="grow"><input class="input" type="date" id="xp-date" value="${esc(f.date || today())}" style="height:36px;max-width:170px"></div><button class="pill ${f.date === addDays(today(), -1) ? 'on' : ''}" data-act="xp-pick" data-k="date" data-v="${addDays(today(), -1)}">Yesterday</button></div>${row('amount','Amount',f.amount?inr(f.amount):'')}${row('note','What',f.note)}${row('category','Category',f.category)}${row('bucket','Bucket',f.bucket)}${row('mode','Paid by',f.mode)}${D().accounts.length?row('acct','Account',f.acct?acctLabel(f.acct):(f.acctSkip||f.mode==='Cash'?'Not needed':'')):''}</div></div>`;
   let q = '';
   if (ask) {
     const Q = {amount:'How much was it?', category:'What was it for?', bucket:'Which bucket is this?', mode:'How did you pay?', acct:'From which account?'}[ask];
@@ -2713,6 +2714,8 @@ function moneySide(){
   return `<div class="card"><div class="sec-h" style="margin-top:0"><h2>Coming up in 30 days</h2></div>${dues.length?`<div class="list">${dues.map(d => `<div class="item"><div class="grow"><div class="t">${esc(d.name)}</div><div class="small muted">${fmtDay(d.next)}</div></div><span class="amt">${inr(d.amount)}</span></div>`).join('')}</div>`:'<p class="small muted" style="margin:0">Nothing due in the next month.</p>'}</div>
   <div class="card row" style="gap:14px">${il('il-piggy',90,72)}<div class="grow"><b style="font-weight:500">Auto-fill from email</b><p class="small muted" style="margin:4px 0 8px">Claude reads payment emails and fills in expenses and income for you to check.</p><button class="btn sm" data-act="em-goto">${ic('plus')} Add email account</button></div></div>`;
 }
+// Bank of an entry: the saved account, else the bank and last 4 digits read from the email.
+const entryBank = e => { if (!e) return ''; const a = acctLabel(e.acct); if (a) return a; const l4 = e.last4 || (e.det && e.det.last4) || ''; const b = [e.bank || '', l4 ? '••' + l4 : ''].filter(Boolean).join(' '); return b || (e.src === 'email' || e.mail ? 'Bank not named in the email' : ''); };
 const acctLabel = id => { const a = D().accounts.find(x => x.id === id); return a ? `${a.bank} ••${a.last4}` : ''; };
 
 function pReports(){
@@ -3070,7 +3073,7 @@ function lpMoney(){
     const l = [...exp].sort((a,b) => b.date.localeCompare(a.date));
     main = panel('Expenses', 'All spending', `<button class="btn sm" data-act="xp-start" data-v="1">${ic('mic')} Speak an expense</button><button class="btn sm ghost" data-act="xp-start">Type it</button><button class="btn sm ghost" data-act="voice-cam">${ic('camera')} Bill photo</button>`,
       lpTable([{h:'Date'},{h:'What'},{h:'Category'},{h:'Bucket'},{h:'Paid by'},{h:'Account'},{h:'Amount',r:1},{h:''}],
-        l.map(e => `<tr><td class="num">${fmtDay(e.date)}</td><td>${e.photo?`<img src="${e.photo}" alt="Bill" class="thumb">`:''}${esc(e.note||'')}${e.det ? `<div class="small muted">${mailDet(e.det)}</div>${e.det.gist ? `<div class="small muted" style="font-style:italic">"${esc(e.det.gist)}"</div>` : ''}` : ''}</td><td>${esc(e.category||'')}</td><td>${esc(e.bucket||'')}</td><td>${esc(e.mode||'')}</td><td>${esc(acctLabel(e.acct)||'')}</td><td class="r amt">${inr(e.amount)}</td><td>${delB('expenses',e.id)}</td></tr>`),
+        l.map(e => `<tr><td class="num">${fmtDay(e.date)}</td><td>${e.photo?`<img src="${e.photo}" alt="Bill" class="thumb">`:''}${esc(e.note||'')}${e.det ? `<div class="small muted">${mailDet(e.det)}</div>${e.det.gist ? `<div class="small muted" style="font-style:italic">"${esc(e.det.gist)}"</div>` : ''}` : ''}</td><td>${esc(e.category||'')}</td><td>${esc(e.bucket||'')}</td><td>${esc(e.mode||'')}</td><td>${esc(entryBank(e))}</td><td class="r amt">${inr(e.amount)}</td><td>${delB('expenses',e.id)}</td></tr>`),
         `<div class="empty">${il('il-mic',120,96)}<h3>No expenses yet</h3><p>Press "Speak an expense" and say it the way you'd tell a friend: "Spent 2,400 on groceries by GPay". I fill in the columns and ask about anything missing.</p></div>`), 'wide');
     const mon = exp.filter(e => monthKey(e.date)===mk), tot = sum(mon);
     const by = key => { const m = {}; mon.forEach(e => { const k = e[key]||'Not set'; m[k] = (m[k]||0) + Number(e.amount); }); return Object.entries(m).sort((a,b) => b[1]-a[1]); };
@@ -3081,7 +3084,7 @@ function lpMoney(){
     const l = incList(inc), bt = incByType(inc, mk);
     main = panel('Income', 'Cash you add, and bank payments from your emails', `${incFilterBar().replace('margin:0 0 8px','margin:0')}<button class="btn sm" data-act="cash-add">${ic('plus')} Add cash income</button>`,
       lpTable([{h:'Date'},{h:'How'},{h:'Type'},{h:'From'},{h:'For'},{h:'Note'},{h:'Amount',r:1},{h:''}],
-        l.map(i => `<tr><td class="num">${fmtDay(i.date)}</td><td>${incTag(i)}</td><td>${isCash(i) ? esc(i.type || 'Cash') : 'Hospital payment'}</td><td>${esc(hospName(i.hosp)||i.source||'')}</td><td>${esc(whoName(i.owner))}</td><td class="small">${isCash(i) ? esc(i.note || '') : [esc(i.mode || ''), esc(acctLabel(i.acct) || ''), i.status !== 'Paid' ? esc(i.status) : ''].filter(Boolean).join(' · ') + (i.det && mailDet(i.det) ? `<div class="small muted">${mailDet(i.det)}</div>` : '')}</td><td class="r amt">${inr(i.amount)}</td><td>${delB('income',i.id)}</td></tr>`),
+        l.map(i => `<tr><td class="num">${fmtDay(i.date)}</td><td>${incTag(i)}</td><td>${isCash(i) ? esc(i.type || 'Cash') : 'Hospital payment'}</td><td>${esc(hospName(i.hosp)||i.source||'')}</td><td>${esc(whoName(i.owner))}</td><td class="small">${isCash(i) ? esc(i.note || '') : [esc(i.mode || ''), esc(entryBank(i)), i.status !== 'Paid' ? esc(i.status) : ''].filter(Boolean).join(' · ') + (i.det && mailDet(i.det) ? `<div class="small muted">${mailDet(i.det)}</div>` : '')}</td><td class="r amt">${inr(i.amount)}</td><td>${delB('income',i.id)}</td></tr>`),
         `<div class="empty">${il('il-piggy',120,96)}<h3>No income here yet</h3><p>Press Add cash income for cash you receive. Bank payments come in from your bank emails.</p></div>`), 'wide');
     side = panel('This month', 'By type', '', bt.type) + panel('This month', 'By hospital or clinic', '', bt.hosp) + panel('This month', 'Cash and bank', '', `<div class="row between"><span>Cash</span><b class="num">${inr(bt.cash)}</b></div><div class="row between" style="margin-top:6px"><span>Bank</span><b class="num">${inr(bt.bank)}</b></div>`);
   } else if (tab === 'dues') {
@@ -3095,7 +3098,7 @@ function lpMoney(){
     const l = D().investments;
     main = panel('Investments', 'What you have put away', addB('investments','Add investment'),
       lpTable([{h:'Name'},{h:'Type'},{h:'Put in',r:1},{h:'Worth now',r:1},{h:''}],
-        l.map(i => `<tr><td>${esc(i.name)}</td><td>${esc(i.type)}</td><td class="r amt">${inr(i.amount)}</td><td class="r amt">${inr(i.current||i.amount)}</td><td>${delB('investments',i.id)}</td></tr>`),
+        l.map(i => `<tr><td>${esc(i.name)}${i.date ? `<div class="small muted">Since ${fmtDay(i.date)}</div>` : ''}</td><td>${esc(i.type)}</td><td class="r amt">${inr(i.amount)}</td><td class="r amt">${inr(i.current||i.amount)}</td><td>${delB('investments',i.id)}</td></tr>`),
         `<div class="empty">${il('il-plant',120,96)}<h3>No investments yet</h3><p>Add fixed deposits, mutual funds, gold or PPF.</p></div>`), 'wide');
     side = panel('Total', 'Worth now', '', `<div class="v num" style="font-size:26px;font-weight:600">${inr(sum(l, x => x.current||x.amount))}</div><div class="small muted">Put in ${inr(sum(l))}</div>`);
   } else {
@@ -3225,7 +3228,7 @@ function moneySheet(w, pre, editId){
       <div class="row wrap">${fld('du-repeat','Repeats',sel('du-repeat',['Monthly','Yearly','Once']))}${fld('du-day','Day of month (for monthly)',`<input class="input" type="number" min="1" max="31" id="du-day" name="day" placeholder="1 to 31">`)}</div>
       ${fld('du-date','Date (for yearly or once)',`<input class="input" type="date" id="du-date" name="date">`)}`],
     investments: ['Add an investment', `${fld('iv-name','Name',`<input class="input" id="iv-name" name="name" required placeholder="For example: SBI FD">`)}
-      ${fld('iv-type','Type',sel('iv-type',INV_TYPES))}
+      <div class="row wrap">${fld('iv-type','Type',sel('iv-type',INV_TYPES))}${fld('iv-date','Started on',`<input class="input" type="date" id="iv-date" name="date" value="${d}">`)}</div>
       <div class="row wrap">${fld('iv-amount','Put in (₹)',`<input class="input" type="number" min="0" step="1" inputmode="numeric" id="iv-amount" name="amount" required>`)}${fld('iv-current','Worth now (₹)',`<input class="input" type="number" min="0" step="1" inputmode="numeric" id="iv-current" name="current">`)}</div>`],
     accounts: ['Add a bank account', `<div class="banner">${ic('shield')} Type only the bank name and the last 4 digits.</div>
       <div class="row wrap">${fld('ac-bank','Bank',`<input class="input" id="ac-bank" name="bank" required placeholder="For example: HDFC" maxlength="30">`)}${fld('ac-last4','Last 4 digits',`<input class="input" id="ac-last4" name="last4" required inputmode="numeric" pattern="[0-9]{4}" maxlength="4" placeholder="4321">`)}</div>
@@ -3287,6 +3290,7 @@ function docSheet(){
     <form class="stack" data-form="doc">
       ${fld('dc-title','Name',`<input class="input" id="dc-title" name="title" required maxlength="60" placeholder="For example: My PAN card" value="${esc(dd.title||'')}">`)}
       ${fld('dc-folder','Folder',sel('dc-folder',DOC_FOLDERS.map(f => [f[0], f[1] + (f[0]==='ids'?' (extra lock)':'')]), dd.folder||'bills'))}
+      ${fld('dc-date','Date on the document',`<input class="input" type="date" id="dc-date" name="date" value="${esc(dd.date || today())}">`)}
       ${fld('dc-last4','Last 4 characters of the number (optional)',`<input class="input" id="dc-last4" name="last4" maxlength="4" placeholder="Only for ID documents" autocomplete="off">`)}
       <p class="small muted" style="margin:0">Please do not keep bank papers or cheque books here. ID numbers are shown masked, like ••••••123F.</p>
       <button class="btn block" type="submit">Save</button></form>`);
@@ -3436,7 +3440,7 @@ function render(){
 function openLockQuiet(){ S.lock = newLock(); }
 
 /* ================= events ================= */
-document.addEventListener('change', ev => { const t = ev.target; if (t.name === 'how' && t.closest('form[data-form=case-got]')) { const f = t.form, e = S.data.events.find(x => x.id === f.elements.id.value); f.elements.amount.value = t.value === 'full' && e ? (e.fee || '') : ''; if (t.value === 'part') f.elements.amount.focus(); } });
+document.addEventListener('change', ev => { const t = ev.target; if (t.id === 'xp-date' && S.xp && S.xp.f && t.value) { S.xp.f.date = t.value; expenseSheet(); return; } if (t.name === 'how' && t.closest('form[data-form=case-got]')) { const f = t.form, e = S.data.events.find(x => x.id === f.elements.id.value); f.elements.amount.value = t.value === 'full' && e ? (e.fee || '') : ''; if (t.value === 'part') f.elements.amount.focus(); } });
 document.addEventListener('toggle', ev => { const t = ev.target; if (t.matches && t.matches('details[data-mk]') && S.hc) S.hc.open[t.dataset.mk] = t.open; }, true);
 document.addEventListener('click', async ev => {
   const el = ev.target.closest('[data-act]'); if (!el) return;
@@ -3726,7 +3730,7 @@ document.addEventListener('submit', ev => {
     if (when === 'time' && !time) { toast('Pick a start time'); return; }
     const pri = v('pri') || 'M', len = Number(v('len')) || 30;
     const id0 = v('id'), t0 = id0 && d.todos.find(x => x.id === id0);
-    const done = t => { if (time) placeTodo(t, date, time, len); else { if (t.ev) unplaceTodo(t); if (t.star && t.star === t.date && date) t.star = date; t.date = date; t.time = ''; if (!date || date >= today()) t.orig = ''; } if (date) S.sel = date; };
+    const done = t => { if (date && date < today()) t.keepPast = date; else delete t.keepPast; if (time) placeTodo(t, date, time, len); else { if (t.ev) unplaceTodo(t); if (t.star && t.star === t.date && date) t.star = date; t.date = date; t.time = ''; if (!date || date >= today()) t.orig = ''; } if (date) S.sel = date; };
     if (t0) { Object.assign(t0, {title:v('title'), pri, owner:v('owner')||t0.owner, hosp:v('hosp')}); t0.area = v('hosp') ? hospArea(v('hosp')) : (v('area') || t0.area || ''); done(t0); const e = t0.ev && d.events.find(x => x.id === t0.ev); if (e) { e.title = (t0.done ? '✓ ' : '') + t0.title; e.owner = t0.owner; e.hosp = t0.hosp || ''; } persist(); closeSheet(); toast('Saved'); return; }
     const a = todoArea(v('title'), v('area'), v('hosp')), t = {id:uid('td'), title:v('title'), date:'', ...a, pri, owner:v('owner')||OWNER(), from:MODE==='phone'?'Phone':'Laptop', done:false};
     d.todos.push(t); done(t); persist(); closeSheet();
@@ -3735,7 +3739,7 @@ document.addEventListener('submit', ev => {
   else if (name === 'move') {
     const t = d.todos.find(x => x.id === v('id')); if (!t) return;
     const dp = v('dpick'), date = dp === 'pick' || !dp ? v('date') : dp; if (!date) { toast('Pick a day'); return; }
-    t.pri = v('pri') || priOf(t);
+    t.pri = v('pri') || priOf(t); if (date < today()) t.keepPast = date; else delete t.keepPast;
     const nice = date === today() ? 'today' : date === addDays(today(), 1) ? 'tomorrow' : fmtDay(date);
     if (v('mt') === 'time') { if (!v('time')) { toast('Pick a start time'); return; } const end = placeTodo(t, date, v('time'), Number(v('len')) || 30); toast('In your calendar: ' + nice + ', ' + fmt12(v('time')) + '–' + fmt12(end)); }
     else { if (t.ev) unplaceTodo(t); if (t.star && t.star === t.date) t.star = date; t.date = date; t.time = ''; if (date >= today()) t.orig = ''; toast('Moved to ' + nice); }
@@ -3831,8 +3835,8 @@ document.addEventListener('submit', ev => {
   else if (name === 'names2') { const w = v('me'), h = v('husband'); if (!w || !h) { toast('Type both names'); return; } meta.names = Object.assign({}, meta.names, {me:w, husband:h}); saveMeta(); namesToData(); persist(); render(); toast('Names saved'); }
   else if (name === 'pname') { const nv = v('v'); if (!nv) return; meta.names = Object.assign({}, meta.names, {[S.profile]: nv}); saveMeta(); render(); toast('Profile renamed'); }
   else if (name === 'email') { const addr = v('addr').toLowerCase(); if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(addr)) { toast('Check the email address'); return; } if ((d.emails||[]).length >= 5) { toast('Up to 5 email accounts'); return; } d.emails = d.emails || []; d.emails.push({id:uid('em'), addr, owner:v('owner'), auto:true, lastTry:''}); persist(); S.page='money'; S.sub.money='accounts'; closeSheet(); toast('Email added. Reading emails comes in a later update.'); }
-  else if (name === 'doc') { const dd = S.docDraft || {}; const save = () => { S.data.docs.push({id:uid('dc'), title:v('title'), folder:v('folder'), last4:v('last4'), photo:dd.photo||'', date:today()}); S.docDraft = null; S.page = 'docs'; S.sub.docs = v('folder'); if (v('folder')==='ids') S.idsOpen = Date.now()+120000; persist(); S.sheet = null; render(); toast('Saved to Documents'); };
-    if (v('folder') === 'ids' && !(S.idsOpen > Date.now())) { const vals = {title:v('title'), folder:v('folder'), last4:v('last4')}; verifyThen('Draw your pattern to save an ID document', () => { S.data.docs.push({id:uid('dc'), ...vals, photo:dd.photo||'', date:today()}); S.docDraft = null; S.page='docs'; S.sub.docs='ids'; S.idsOpen = Date.now()+120000; persist(); toast('Saved to ID documents'); }); }
+  else if (name === 'doc') { const dd = S.docDraft || {}; const save = () => { S.data.docs.push({id:uid('dc'), title:v('title'), folder:v('folder'), last4:v('last4'), photo:dd.photo||'', date:v('date')||today()}); S.docDraft = null; S.page = 'docs'; S.sub.docs = v('folder'); if (v('folder')==='ids') S.idsOpen = Date.now()+120000; persist(); S.sheet = null; render(); toast('Saved to Documents'); };
+    if (v('folder') === 'ids' && !(S.idsOpen > Date.now())) { const vals = {title:v('title'), folder:v('folder'), last4:v('last4'), date:v('date')||today()}; verifyThen('Draw your pattern to save an ID document', () => { S.data.docs.push({id:uid('dc'), ...vals, photo:dd.photo||''}); S.docDraft = null; S.page='docs'; S.sub.docs='ids'; S.idsOpen = Date.now()+120000; persist(); toast('Saved to ID documents'); }); }
     else save(); }
   else if (name === 'xp-text') { const t = v('text'); if (!t) return; S.xp = {started:true, f:parseExpense(t), src:S.xp?.src||'typed'}; expenseSheet(); }
   else if (name === 'xp-answer') { const k = f.dataset.k, a = v('a'); if (!a) return; const X = S.xp.f;
@@ -3854,7 +3858,7 @@ document.addEventListener('submit', ev => {
     if (w === 'income') put('income', {id:uid('in'), hosp:v('hosp'), source:v('source'), amount:amt, date:v('date'), mode:v('mode'), status:v('status'), acct:v('acct')});
     else if (w === 'expenses') { const prev = S.xp && S.xp.f || {}; put('expenses', {id:uid('ex'), note:v('note'), amount:amt, date:v('date'), bucket:v('bucket'), category:v('category'), mode:v('mode'), acct:v('acct'), photo:prev.photo||'', src:S.xp?S.xp.src:'typed'}); S.xp = null; }
     else if (w === 'dues') put('dues', {id:uid('du'), name:v('name'), type:v('type'), amount:amt, repeat:v('repeat'), day:v('day'), date:v('date')});
-    else if (w === 'investments') put('investments', {id:uid('iv'), name:v('name'), type:v('type'), amount:amt, current:Number(v('current'))||0});
+    else if (w === 'investments') put('investments', {id:uid('iv'), name:v('name'), type:v('type'), amount:amt, current:Number(v('current'))||0, date:v('date')});
     else if (w === 'accounts') { if (!/^\d{4}$/.test(v('last4'))) { toast('Type exactly 4 digits'); return; } put('accounts', {id:uid('ac'), bank:v('bank'), last4:v('last4'), use:v('use')}); }
     persist(); closeSheet(); toast(eid ? 'Changes saved' : 'Saved');
   }
