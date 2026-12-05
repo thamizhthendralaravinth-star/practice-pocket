@@ -811,7 +811,7 @@ function namesFromData(){ const cur = S.data && (S.data.people || []).find(x => 
 function stampOwners(fallback){ const o = fallback || (S.profile === 'together' ? OWNER() : S.profile); OWNED.forEach(k => (S.data[k]||[]).forEach(x => { if (!x.owner) x.owner = o; })); }
 /* ================= family sync: both phones share one Google Sheet ================= */
 // Each item is scrambled with the family code before it leaves the phone, so the Sheet only holds unreadable text.
-const SYNC_LISTS = ['events','todos','income','expenses','notes','hospitals','evTypes','dues','people','emailDrafts','emails','accounts','stmts'];
+const SYNC_LISTS = ['events','todos','income','expenses','notes','hospitals','evTypes','dues','people','emailDrafts','emails','accounts','stmts','bankSeen'];
 const APPS_SCRIPT = `// My Life - family sync. Paste this whole file into Extensions > Apps Script of a new Google Sheet.
 const FAMILY_CODE = '__CODE__';
 function out_(o){ return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
@@ -979,7 +979,7 @@ function refreshSyncBar(){ const el = document.getElementById('syncbar'); if (el
 document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(() => syncNow(), 800); });
 addEventListener('online', () => syncNow());
 
-const APP_V = '42';
+const APP_V = '43';
 function syncCard(){
   const cfg = syncCfg(), st = (S.data._sync || {}), other = NM[OWNER()==='me'?'husband':'me'];
   if (!cfg) return `<div class="card stack"><div class="row" style="gap:12px">${il('il-family',90,72)}<div class="grow"><h2 style="font-size:15px">Share with ${esc(other.toLowerCase())}'s phone</h2><p class="small muted" style="margin:2px 0 0">Both devices show the same entries, through a Google Sheet that only you own. It takes about 5 minutes, once.</p></div></div>
@@ -1231,7 +1231,7 @@ function enter(profile, key, data){
   stampOwners(OWNER()); namesToData(); S.unlocked = true; S.lock = null; S.sheet = null;
   document.body.classList.toggle('names-hidden', !!data.settings.hideNames);
   rollOver(); bumpActivity(); render();
-  setTimeout(() => { if (pendingJoin) { const j = pendingJoin; pendingJoin = null; try { history.replaceState(null, '', location.pathname); } catch(e){} const c = syncCfg(); if (!c || c.url !== j.url || c.code !== j.code) { syncConnect(j.url, j.code); return; } } syncNow(); }, 600);
+  setTimeout(() => { if (pendingJoin) { const j = pendingJoin; pendingJoin = null; try { history.replaceState(null, '', location.pathname); } catch(e){} const c = syncCfg(); if (!c || c.url !== j.url || c.code !== j.code) { syncConnect(j.url, j.code); return; } } syncNow(); setTimeout(bankNag, 2500); }, 600);
 }
 
 /* auto-lock */
@@ -1243,7 +1243,7 @@ setInterval(() => {
   const mins = (S.data && S.data.settings.autoLock) || 3;
   if (Date.now() - lastAct > mins * 60000) lockNow('Locked after ' + mins + ' minutes of no use.');
 }, 5000);
-document.addEventListener('visibilitychange', () => { if (!document.hidden && S.unlocked && rollOver()) render(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && S.unlocked && rollOver()) render(); if (!document.hidden) setTimeout(bankNag, 1500); });
 setInterval(() => { if (S.unlocked && rollOver()) render(); }, 300000);
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) hiddenAt = Date.now();
@@ -1731,7 +1731,7 @@ function raniCard(){
     <form class="row" data-form="rani"><input class="input" id="rani-link" name="link" placeholder="Rani Clinic app address (https://…)" value="${esc(s.raniLink)}" style="height:40px"><button class="btn sm" type="submit">Save</button></form></div>`;
 }
 
-const MONEY_TABS = [['expenses','Expenses'],['pending','Amount pending'],['income','Income'],['team','Team fees'],['dues','EMIs & bills'],['investments','Investments'],['accounts','Accounts']];
+const MONEY_TABS = [['expenses','Expenses'],['pending','Amount pending'],['income','Income'],['team','Team fees'],['dues','EMIs & bills'],['investments','Investments'],['stmts','Bank statements'],['accounts','Accounts']];
 function pMoney(){
   if (MODE === 'laptop') return lpMoney();
   const tab = ({hosp:'pending', check:'pending'})[S.sub.money] || S.sub.money || 'expenses';
@@ -1756,6 +1756,8 @@ function pMoney(){
   } else if (tab === 'dues') {
     const l = D().dues.map(d => ({...d, next: nextDue(d)})).sort((a,b) => (a.next||'9').localeCompare(b.next||'9'));
     body = `<div class="card"><div class="sec-h" style="margin-top:0"><h2>EMIs, insurance and bills</h2>${addBtn('dues','Add a due')}</div>${l.length?`<div class="list">${l.map(d => `<div class="item"><span class="dot">${ic('bell')}</span><div class="grow"><div class="t">${esc(d.name)}</div><div class="small muted">${esc(d.type)} · ${esc(d.repeat)}${d.next?' · next '+fmtDay(d.next):''}</div></div><span class="amt">${inr(d.amount)}</span>${del('dues',d.id)}</div>`).join('')}</div>`:empty('il-calendar','No dues added','Add EMIs, insurance premiums and bills so they show up a week before they are due.')}</div>`;
+  } else if (tab === 'stmts') {
+    body = bankPage();
   } else if (tab === 'investments') {
     const l = D().investments; const inv = sum(l), cur = sum(l, x => x.current || x.amount);
     body = `<div class="card"><div class="sec-h" style="margin-top:0"><h2>Investments</h2>${addBtn('investments','Add investment')}</div>${l.length?`<div class="row between small" style="margin-bottom:8px"><span class="muted">Put in ${inr(inv)}</span><span>Worth now <b>${inr(cur)}</b></span></div><div class="list">${l.map(i => `<div class="item"><span class="dot">${ic('grow')}</span><div class="grow"><div class="t">${esc(i.name)}</div><div class="small muted">${esc(i.type)}${i.date ? ' · since ' + fmtDay(i.date) : ''}</div></div><span class="amt">${inr(i.current||i.amount)}</span>${del('investments',i.id)}</div>`).join('')}</div>`:empty('il-plant','No investments yet','Add fixed deposits, mutual funds, gold or PPF to watch them grow.')}</div>`;
@@ -2718,6 +2720,264 @@ async function shrinkPhoto(file, maxSide){
   } finally { URL.revokeObjectURL(url); }
 }
 
+/* ================= weekly bank statements (v43) =================
+   She uploads each account's statement (PDF, also with a password, or Excel / CSV). The app reads it on this device,
+   leaves out what is already in the app, guesses Income / Expense / Transfer for the rest, and saves nothing until she presses Save.
+   Only the bank name and the last 4 digits of the account are kept. The full account number and her address are never stored. */
+const BK_DATE = /^(\d{1,2})[\/\-. ](\d{1,2}|[A-Za-z]{3,9})[\/\-. ,]+(\d{2,4})$|^(\d{4})-(\d{2})-(\d{2})$/;
+const BK_MON = {jan:1,feb:2,mar:3,apr:4,may:5,jun:6,jul:7,aug:8,sep:9,oct:10,nov:11,dec:12};
+function bkDate(s){
+  const m = String(s || '').trim().match(BK_DATE); if (!m) return '';
+  if (m[4]) return `${m[4]}-${m[5]}-${m[6]}`;
+  let d = Number(m[1]), mo = /^\d+$/.test(m[2]) ? Number(m[2]) : BK_MON[m[2].slice(0, 3).toLowerCase()], y = Number(m[3]);
+  if (!mo || mo > 12 || d < 1 || d > 31) return '';
+  if (y < 100) y += 2000;
+  return `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+}
+const BK_AMT = /^\(?-?(?:₹|rs\.?|inr)?\s*(\d[\d,]*\.\d{1,2}|\d{1,3}(?:,\d{2,3})+|\d+)\)?\s*(cr|dr)?\.?$/i;
+function bkAmt(s){ const m = String(s || '').trim().match(BK_AMT); if (!m) return null; const v = Number(m[1].replace(/,/g, '')); return isNaN(v) ? null : {v, cd: (m[2] || '').toLowerCase()}; }
+const bkRound = v => Math.round(v * 100) / 100;
+// Who the money came from or went to, read from the bank's description.
+function bkParty(desc){
+  const s = String(desc || '');
+  let m = s.match(/UPI\/(?:CR|DR)\/(\d{6,})\/([^\/]+)\//i); if (m) return {party: m[2].trim(), ref: m[1]};
+  m = s.match(/UPI-([^-]{2,})-[^-]*-[^-]*-(\d{9,})/i); if (m) return {party: m[1].trim(), ref: m[2]};
+  m = s.match(/(?:NEFT|RTGS|IMPS)[\/\- ]*(?:CR|DR)?[\/\- ]*([A-Z0-9]{6,22})?[\/\- ]+([A-Za-z][A-Za-z .&]{2,40})/i); if (m) return {party: m[2].trim(), ref: m[1] || ''};
+  const ref = (s.match(/\b(\d{12})\b/) || [])[1] || '';
+  return {party: s.replace(/\b(by|to|onl|upi|neft|imps|rtgs|cr|dr|trf|transfer)\b/gi, ' ').replace(/[\/:_*]+/g, ' ').replace(/\b\d{5,}\b/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 40), ref};
+}
+// lines: [{cells:[{x, w, s}]}] in reading order (PDF positions, or column numbers for Excel / CSV).
+function bankParse(lines){
+  const txt = l => l.cells.map(c => c.s).join(' ').replace(/\s+/g, ' ').trim();
+  const all = lines.map(txt), head = all.slice(0, 40).join('\n');
+  const out = {bank: '', last4: '', kind: '', from: '', to: '', open: null, close: null, rows: [], bad: 0};
+  const bl = all.slice(0, 15).find(t => /\bbank\b/i.test(t) && !/statement|branch|customer/i.test(t) && t.length < 60);
+  if (bl) out.bank = bl.replace(/\b(ltd|limited)\.?$/i, '').replace(/\s+/g, ' ').trim().replace(/\w\S*/g, w => w[0].toUpperCase() + w.slice(1).toLowerCase());
+  const an = head.match(/(?:a\/c|account)\s*(?:no|number|#)?[^\n\dA-Z]{0,25}((?:[A-Z]{1,4}-?)?[\dX*]{2,}[\dX* -]*\d{4})/i);
+  if (an) out.last4 = an[1].replace(/\D/g, '').slice(-4);
+  if (/\bcurrent\b|\bCA-\d/i.test(head)) out.kind = 'Current'; else if (/\bsavings?\b|\bSB-?\d/i.test(head)) out.kind = 'Savings';
+  const per = head.match(/(?:from|period)\s*:?\s*(\S+(?: \S+ \S+)?)\s+(?:to|-)\s+(\S+(?: \S+ \S+)?)/i);
+  if (per) { out.from = bkDate(per[1].replace(/,$/, '')) || bkDate(per[1].split(' ')[0]); out.to = bkDate(per[2].replace(/,$/, '')) || bkDate(per[2].split(' ')[0]); }
+  const ob = all.join('\n').match(/opening\s*balance[^\d\n-]*(-?[\d,]+\.\d{2})/i); if (ob) out.open = Number(ob[1].replace(/,/g, ''));
+  // The table header: where the money-out, money-in and balance columns sit.
+  let col = null, hi = -1;
+  for (let i = 0; i < lines.length && !col; i++) {
+    const t = all[i].toLowerCase();
+    if (!/date/.test(t) || !/(debit|withdraw|dr\b|paid out|amount)/.test(t)) continue;
+    const c = {};
+    lines[i].cells.forEach(x => { const k = x.s.toLowerCase(); const ctr = x.x + (x.w || 0) / 2, r = x.x + (x.w || 0);
+      if (/withdraw|debit|\bdr\b|paid out/.test(k) && !c.out) c.out = {ctr, r};
+      else if (/deposit|credit|\bcr\b|paid in/.test(k) && !c.in) c.in = {ctr, r};
+      else if (/balance/.test(k) && !c.bal) c.bal = {ctr, r};
+      else if (/^amount/.test(k) && !c.amt) c.amt = {ctr, r}; });
+    if ((c.out && c.in) || c.amt) { col = c; hi = i; }
+  }
+  const near = (x) => { let best = '', d = 1e9; for (const k of ['out', 'in', 'bal', 'amt']) { const h = col && col[k]; if (!h) continue; const dd = Math.min(Math.abs(x.x + (x.w || 0) - h.r), Math.abs(x.x + (x.w || 0) / 2 - h.ctr)); if (dd < d) { d = dd; best = k; } } return best; };
+  let cur = null;
+  for (let i = hi + 1; i < lines.length; i++) {
+    const l = lines[i], t = all[i];
+    if (/^(total|closing balance|end of statement|\*|grand total)/i.test(t) || /statement downloaded|^page \d+ of/i.test(t)) { if (cur) cur = null; if (/^(total|closing|grand)/i.test(t)) continue; continue; }
+    const cells = l.cells.filter(c => String(c.s).trim() !== '');
+    if (!cells.length) continue;
+    const d0 = bkDate(cells[0].s) || bkDate(String(cells[0].s).split(/\s+/)[0]);
+    const amts = [], desc = [];
+    cells.forEach((c, j) => { const s = String(c.s).trim(); if (j === 0 && d0) { const rest = s.replace(/^\S+\s*/, ''); if (rest && !bkDate(s)) desc.push(rest); return; }
+      const a = bkAmt(s); if (a && (/[.,]/.test(s) || col && near(c) && c.x > (col.out || col.amt || {ctr: 0}).ctr - 400) && !/^\d{6,}$/.test(s)) amts.push({c, a}); else if (!bkDate(s)) desc.push(s); });
+    if (!d0) { if (cur && !amts.length && desc.length && cur.desc.length < 200) cur.desc += ' ' + desc.join(' '); continue; }
+    if (!amts.length) continue;
+    const row = {date: d0, desc: desc.join(' ').replace(/\s+/g, ' ').trim(), amt: 0, dir: '', bal: null};
+    amts.forEach(({c, a}) => { const k = col ? near(c) : ''; if (k === 'bal') row.bal = a.cd === 'dr' ? -a.v : a.v; else if (k === 'out' && a.v) { row.amt = a.v; row.dir = 'out'; } else if (k === 'in' && a.v) { row.amt = a.v; row.dir = 'in'; } else if (k === 'amt' || !k) { if (!row.amt) { row.amt = a.v; row.dir = a.cd === 'cr' ? 'in' : a.cd === 'dr' ? 'out' : ''; } else if (row.bal == null) row.bal = a.v; } });
+    if (row.bal == null && amts.length >= 2 && !col) row.bal = amts[amts.length - 1].a.v;
+    if (!row.amt) continue;
+    out.rows.push(row); cur = row;
+  }
+  // Check every row against the running balance. Where the balance moves, it also settles money in or out.
+  let prev = out.open;
+  out.rows.forEach((r, i) => {
+    if (prev == null && r.bal != null && r.dir) prev = bkRound(r.bal + (r.dir === 'out' ? r.amt : -r.amt));
+    if (prev != null && r.bal != null) {
+      const delta = bkRound(r.bal - prev);
+      if (Math.abs(Math.abs(delta) - r.amt) < 0.02) r.dir = delta < 0 ? 'out' : 'in'; else out.bad++;
+    }
+    if (!r.dir) r.dir = /\b(by|cr|credit|deposit)\b/i.test(r.desc) ? 'in' : 'out';
+    if (i === 0 && out.open == null && r.bal != null) out.open = bkRound(r.bal + (r.dir === 'out' ? r.amt : -r.amt));
+    if (r.bal != null) prev = r.bal;
+    const p = bkParty(r.desc); r.party = p.party; r.ref = p.ref;
+  });
+  const lastBal = [...out.rows].reverse().find(r => r.bal != null);
+  out.close = lastBal ? lastBal.bal : null;
+  out.in = bkRound(sum(out.rows.filter(r => r.dir === 'in'), r => r.amt)); out.out = bkRound(sum(out.rows.filter(r => r.dir === 'out'), r => r.amt));
+  if (!out.from && out.rows.length) out.from = out.rows.map(r => r.date).sort()[0];
+  if (!out.to && out.rows.length) out.to = out.rows.map(r => r.date).sort().slice(-1)[0];
+  return out;
+}
+// CSV text into lines (one cell per column).
+function csvLines(text){
+  return String(text || '').split(/\r?\n/).map(line => { const cells = []; let cur = '', q = false;
+    for (let i = 0; i < line.length; i++) { const ch = line[i]; if (q) { if (ch === '"' && line[i + 1] === '"') { cur += '"'; i++; } else if (ch === '"') q = false; else cur += ch; } else if (ch === '"') q = true; else if (ch === ',' || ch === '\t' || ch === ';') { cells.push(cur); cur = ''; } else cur += ch; }
+    cells.push(cur); return {cells: cells.map((s, j) => ({x: j * 100, w: 0, s: s.trim()}))}; });
+}
+const rowsLines = rows => rows.map(r => ({cells: Array.from(r || [], (s, j) => ({x: j * 100, w: 0, s: String(s ?? '').trim()}))}));
+// The few files inside an Excel file. Reads the zip on the device; nothing is sent anywhere.
+async function unzip(buf){
+  const u = new Uint8Array(buf), dv = new DataView(buf), out = {};
+  let e = u.length - 22; while (e >= 0 && dv.getUint32(e, true) !== 0x06054b50) e--; if (e < 0) throw new Error('not a zip');
+  let p = dv.getUint32(e + 16, true); const n = dv.getUint16(e + 10, true);
+  for (let i = 0; i < n; i++) {
+    const meth = dv.getUint16(p + 10, true), csz = dv.getUint32(p + 20, true), nl = dv.getUint16(p + 28, true), xl = dv.getUint16(p + 30, true), cl = dv.getUint16(p + 32, true), off = dv.getUint32(p + 42, true);
+    const name = new TextDecoder().decode(u.subarray(p + 46, p + 46 + nl)); p += 46 + nl + xl + cl;
+    if (!/^xl\/(sharedStrings\.xml|worksheets\/sheet\d+\.xml)$/.test(name)) continue;
+    const ds = off + 30 + dv.getUint16(off + 26, true) + dv.getUint16(off + 28, true), raw = u.subarray(ds, ds + csz);
+    out[name] = meth === 0 ? new TextDecoder().decode(raw) : await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text();
+  }
+  return out;
+}
+async function loadPdfJs(){
+  if (window.pdfjsLib) return window.pdfjsLib;
+  await new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'lib/pdf.min.js'; s.onload = ok; s.onerror = () => no(new Error('reader not loaded')); document.head.appendChild(s); });
+  window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'lib/pdf.worker.min.js';
+  return window.pdfjsLib;
+}
+async function pdfLines(buf, password){
+  const lib = await loadPdfJs();
+  const doc = await lib.getDocument({data: new Uint8Array(buf.slice(0)), password: password || undefined, isEvalSupported: false}).promise;
+  const lines = [];
+  for (let n = 1; n <= doc.numPages; n++) {
+    const tc = await (await doc.getPage(n)).getTextContent();
+    const its = tc.items.filter(it => it.str && it.str.trim()).map(it => ({x: it.transform[4], y: it.transform[5], w: it.width, s: it.str}));
+    its.sort((a, b) => b.y - a.y || a.x - b.x);
+    let ln = null;
+    its.forEach(it => {
+      if (!ln || Math.abs(ln.y - it.y) > 3) { ln = {y: it.y, cells: []}; lines.push(ln); }
+      const parts = it.s.split(/\s{3,}/); let off = 0; const cw = it.w / Math.max(1, it.s.length);
+      parts.forEach(pt => { const at = it.s.indexOf(pt, off); off = at + pt.length; if (pt.trim()) ln.cells.push({x: it.x + at * cw, w: pt.length * cw, s: pt.trim()}); });
+    });
+    lines.forEach(l => l.cells.sort((a, b) => a.x - b.x));
+  }
+  return lines;
+}
+const bkOwner = () => S.profile === 'together' ? OWNER() : S.profile;
+const bkAccts = () => (S.data.accounts || []).filter(a => S.profile === 'together' || (a.owner || OWNER()) === S.profile);
+const bkKey = (l4, r, n) => [l4 || 'x', r.date, r.amt.toFixed(2), r.dir, r.ref || hospKey(r.desc).slice(0, 24), n || 0].join('|');
+const bkSlug = k => 'bk-' + k.replace(/[^a-z0-9]+/gi, '_').slice(0, 90);
+// Work out what is new, and a guess for each new row.
+function bankPlan(p, acctId){
+  const d = S.data, a = (d.accounts || []).find(x => x.id === acctId) || null;
+  const acct = (p.last4 && (d.accounts || []).find(x => x.last4 === p.last4)) || (p.last4 ? null : a);
+  const seen = new Set([...(d.bankSeen || []).map(x => x.id), ...d.income.map(x => x.stref && bkSlug(x.stref)), ...d.expenses.map(x => x.stref && bkSlug(x.stref))].filter(Boolean));
+  const used = new Set(), cnt = {}, rows = [], l4 = p.last4 || (acct && acct.last4) || '';
+  const bankWord = hospKey(String(p.bank || (acct && acct.bank) || '').split(' ')[0]);
+  const fits = e => { const el4 = e.last4 || (e.det && e.det.last4) || ''; const ea = e.acct && (d.accounts || []).find(x => x.id === e.acct);
+    if (acct && e.acct === acct.id) return 2; if (l4 && (el4 === l4 || (ea && ea.last4 === l4))) return 2;
+    if (bankWord && e.bank && hospKey(e.bank).startsWith(bankWord)) return 1; return e.acct || el4 || e.bank ? 0 : 1; };
+  const own = [NAME.me, NAME.husband].map(n => String(n || '').toLowerCase().split(/[^a-z]+/).filter(w => w.length >= 5 && w !== 'profile')).flat();
+  const others = (d.accounts || []).filter(x => x.last4 && x.last4 !== l4).map(x => x.last4);
+  p.rows.forEach(r => {
+    const base = bkKey(l4, r), n = cnt[base] = (cnt[base] || 0) + 1, key = bkKey(l4, r, n - 1);
+    if (seen.has(bkSlug(key))) { rows.push(Object.assign({}, r, {key, dup: 'saved before'})); return; }
+    const list = r.dir === 'in' ? d.income.filter(i => i.status === 'Paid' && !isCash(i)) : d.expenses.filter(e => e.mode !== 'Cash');
+    const m = list.find(e => !used.has(e.id) && Math.abs((Number(e.amount) || 0) - r.amt) < 0.5 && e.date && Math.abs(dayGap(e.date, r.date)) <= 3 && fits(e) > 0 && (fits(e) === 2 || Math.abs(dayGap(e.date, r.date)) <= 1));
+    if (m) { used.add(m.id); rows.push(Object.assign({}, r, {key, dup: 'already in the app', dupOf: m.id})); return; }
+    const md = (d.emailDrafts || []).find(x => x.status === 'new' && (x.type === 'in') === (r.dir === 'in') && Math.abs((Number(x.amount) || 0) - r.amt) < 0.5 && x.date && Math.abs(dayGap(x.date, r.date)) <= 2);
+    const lo = String(r.party || '').toLowerCase(), all = (r.party + ' ' + r.desc).toLowerCase();
+    let guess = r.dir === 'in' ? 'in' : 'out';
+    if (others.some(x => all.includes(x)) || own.some(w => lo.includes(w) || (lo.length >= 5 && w.includes(lo.split(' ')[0]) && lo.split(' ')[0].length >= 5))) guess = 'tr';
+    const pay = (d.payees || {})[lo] || {}, c = CAT_RX.find(([, rx]) => rx.test(' ' + lo + ' '));
+    const cat = pay.category || (c ? c[0] : 'Others');
+    const bu = (acct && BUCKET_RX.find(([, rx]) => rx.test(String(acct.use || '').toLowerCase()))) || null;
+    rows.push(Object.assign({}, r, {key, guess, cat, bucket: pay.bucket || CAT_BUCKET[cat] || (bu ? bu[0] : '') || (p.kind === 'Current' ? 'Clinic' : ''), draft: md ? md.id : '', hosp: r.dir === 'in' ? mailHosp(r.party) : ''}));
+  });
+  return {p, acctId: acct ? acct.id : '', pickedId: a ? a.id : '', other: !!(a && acct && a.id !== acct.id) || !!(a && !acct && p.last4 && a.last4 !== p.last4), rows};
+}
+const bkMoney = v => '₹' + Number(v || 0).toLocaleString('en-IN', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+function bankReviewSheet(){
+  const B = S.bk; if (!B) return; const p = B.p, rows = B.rows, nw = rows.filter(r => !r.dup), dup = rows.length - nw.length;
+  const ok = p.open != null && p.close != null && Math.abs(bkRound(p.open + p.in - p.out) - p.close) < 0.02 && !p.bad;
+  const acct = (S.data.accounts || []).find(x => x.id === B.acctId);
+  const name = acct ? acctLabel(acct.id) : [p.bank || 'Bank', p.last4 ? '••' + p.last4 : ''].filter(Boolean).join(' ');
+  const opt = (v, l, cur) => `<option value="${v}" ${v === cur ? 'selected' : ''}>${l}</option>`;
+  const row = (r, i) => r.dup ? '' : `<div class="item" style="flex-wrap:wrap;gap:6px 10px"><span class="dot">${ic(r.dir === 'in' ? 'in' : 'out')}</span>
+    <div class="grow" style="min-width:150px"><div class="t">${esc(r.party || r.desc || 'Entry')}</div><div class="small muted">${fmtDay(r.date)} · ${r.dir === 'in' ? 'Money in' : 'Money out'}${r.draft ? ' · also in your bank emails' : ''}</div><div class="small muted" style="word-break:break-all">${esc(r.desc.slice(0, 90))}</div></div>
+    <span class="amt" style="${r.dir === 'in' ? 'color:var(--ok)' : ''}">${r.dir === 'in' ? '+' : '−'}${bkMoney(r.amt)}</span>
+    <div class="row wrap" style="gap:6px;width:100%"><select class="input" name="c${i}" style="height:34px;width:auto" aria-label="Put this in">${opt('in', 'Income', r.guess)}${opt('out', 'Expense', r.guess)}${opt('tr', 'Transfer between own accounts', r.guess)}${opt('skip', 'Skip', r.guess)}</select>
+    ${r.dir === 'out' ? `<select class="input" name="k${i}" style="height:34px;width:auto" aria-label="Category">${CATS.map(c => opt(esc(c), esc(c), r.cat)).join('')}</select><select class="input" name="b${i}" style="height:34px;width:auto" aria-label="Bucket">${opt('', 'Bucket', r.bucket)}${BUCKETS.map(b => opt(esc(b), esc(b), r.bucket)).join('')}</select>` : ''}</div></div>`;
+  sheet('Check before saving', `<form class="stack" data-form="bk-save">
+    <div class="card"><b style="font-weight:600">${esc(name)}</b>${p.kind ? ` <span class="chip">${p.kind}</span>` : ''}<div class="small muted">${p.from ? fmtDay(p.from) : ''}${p.to ? ' to ' + fmtDay(p.to) : ''} · ${rows.length} entries read</div>
+      <div class="small" style="margin-top:6px">${ok ? `<b style="font-weight:500;color:var(--ok)">✓ All entries read correctly.</b> Opening ${bkMoney(p.open)} + in ${bkMoney(p.in)} − out ${bkMoney(p.out)} = closing ${bkMoney(p.close)}` : `<b style="font-weight:500;color:var(--warn)">Please check:</b> the totals don't add up to the closing balance${p.bad ? ` (${p.bad} row${p.bad === 1 ? '' : 's'} unclear)` : ''}. Compare with the PDF before saving.`}</div>
+      ${!acct ? `<div class="small" style="margin-top:6px">This account is new to the app. It will be added to your accounts as ${esc(name)}.</div>` : ''}${B.other ? `<div class="small" style="margin-top:6px;color:var(--warn)">This statement is for ${esc(name)}, not the account you picked. It will be filed under ${esc(name)}.</div>` : ''}</div>
+    <div class="small">${dup ? `${dup} ${dup === 1 ? 'entry is' : 'entries are'} already in the app and left out. ` : ''}${nw.length ? `<b style="font-weight:600">${nw.length} new.</b> I have guessed where each goes. Change any, then press Save.` : 'Nothing new in this statement.'}</div>
+    ${nw.length ? `<div class="list">${rows.map(row).join('')}</div>` : ''}
+    <div class="row">${nw.length ? `<button class="btn ghost grow" type="button" data-act="bk-cancel">Cancel, save nothing</button><button class="btn grow" type="submit">Save ${nw.length}</button>` : `<button class="btn grow" type="submit">Done</button>`}</div></form>`);
+}
+function bankSave(fd){
+  const B = S.bk; if (!B) return; const d = S.data, p = B.p, own = bkOwner(); d.bankSeen = d.bankSeen || [];
+  let acct = (d.accounts || []).find(x => x.id === B.acctId);
+  if (!acct && (p.last4 || p.bank)) { acct = {id: uid('ac'), bank: p.bank || 'Bank', last4: p.last4 || '', use: p.kind ? p.kind + ' account' : '', owner: own}; d.accounts.push(acct); }
+  const ow = (acct && acct.owner) || own, n = {in: 0, out: 0, tr: 0, skip: 0};
+  const l4 = (acct && acct.last4) || p.last4 || '', bank = (acct && acct.bank) || p.bank || '';
+  B.rows.forEach((r, i) => {
+    if (r.dup) return;
+    const ch = fd.get('c' + i) || r.guess, mode = /upi/i.test(r.desc) ? 'BHIM UPI' : /chq|cheque|clg/i.test(r.desc) ? 'Cheque' : /\bpos\b|card/i.test(r.desc) ? 'Card' : 'Bank transfer';
+    const base = {amount: r.amt, date: r.date, acct: acct ? acct.id : '', bank, last4: l4, src: 'stmt', stref: r.key, owner: ow, det: {ref: r.ref || '', vpa: '', note: '', inst: '', last4: l4, gist: r.desc.slice(0, 120)}};
+    let to = '';
+    if (ch === 'in') { to = uid('in'); d.income.push(Object.assign({id: to, hosp: r.hosp || '', source: r.party || 'From bank statement', mode, status: 'Paid'}, base)); }
+    else if (ch === 'out') { const cat = fd.get('k' + i) || r.cat, bucket = fd.get('b' + i) || r.bucket || ''; to = uid('ex'); d.expenses.push(Object.assign({id: to, note: r.party || 'From bank statement', category: cat, bucket, mode, photo: ''}, base));
+      if (r.party) { d.payees = d.payees || {}; d.payees[r.party.toLowerCase()] = {category: cat, bucket}; } }
+    else d.bankSeen.push({id: bkSlug(r.key), t: ch, amount: r.amt, date: r.date, last4: l4, party: (r.party || '').slice(0, 40), owner: ow, at: Date.now()});
+    n[ch] = (n[ch] || 0) + 1;
+    const x = r.draft && (d.emailDrafts || []).find(y => y.id === r.draft); if (x) { x.status = ch === 'skip' ? 'skipped' : 'added'; if (to) x.to = to; }
+  });
+  if (acct) { if (!acct.stmtTo || (p.to && p.to > acct.stmtTo)) acct.stmtTo = p.to || today(); acct.stmtAt = Date.now(); if (!acct.owner) acct.owner = ow; }
+  S.bk = null; persist(); closeSheet();
+  toast([n.in ? n.in + ' income' : '', n.out ? n.out + ' expense' + (n.out === 1 ? '' : 's') : '', n.tr ? n.tr + ' transfer' + (n.tr === 1 ? '' : 's') : '', n.skip ? n.skip + ' skipped' : ''].filter(Boolean).join(', ') || 'Statement checked. Nothing new.');
+}
+async function bkPw(){ try { const b = store.get('ml-pdfpw'); return b && S.key ? (await unseal(S.key, b)).pw : ''; } catch(e){ return ''; } }
+async function bankRead(file, acctId, password){
+  const name = String(file.name || '').toLowerCase(), buf = await file.arrayBuffer();
+  let lines;
+  try {
+    if (/\.csv$|\.txt$/.test(name)) lines = csvLines(await file.text());
+    else if (/\.xlsx$/.test(name)) { const z = await unzip(buf); const sh = Object.keys(z).filter(k => /worksheets/.test(k)).sort()[0]; lines = rowsLines(sheetRows(z['xl/sharedStrings.xml'] || '', z[sh] || '')); }
+    else if (/\.xls$/.test(name)) { toast('This is an old Excel file. Please download the PDF or CSV instead.'); return; }
+    else { const pw = password || await bkPw(); try { lines = await pdfLines(buf, pw); } catch(e) {
+        if (e && e.name === 'PasswordException') { S.bkFile = {file, acctId}; bankPwSheet(!!pw || !!password); return; } throw e; }
+      if (password && S.bkRemember) { try { store.set('ml-pdfpw', await seal(S.key, {pw: password})); } catch(e){} } }
+  } catch(e) { toast('Could not read this file. Try the PDF from your bank.'); return; }
+  const p = bankParse(lines);
+  if (!p.rows.length) { toast('No entries found in this file. Is it a bank statement?'); return; }
+  S.bk = bankPlan(p, acctId); S.bkFile = null; bankReviewSheet();
+}
+function bankPwSheet(wrong){
+  sheet('Statement password', `<form class="stack" data-form="bk-pw">${wrong ? '<div class="banner">That password did not open it. Please try again.</div>' : ''}
+    <p class="small muted" style="margin:0">This statement is locked. Type the password your bank gave you. It is used only on this ${MODE === 'laptop' ? 'computer' : 'phone'} and never sent anywhere.</p>
+    ${fld('bk-pass', 'Password', `<input class="input" type="password" id="bk-pass" name="pass" required autocomplete="off">`)}
+    <label class="row small" style="gap:8px"><input type="checkbox" name="remember" ${MODE === 'laptop' ? 'checked' : ''}> Remember on this ${MODE === 'laptop' ? 'computer' : 'phone'} (locked with your pattern)</label>
+    <button class="btn block" type="submit">Open statement</button></form>`);
+}
+function bankUploadBtn(acctId, label, cls){ return `<label class="btn sm ${cls || ''}" style="cursor:pointer">${ic('plus')} ${label}<input type="file" class="bk-file" data-acct="${esc(acctId || '')}" accept=".pdf,.csv,.xlsx,application/pdf,text/csv" hidden data-nolive="1"></label>`; }
+const bkWeek = a => a.stmtTo && dayGap(a.stmtTo, today()) <= 7;
+function bankPage(){
+  const l = bkAccts(), done = l.filter(bkWeek).length, hasPw = !!store.get('ml-pdfpw');
+  const row = a => `<div class="item"><span class="dot">${ic('bank')}</span><div class="grow"><div class="t">${esc(acctLabel(a.id))}${S.profile === 'together' ? ` <span class="small muted">· ${esc(whoName(a.owner || OWNER()))}</span>` : ''}</div><div class="small muted">${a.use ? esc(a.use) + ' · ' : ''}${a.stmtTo ? (bkWeek(a) ? '<b style="font-weight:500;color:var(--ok)">✓ Done this week</b>, up to ' : 'Last upload up to ') + fmtDay(a.stmtTo) : 'Not uploaded yet'}</div></div>${bankUploadBtn(a.id, 'Upload', bkWeek(a) ? 'ghost' : '')}</div>`;
+  return `<div class="stack"><div class="card"><div class="sec-h" style="margin-top:0"><h2>Weekly bank statements</h2>${l.length ? `<span class="chip ${done === l.length ? 'ok' : 'warn'}">${done} of ${l.length} this week</span>` : ''}</div>
+    <p class="small muted" style="margin:0 0 8px">Every Sunday, upload each account's statement (PDF, Excel or CSV). Only entries not already in the app are shown to you. Nothing is saved until you press Save.</p>
+    ${l.length ? `<div class="list">${l.map(row).join('')}</div>` : '<p class="small muted">No accounts yet. Upload a statement and the account is added for you.</p>'}
+    <div class="row wrap" style="margin-top:10px;gap:8px">${bankUploadBtn('', 'Upload for another account', 'ghost')}</div></div>
+    <div class="card row between" style="gap:10px"><div class="grow"><b style="font-weight:500">Statement password</b><div class="small muted">${hasPw ? 'Saved on this ' + (MODE === 'laptop' ? 'computer' : 'phone') + ', locked with your pattern. Never sent anywhere.' : 'Not saved. The app asks for it when a statement is locked.'}</div></div>${hasPw ? '<button class="btn sm ghost" data-act="bk-forget">Forget</button>' : ''}</div></div>`;
+}
+// Sunday pop-up (and Monday, if missed): once a day, only when something is left to upload.
+function bankNag(){
+  if (!S.unlocked || S.sheet || S.lock) return;
+  const t = today(), dow = parseD(t).getDay(); if (dow !== 0 && dow !== 1) return;
+  if (store.get('ml-bknag-' + S.profile) === t) return;
+  const l = bkAccts(), left = l.filter(a => !bkWeek(a));
+  if (l.length && !left.length) return;
+  store.set('ml-bknag-' + S.profile, t);
+  sheet(dow === 0 ? "It's Sunday: bank statements" : 'Bank statements for last week', `<div class="stack"><p style="margin:0">${l.length ? `Please upload this week's statement for ${left.length === 1 ? 'one account' : left.length + ' accounts'}:` : 'Upload this week\'s statement for each of your bank accounts.'}</p>
+    ${left.length ? `<div class="list">${left.map(a => `<div class="item"><span class="dot">${ic('bank')}</span><div class="grow t">${esc(acctLabel(a.id))}</div>${bankUploadBtn(a.id, 'Upload')}</div>`).join('')}</div>` : bankUploadBtn('', 'Upload a statement')}
+    <div class="row"><button class="btn ghost grow" data-act="close">Later</button><button class="btn grow" data-act="bk-goto">Open bank statements</button></div></div>`);
+}
+
 function moneySide(){
   const dues = upcomingDue(30);
   return `<div class="card"><div class="sec-h" style="margin-top:0"><h2>Coming up in 30 days</h2></div>${dues.length?`<div class="list">${dues.map(d => `<div class="item"><div class="grow"><div class="t">${esc(d.name)}</div><div class="small muted">${fmtDay(d.next)}</div></div><span class="amt">${inr(d.amount)}</span></div>`).join('')}</div>`:'<p class="small muted" style="margin:0">Nothing due in the next month.</p>'}</div>
@@ -3103,6 +3363,9 @@ function lpMoney(){
         l.map(d => `<tr><td>${esc(d.name)}</td><td>${esc(d.type)}</td><td>${esc(d.repeat)}</td><td class="num">${d.next?fmtDay(d.next):''}</td><td class="r amt">${inr(d.amount)}</td><td>${delB('dues',d.id)}</td></tr>`),
         `<div class="empty">${il('il-calendar',120,96)}<h3>No dues added</h3><p>Add EMIs, premiums and bills. Each one shows on Today a week before it is due.</p></div>`), 'wide');
     side = moneySide();
+  } else if (tab === 'stmts') {
+    main = bankPage();
+    side = panel('How it works', 'Every Sunday', '', `<ol class="small" style="margin:0;padding-left:18px;line-height:1.6"><li>Download each account's statement from net banking or your email.</li><li>Press Upload next to the account.</li><li>Locked PDF? Type the password once. This computer can remember it.</li><li>Only new entries are shown. Check the guesses, change any, press Save.</li></ol>`);
   } else if (tab === 'investments') {
     const l = D().investments;
     main = panel('Investments', 'What you have put away', addB('investments','Add investment'),
@@ -3542,6 +3805,9 @@ document.addEventListener('click', async ev => {
     case 'ids-show': S.idsShow = (S.idsShow > Date.now()) ? 0 : Date.now() + 30000; render(); if (S.idsShow) setTimeout(() => { if (S.page==='docs') render(); }, 30500); break;
     case 'doc-del': { const it = d.docs.find(x => x.id === el.dataset.id); d.docs = d.docs.filter(x => x.id !== el.dataset.id); persist(); render(); if (it) undoable('Document deleted', [['docs', it]]); break; }
     case 'doc-ren': { const it = d.docs.find(x => x.id === el.dataset.id); if (!it) break; sheet('Rename document', `<form class="stack" data-form="doc-ren"><input type="hidden" name="id" value="${esc(it.id)}">${fld('dr-t', 'Name', `<input class="input" id="dr-t" name="title" maxlength="80" required value="${esc(it.title || '')}">`)}<button class="btn block" type="submit">Save</button></form>`); break; }
+    case 'bk-cancel': S.bk = null; closeSheet(); toast('Nothing saved'); break;
+    case 'bk-forget': store.del('ml-pdfpw'); render(); toast('Password forgotten on this device'); break;
+    case 'bk-goto': S.sheet = null; S.page = 'money'; S.sub.money = 'stmts'; render(); scrollTo(0, 0); break;
     case 'xp-start': S.xp = {started:false, f:{}, src: el.dataset.v ? 'voice' : 'typed'}; expenseSheet(); if (el.dataset.v) setTimeout(() => { const b = document.querySelector('.sheet [data-act=listen]'); b && b.click(); }, 120); break;
     case 'xp-pick': { const k = el.dataset.k; S.xp.f[k] = k === 'amount' ? Number(el.dataset.v) : el.dataset.v; expenseSheet(); break; }
     case 'xp-edit': { const f = S.xp.f; S.sheet = null; moneySheet('expenses', f); break; }
@@ -3719,6 +3985,7 @@ document.addEventListener('change', async ev => {
       const d = S.data, st = {}; let n = 0; l.forEach((c, i) => { if (c && takeMail('file' + i, {data: 'plain:' + JSON.stringify(Object.assign({}, c, {type: 'case'})), updated: 1}, d, st)) n++; });
       persist(); render(); toast(n ? n + ' old case' + (n === 1 ? '' : 's') + ' added' : 'These cases are already in the app'); } catch(e){ toast('That file is not a cases file'); }
     ev.target.value = ''; return; }
+  if (ev.target.classList && ev.target.classList.contains('bk-file') && ev.target.files[0]) { const f = ev.target.files[0], a = ev.target.dataset.acct; ev.target.value = ''; toast('Reading the statement…'); await bankRead(f, a); return; }
   if (['cap-photo','cap-pick','doc-photo','xp-photo'].includes(ev.target.id) && ev.target.files[0]) { try { gotPhoto(ev.target.id, await shrinkPhoto(ev.target.files[0], ev.target.id === 'xp-photo' ? 640 : 1000)); } catch(e){ toast('Could not read that photo'); } return; }
   if (ev.target.dataset.act === 'autolock') { S.data.settings.autoLock = Number(ev.target.value); persist(); render(); toast('Auto-lock updated'); }
 });
@@ -3802,6 +4069,8 @@ document.addEventListener('submit', ev => {
     else { d.notes.unshift({id:uid('vn'), text, date:today()}); persist(); closeSheet(); toast('Saved to voice inbox'); }
   }
   else if (name === 'hosp-terms') { const h = d.hospitals.find(x => x.id === v('id')); if (!h) return; const ty = v('type'); h.terms = ty ? {type: ty, day: Math.min(28, Math.max(1, Number(v('day')) || 1)), days: Math.min(365, Math.max(1, Number(v('days')) || 40))} : {}; persist(); closeSheet(); toast('Saved · ' + termsText(h.terms)); }
+  else if (name === 'bk-save') { bankSave(new FormData(f)); }
+  else if (name === 'bk-pw') { const it = S.bkFile; if (!it) { closeSheet(); return; } S.bkRemember = !!fd.get('remember'); closeSheet(); toast('Opening…'); bankRead(it.file, it.acctId, v('pass')).finally(() => { S.bkRemember = false; }); }
   else if (name === 'doc-ren') { const it = d.docs.find(x => x.id === v('id')); if (it && v('title')) { it.title = v('title'); persist(); closeSheet(); toast('Renamed'); } }
   else if (name === 'team-pay') {
     const e = d.events.find(x => x.id === v('eid')); if (!e) return; const a = Number(String(v('amount')).replace(/[^\d.]/g, '')) || 0; const paid = v('status') === 'paid'; if (!a && paid) { toast('Type the amount you paid'); return; } if (!v('name')) { toast('Type the name'); return; }
@@ -3868,7 +4137,7 @@ document.addEventListener('submit', ev => {
     else if (w === 'expenses') { const prev = S.xp && S.xp.f || {}; put('expenses', {id:uid('ex'), note:v('note'), amount:amt, date:v('date'), bucket:v('bucket'), category:v('category'), mode:v('mode'), acct:v('acct'), photo:prev.photo||'', src:S.xp?S.xp.src:'typed'}); S.xp = null; }
     else if (w === 'dues') put('dues', {id:uid('du'), name:v('name'), type:v('type'), amount:amt, repeat:v('repeat'), day:v('day'), date:v('date')});
     else if (w === 'investments') put('investments', {id:uid('iv'), name:v('name'), type:v('type'), amount:amt, current:Number(v('current'))||0, date:v('date')});
-    else if (w === 'accounts') { if (!/^\d{4}$/.test(v('last4'))) { toast('Type exactly 4 digits'); return; } put('accounts', {id:uid('ac'), bank:v('bank'), last4:v('last4'), use:v('use')}); }
+    else if (w === 'accounts') { if (!/^\d{4}$/.test(v('last4'))) { toast('Type exactly 4 digits'); return; } put('accounts', Object.assign({id:uid('ac'), bank:v('bank'), last4:v('last4'), use:v('use')}, eid ? {} : {owner: S.profile === 'together' ? OWNER() : S.profile})); }
     persist(); closeSheet(); toast(eid ? 'Changes saved' : 'Saved');
   }
 });
