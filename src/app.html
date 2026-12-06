@@ -185,6 +185,7 @@ body.laptop .side button.nav:hover{background:rgba(255,255,255,.55)}
 body.laptop .side button.nav.on{background:var(--ink);color:#fff}
 body.laptop .side .grp{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:14px 12px 4px}
 body.laptop .main{padding:22px max(16px,env(safe-area-inset-right,0px)) 40px 28px;display:flex;flex-direction:column;gap:18px;min-width:0}
+body.laptop .pills{flex-wrap:wrap;overflow:visible}
 body.laptop .cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:start}
 body.laptop .cols.two{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)}
 body.laptop .cols.four{grid-template-columns:repeat(4,minmax(0,1fr))}
@@ -785,7 +786,27 @@ const kdb = {
   async set(id, v){ try { const db = await this.open(); return await new Promise(res => { const t = db.transaction('k', 'readwrite'); t.objectStore('k').put(v, id); t.oncomplete = () => res(true); t.onerror = () => res(false); }); } catch(e){ return false; } },
   async del(id){ try { const db = await this.open(); return await new Promise(res => { const t = db.transaction('k', 'readwrite'); t.objectStore('k').delete(id); t.oncomplete = () => res(true); t.onerror = () => res(false); }); } catch(e){ return false; } }
 };
-const rememberKey = key => { if (!meta.askEvery) kdb.set(OWNER(), key); };
+const rememberKey = key => { kdb.set(OWNER(), key); };
+/* No pattern lock: each device makes its own secret once and opens straight in. */
+const autoSecret = o => (meta.auto && meta.auto[o]) || '';
+function newSecret(){ return Array.from(crypto.getRandomValues(new Uint8Array(24)), b => b.toString(16).padStart(2, '0')).join(''); }
+let autoBusy = false;
+async function autoSetup(){
+  if (autoBusy) return; autoBusy = true;
+  try { const o = OWNER(), sec = newSecret(); meta.auto = Object.assign({}, meta.auto, {[o]: sec}); delete meta.askEvery; await finishSetup(o, 'auto', sec); } finally { autoBusy = false; }
+}
+/* A device that still has an old pattern: after it opens once, switch it to the device key so it never asks again. */
+async function dropPattern(){
+  const o = OWNER(); if (autoSecret(o) || !S.key || !S.data) return;
+  try {
+    let pw = ''; try { const b = store.get('ml-pdfpw'); if (b) pw = (await unseal(S.key, b)).pw || ''; } catch(e){}
+    const sec = newSecret(), salt = crypto.getRandomValues(new Uint8Array(16)), key = await deriveKey(o + ':' + sec, salt);
+    const blob = await seal(key, S.data), pwBlob = pw ? await seal(key, {pw}) : null;
+    store.set(dataK(o), blob); if (pwBlob) store.set('ml-pdfpw', pwBlob);
+    meta.profiles[o] = {type: 'auto', salt: b64(salt), fails: 0, until: 0}; meta.auto = Object.assign({}, meta.auto, {[o]: sec}); delete meta.askEvery; saveMeta();
+    S.key = key; kdb.set(o, key);
+  } catch(e){}
+}
 const NM = { get me(){ return rel('me'); }, get husband(){ return rel('husband'); } };
 const poss = k => { const l = rel(k); return l === 'Me' ? 'your' : l.startsWith('My ') ? 'your ' + l.slice(3) + "'s" : l + "'s"; };
 
@@ -1229,8 +1250,8 @@ function enter(profile, key, data){
   S.profile = (meta.last && ['me','husband','together'].includes(meta.last)) ? meta.last : 'together'; S.key = key; S.data = data;
   stampOwners(OWNER()); namesToData(); S.unlocked = true; S.lock = null; S.sheet = null;
   document.body.classList.toggle('names-hidden', !!data.settings.hideNames);
-  rollOver(); bumpActivity(); render();
-  setTimeout(() => { if (pendingJoin) { const j = pendingJoin; pendingJoin = null; try { history.replaceState(null, '', location.pathname); } catch(e){} const c = syncCfg(); if (!c || c.url !== j.url || c.code !== j.code) { syncConnect(j.url, j.code); return; } } syncNow(); setTimeout(bankNag, 2500); }, 600);
+  rollOver(); bumpActivity(); render(); dropPattern();
+  setTimeout(() => { if (pendingJoin) { const j = pendingJoin; pendingJoin = null; try { history.replaceState(null, '', location.pathname); } catch(e){} const c = syncCfg(); if (!c || c.url !== j.url || c.code !== j.code) { S.joinAsk = j; sheet('Join family sharing?', `<p style="margin:0">You opened a sharing link. Joining connects this ${MODE === 'laptop' ? 'computer' : 'phone'} to the Google Sheet in that link and sends your entries there.</p>${c ? '<div class="banner">This ' + (MODE === 'laptop' ? 'computer' : 'phone') + ' is already connected to another sharing Sheet. Joining will switch it to the new one.</div>' : ''}<p class="small muted" style="margin:0">Only join a link that you or ${esc(NM[OWNER() === 'me' ? 'husband' : 'me'])} made in this app.</p><button class="btn block" data-act="join-yes">Yes, join</button><button class="btn block ghost" data-act="close">No, do not join</button>`); if (c) syncNow(); return; } } syncNow(); setTimeout(bankNag, 2500); }, 600);
 }
 
 /* auto-lock */
@@ -1364,10 +1385,9 @@ const upcomingDue = (days) => {
 function nextDue(d){
   const t = parseD(today());
   if (d.repeat === 'Monthly') {
-    const day = Math.min(28, Number(d.day)||1);
-    let n = new Date(t.getFullYear(), t.getMonth(), Math.min(Number(d.day)||1, 31));
-    if (n.getMonth() !== t.getMonth()) n = new Date(t.getFullYear(), t.getMonth()+1, 0);
-    if (n < t) n = new Date(t.getFullYear(), t.getMonth()+1, day);
+    const day = Math.min(Number(d.day)||1, 31), inMonth = k => { const last = new Date(t.getFullYear(), t.getMonth() + k + 1, 0); return new Date(last.getFullYear(), last.getMonth(), Math.min(day, last.getDate())); };
+    let n = inMonth(0);
+    if (n < t) n = inMonth(1);
     return ymd(n);
   }
   if (!d.date) return null;
@@ -1645,7 +1665,7 @@ function pTodos(){
   const title = F.area ? (AREAS_F.find(a => a.k === F.area) || {}).label + (F.hosp ? ' · ' + hospName(F.hosp) : '') : 'All areas';
   const list = `<div class="card"><div class="sec-h" style="margin-top:0"><h2 style="font-size:14px">${esc(title)}</h2><span class="small muted">${shown.length}</span></div>${shown.length ? `<div class="list">${shown.map(todoRow).join('')}</div>` : `<p class="small muted" style="margin:0">${F.status === 'overdue' ? 'Nothing overdue.' : F.status === 'done' ? 'Finished to-dos land here.' : 'Nothing here. Try another filter, or add one.'}</p>`}
     <p class="small muted" style="margin:10px 0 0">Tap a to-do to change its area, clinic or date. ${ic('star')} marks a top 3 task, ${ic('cal')} moves it into the calendar.</p></div>`;
-  if (MODE === 'laptop') return `${header('To-dos', 'Filter by day, area, clinic and person')}<div class="cols"><div class="stack">${filters}${list}</div><div class="stack">${planBtn}${add}</div></div>`;
+  if (MODE === 'laptop') return `${header('To-dos', 'Filter by day, area, clinic and person')}<div class="cols" style="grid-template-columns:minmax(0,2fr) minmax(0,1fr)"><div class="stack">${filters}${list}</div><div class="stack">${planBtn}${add}</div></div>`;
   return `${header('To-dos')}${planBtn}${filters}${list}${add}`;
 }
 
@@ -1736,8 +1756,8 @@ function pMoney(){
   const tab = ({hosp:'pending', check:'pending'})[S.sub.money] || S.sub.money || 'expenses';
   const t = today(), mk = monthKey(t);
   const inc = D().income, exp = D().expenses;
-  const mIn = sum(inc.filter(i => monthKey(i.date)===mk && i.status==='Paid'));
-  const pend = sum(inc.filter(i => i.status!=='Paid'));
+  const mIn = sum(incomeData().filter(x => monthKey(x.date)===mk), x => x.amt);
+  const pend = sum(pendData(), h => h.pendAll);
   const mOut = sum(exp.filter(i => monthKey(i.date)===mk));
   const kpis = `<div class="kpis"><div class="kpi"><div class="k">Received this month</div><div class="v">${inr(mIn)}</div></div><div class="kpi"><div class="k">Still to come</div><div class="v">${inr(pend)}</div></div><div class="kpi"><div class="k">Spent this month</div><div class="v">${inr(mOut)}</div></div><div class="kpi"><div class="k">Income minus spending</div><div class="v" style="color:${mIn-mOut<0?'var(--bad)':'var(--ink)'}">${mIn-mOut<0?'−':''}${inr(Math.abs(mIn-mOut))}</div></div><div class="kpi"><div class="k">Due in 7 days</div><div class="v">${inr(sum(upcomingDue(7)))}</div></div></div>`;
   const tabs = chkNudge(tab) + emailInboxCard() + `<div class="pills">${MONEY_TABS.map(([k,l]) => `<button class="pill ${tab===k?'on':''}" data-act="sub" data-s="money" data-v="${k}">${l}</button>`).join('')}</div>`;
@@ -2122,8 +2142,10 @@ const stmtHosp = s => s.hosp || mailHosp(s.party) || mailHosp(s.dom);
 // Money that reached a bank: credits read from bank emails, and payments you marked Paid by hand.
 function bankCredits(){
   const l = [];
-  (D().emailDrafts || []).forEach(x => { if (x.type === 'in' && x.src !== 'hosp' && x.status !== 'skipped') l.push({id: x.id, amount: Number(x.amount) || 0, date: x.date, label: mailBankLabel(x), party: x.party || ''}); });
-  (D().income || []).forEach(i => { if (i.status === 'Paid' && !i.mail && i.date && !isCash(i)) l.push({id: i.id, amount: Number(i.amount) || 0, date: i.date, label: acctLabel(i.acct) || i.mode || 'marked paid'}); });
+  // A saved income entry is the truth. A bank email counts on its own only while it is still waiting to be added.
+  const all = S.data.income || [], byMail = new Set(all.map(i => i.mail).filter(Boolean)), byId = new Set(all.map(i => i.id));
+  (D().emailDrafts || []).forEach(x => { if (x.type === 'in' && x.src !== 'hosp' && x.status !== 'skipped' && x.status !== 'added' && mailMine(x) && !byMail.has(x.id) && !(x.to && byId.has(x.to))) l.push({id: x.id, amount: Number(x.amount) || 0, date: x.date, label: mailBankLabel(x), party: x.party || ''}); });
+  (D().income || []).forEach(i => { if (i.status === 'Paid' && i.date && !isCash(i)) l.push({id: i.mail || i.id, inc: i.id, amount: Number(i.amount) || 0, date: i.date, label: acctLabel(i.acct) || [i.bank, i.last4 ? '··' + i.last4 : ''].filter(Boolean).join(' ') || i.mode || 'marked paid', party: i.source || ''}); });
   return l.sort((a, b) => String(a.date).localeCompare(String(b.date)));
 }
 // A bank credit that pays one case straight (no hospital statement): the sender's name has the hospital's name,
@@ -2475,7 +2497,7 @@ function incomeBody(){
   const tile = (k, v) => `<div class="kpi"><div class="k">${k}</div><div class="v">${v}</div></div>`;
   const row = x => {
     if (x.kind === 'cash') { const i = x.i; return `<div class="item"><span class="dot">${ic('in')}</span><div class="grow"><div class="t">${esc(i.type || 'Cash')} <span class="chip ok" style="font-size:11px">Cash</span></div><div class="small muted">${[fmtDay(i.date), hospName(i.hosp), S.profile === 'together' ? whoName(i.owner) : '', i.note].filter(Boolean).map(esc).join(' · ')}</div></div><span class="amt">${inr(x.amt)}</span><button class="iconbtn" style="width:30px;height:30px;background:transparent" data-act="money-edit" data-w="income" data-id="${i.id}" aria-label="Edit">${ic('edit')}</button><button class="iconbtn" style="width:30px;height:30px;background:transparent" data-act="money-del" data-w="income" data-id="${i.id}" aria-label="Delete">${ic('x')}</button></div>`; }
-    const inc0 = x.kind === 'free' && (D().income || []).find(i => i.id === x.c.id);
+    const inc0 = x.kind === 'free' && (D().income || []).find(i => i.id === (x.c.inc || x.c.id));
     if (inc0) return `<div class="item"><span class="dot">${ic('in')}</span><div class="grow"><div class="t">${esc(hospName(inc0.hosp) || inc0.source || 'Payment')}</div><div class="small muted">${[fmtDay(inc0.date), inc0.mode, inc0.acct ? acctLabel(inc0.acct) : ''].filter(Boolean).map(esc).join(' · ')}</div></div><span class="amt">${inr(x.amt)}</span><button class="btn sm ghost" data-act="pi-link" data-id="${esc(x.c.id)}">Link to a case</button><button class="iconbtn" style="width:30px;height:30px;background:transparent" data-act="money-edit" data-w="income" data-id="${inc0.id}" aria-label="Edit">${ic('edit')}</button><button class="iconbtn" style="width:30px;height:30px;background:transparent" data-act="money-del" data-w="income" data-id="${inc0.id}" aria-label="Delete">${ic('x')}</button></div>`;
     if (x.kind === 'free') return `<div class="item"><span class="dot">${ic('bank')}</span><div class="grow"><div class="t">Other bank credit</div><div class="small muted">${fmtDay(x.date)}${x.c.label ? ' · ' + esc(x.c.label) : ''}${x.c.party ? ' · ' + esc(x.c.party) : ''} · not matched to a case</div></div><span class="amt">${inr(x.amt)}</span><button class="btn sm ghost" data-act="pi-link" data-id="${esc(x.c.id)}">Link to a case</button></div>`;
     return `<details class="item pi-inc"><summary style="display:flex;gap:10px;align-items:center;cursor:pointer;list-style:none;width:100%"><span class="dot">${ic('clinic')}</span><div class="grow"><div class="t">${esc(x.name)} · ${x.l.length === 1 ? (x.l[0].e.patient ? pname(x.l[0].e.patient) : esc(x.l[0].e.title || 'Case')) : x.l.length + ' cases'}${x.l.some(y => y.pend) ? ' <span class="chip warn" style="font-size:11px">part</span>' : ''}</div><div class="small muted">${fmtDay(x.date)}${x.label ? ' · ' + esc(x.label) : ''}</div></div><span class="amt">${inr(x.amt)}</span></summary>
@@ -2663,7 +2685,7 @@ function parseExpense(text, f){
   f = Object.assign({}, f || {}); const t = ' ' + text.toLowerCase() + ' ';
   if (!f.amount) {
     const m = t.match(/(?:₹|rs\.?|rupees?|inr)\s*(\d[\d,]*(?:\.\d+)?)\s*(k|thousand|lakh)?/) || t.match(/(\d[\d,]*(?:\.\d+)?)\s*(k|thousand|lakh|rupees?|rs)?(?![a-z]*(?:st|nd|rd|th)\b)/);
-    if (m) { let v = parseFloat(m[1].replace(/,/g,'')); if (/^k|thousand/.test(m[2]||'')) v *= 1000; if (/lakh/.test(m[2]||'')) v *= 100000; if (v > 0) f.amount = Math.round(v); }
+    if (m) { let v = parseFloat(m[1].replace(/,/g,'')); if (/^k|thousand/.test(m[2]||'')) v *= 1000; if (/lakh/.test(m[2]||'')) v *= 100000; if (v > 0) f.amount = Math.round(v * 100) / 100; }
   }
   if (!f.category) { const c = CAT_RX.find(([,r]) => r.test(t)); if (c) f.category = c[0]; }
   if (!f.bucket) { const b = BUCKET_RX.find(([,r]) => r.test(t)); if (b) f.bucket = b[0]; }
@@ -2733,8 +2755,8 @@ function bkDate(s){
   if (y < 100) y += 2000;
   return `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
 }
-const BK_AMT = /^\(?-?(?:₹|rs\.?|inr)?\s*(\d[\d,]*\.\d{1,2}|\d{1,3}(?:,\d{2,3})+|\d+)\)?\s*(cr|dr)?\.?$/i;
-function bkAmt(s){ const m = String(s || '').trim().match(BK_AMT); if (!m) return null; const v = Number(m[1].replace(/,/g, '')); return isNaN(v) ? null : {v, cd: (m[2] || '').toLowerCase()}; }
+const BK_AMT = /^\(?[-+]?(?:₹|rs\.?|inr)?\s*(\d[\d,]*\.\d{1,2}|\d{1,3}(?:,\d{2,3})+|\d+)\)?\s*(cr|dr)?\.?$/i;
+function bkAmt(s){ const m = String(s || '').trim().match(BK_AMT); if (!m) return null; const v = Number(m[1].replace(/,/g, '')); const t0 = String(s).trim(); return isNaN(v) ? null : {v, cd: (m[2] || '').toLowerCase(), sg: /^\(|^-/.test(t0) ? -1 : /^\+/.test(t0) ? 1 : 0}; }
 const bkRound = v => Math.round(v * 100) / 100;
 // Who the money came from or went to, read from the bank's description.
 function bkParty(desc){
@@ -2772,6 +2794,8 @@ function bankParse(lines){
     if ((c.out && c.in) || c.amt) { col = c; hi = i; }
   }
   const near = (x) => { let best = '', d = 1e9; for (const k of ['out', 'in', 'bal', 'amt']) { const h = col && col[k]; if (!h) continue; const dd = Math.min(Math.abs(x.x + (x.w || 0) - h.r), Math.abs(x.x + (x.w || 0) / 2 - h.ctr)); if (dd < d) { d = dd; best = k; } } return best; };
+  // In a CSV or Excel file the columns line up exactly, so a plain number under an amount heading is an amount, however large.
+  const inCol = c => !!col && !(c.w > 0) && ['out', 'in', 'bal', 'amt'].some(k => col[k] && Math.abs(c.x - col[k].ctr) < 1);
   let cur = null;
   for (let i = hi + 1; i < lines.length; i++) {
     const l = lines[i], t = all[i];
@@ -2781,16 +2805,18 @@ function bankParse(lines){
     const d0 = bkDate(cells[0].s) || bkDate(String(cells[0].s).split(/\s+/)[0]);
     const amts = [], desc = [];
     cells.forEach((c, j) => { const s = String(c.s).trim(); if (j === 0 && d0) { const rest = s.replace(/^\S+\s*/, ''); if (rest && !bkDate(s)) desc.push(rest); return; }
-      const a = bkAmt(s); if (a && (/[.,]/.test(s) || col && near(c) && c.x > (col.out || col.amt || {ctr: 0}).ctr - 400) && !/^\d{6,}$/.test(s)) amts.push({c, a}); else if (!bkDate(s)) desc.push(s); });
+      const a = bkAmt(s); if (a && (inCol(c) || (/[.,]/.test(s) || col && near(c) && c.x > (col.out || col.amt || {ctr: 0}).ctr - 400) && !/^\d{6,}$/.test(s))) amts.push({c, a}); else if (!bkDate(s)) desc.push(s); });
     if (!d0) { if (cur && !amts.length && desc.length && cur.desc.length < 200) cur.desc += ' ' + desc.join(' '); continue; }
     if (!amts.length) continue;
     const row = {date: d0, desc: desc.join(' ').replace(/\s+/g, ' ').trim(), amt: 0, dir: '', bal: null};
-    amts.forEach(({c, a}) => { const k = col ? near(c) : ''; if (k === 'bal') row.bal = a.cd === 'dr' ? -a.v : a.v; else if (k === 'out' && a.v) { row.amt = a.v; row.dir = 'out'; } else if (k === 'in' && a.v) { row.amt = a.v; row.dir = 'in'; } else if (k === 'amt' || !k) { if (!row.amt) { row.amt = a.v; row.dir = a.cd === 'cr' ? 'in' : a.cd === 'dr' ? 'out' : ''; } else if (row.bal == null) row.bal = a.v; } });
+    amts.forEach(({c, a}) => { const k = col ? near(c) : ''; if (k === 'bal') row.bal = a.cd === 'dr' ? -a.v : a.v; else if (k === 'out' && a.v) { row.amt = a.v; row.dir = 'out'; } else if (k === 'in' && a.v) { row.amt = a.v; row.dir = 'in'; } else if (k === 'amt' || !k) { if (!row.amt) { row.amt = a.v; row.sg = a.sg; row.dir = a.cd === 'cr' ? 'in' : a.cd === 'dr' ? 'out' : ''; } else if (row.bal == null) row.bal = a.v; } });
     if (row.bal == null && amts.length >= 2 && !col) row.bal = amts[amts.length - 1].a.v;
     if (!row.amt) continue;
     out.rows.push(row); cur = row;
   }
   // Check every row against the running balance. Where the balance moves, it also settles money in or out.
+  // A statement that marks money out with a minus sign: the unsigned rows are money in.
+  if (out.rows.some(r => r.sg < 0)) out.rows.forEach(r => { if (!r.dir && r.sg != null) r.dir = r.sg < 0 ? 'out' : 'in'; });
   let prev = out.open;
   out.rows.forEach((r, i) => {
     if (prev == null && r.bal != null && r.dir) prev = bkRound(r.bal + (r.dir === 'out' ? r.amt : -r.amt));
@@ -2809,6 +2835,13 @@ function bankParse(lines){
   if (!out.from && out.rows.length) out.from = out.rows.map(r => r.date).sort()[0];
   if (!out.to && out.rows.length) out.to = out.rows.map(r => r.date).sort().slice(-1)[0];
   return out;
+}
+// Excel keeps a real date as a day number. Under a "Date" heading, turn it back into a date.
+function xlDates(rows){
+  const hi = rows.findIndex(r => (r || []).some(c => typeof c === 'string' && /date/i.test(c))); if (hi < 0) return rows;
+  const cols = []; rows[hi].forEach((c, j) => { if (typeof c === 'string' && /date/i.test(c)) cols.push(j); });
+  for (let i = hi + 1; i < rows.length; i++) cols.forEach(j => { const n = rows[i] && rows[i][j]; if (typeof n === 'number' && n > 20000 && n < 80000) rows[i][j] = new Date(Date.UTC(1899, 11, 30) + Math.floor(n) * 864e5).toISOString().slice(0, 10); });
+  return rows;
 }
 // CSV text into lines (one cell per column).
 function csvLines(text){
@@ -2919,7 +2952,7 @@ function bankSave(fd){
     const ch = fd.get('c' + i) || r.guess, mode = /upi/i.test(r.desc) ? 'BHIM UPI' : /chq|cheque|clg/i.test(r.desc) ? 'Cheque' : /\bpos\b|card/i.test(r.desc) ? 'Card' : 'Bank transfer';
     const base = {amount: r.amt, date: r.date, acct: acct ? acct.id : '', bank, last4: l4, src: 'stmt', stref: r.key, owner: ow, det: {ref: r.ref || '', vpa: '', note: '', inst: '', last4: l4, gist: r.desc.slice(0, 120)}};
     let to = '';
-    if (ch === 'in') { to = uid('in'); d.income.push(Object.assign({id: to, hosp: r.hosp || '', source: r.party || 'From bank statement', mode, status: 'Paid'}, base)); }
+    if (ch === 'in') { to = uid('in'); const dr = r.draft && (d.emailDrafts || []).find(y => y.id === r.draft && y.type === 'in'); d.income.push(Object.assign({id: to, hosp: r.hosp || '', source: r.party || 'From bank statement', mode, status: 'Paid'}, base, dr ? {mail: dr.id} : {})); }
     else if (ch === 'out') { const cat = fd.get('k' + i) || r.cat, bucket = fd.get('b' + i) || r.bucket || ''; to = uid('ex'); d.expenses.push(Object.assign({id: to, note: r.party || 'From bank statement', category: cat, bucket, mode, photo: ''}, base));
       if (r.party) { d.payees = d.payees || {}; d.payees[r.party.toLowerCase()] = {category: cat, bucket}; } }
     else { d.bankSeen.push({id: bkSlug(r.key), t: ch, amount: r.amt, date: r.date, last4: l4, party: (r.party || '').slice(0, 40), owner: ow, at: Date.now()});
@@ -2937,7 +2970,7 @@ async function bankRead(file, acctId, password){
   let lines;
   try {
     if (/\.csv$|\.txt$/.test(name)) lines = csvLines(await file.text());
-    else if (/\.xlsx$/.test(name)) { const z = await unzip(buf); const sh = Object.keys(z).filter(k => /worksheets/.test(k)).sort()[0]; lines = rowsLines(sheetRows(z['xl/sharedStrings.xml'] || '', z[sh] || '')); }
+    else if (/\.xlsx$/.test(name)) { const z = await unzip(buf); const sh = Object.keys(z).filter(k => /worksheets/.test(k)).sort()[0]; lines = rowsLines(xlDates(sheetRows(z['xl/sharedStrings.xml'] || '', z[sh] || ''))); }
     else if (/\.xls$/.test(name)) { toast('This is an old Excel file. Please download the PDF or CSV instead.'); return; }
     else { const pw = password || await bkPw(); try { lines = await pdfLines(buf, pw); } catch(e) {
         if (e && e.name === 'PasswordException') { S.bkFile = {file, acctId}; bankPwSheet(!!pw || !!password); return; } throw e; }
@@ -2963,7 +2996,7 @@ function bankPage(){
     <p class="small muted" style="margin:0 0 8px">Every Sunday, upload each account's statement (PDF, Excel or CSV). Only entries not already in the app are shown to you. Nothing is saved until you press Save.</p>
     ${l.length ? `<div class="list">${l.map(row).join('')}</div>` : '<p class="small muted">No accounts yet. Upload a statement and the account is added for you.</p>'}
     <div class="row wrap" style="margin-top:10px;gap:8px">${bankUploadBtn('', 'Upload for another account', 'ghost')}</div></div>
-    <div class="card row between" style="gap:10px"><div class="grow"><b style="font-weight:500">Statement password</b><div class="small muted">${hasPw ? 'Saved on this ' + (MODE === 'laptop' ? 'computer' : 'phone') + ', locked with your pattern. Never sent anywhere.' : 'Not saved. The app asks for it when a statement is locked.'}</div></div>${hasPw ? '<button class="btn sm ghost" data-act="bk-forget">Forget</button>' : ''}</div></div>`;
+    <div class="card row between" style="gap:10px"><div class="grow"><b style="font-weight:500">Statement password</b><div class="small muted">${hasPw ? 'Saved on this ' + (MODE === 'laptop' ? 'computer' : 'phone') + ', on this device only. Never sent anywhere.' : 'Not saved. The app asks for it when a statement is locked.'}</div></div>${hasPw ? '<button class="btn sm ghost" data-act="bk-forget">Forget</button>' : ''}</div></div>`;
 }
 // Sunday pop-up (and Monday, if missed): once a day, only when something is left to upload.
 function bankNag(){
@@ -3154,7 +3187,7 @@ function answer(q0){
     l.forEach(e => { const n = hospName(e.hosp) || 'No hospital'; by[n] = (by[n] || 0) + 1; });
     return l.length ? `${l.length} case${l.length === 1 ? '' : 's'} ${monIx >= 0 ? 'in ' + MON[monIx] : 'this month'}:\n` + Object.entries(by).map(([n, c]) => `${n}: ${c}`).join('\n') : 'No cases in the calendar for that month.';
   }
-  if (/(income|receiv|earn|got paid|paid to me)/.test(q)) { const v = sum(D().income.filter(i => monthKey(i.date)===mk && i.status==='Paid')), c = sum(hs, h => sum(h.l.filter(x => x.on && monthKey(x.on) === mk), x => x.got)); return `This month: ${inr(v)} in Income${c ? ` and ${inr(c)} marked received on cases` : ''}.`; }
+  if (/(income|receiv|earn|got paid|paid to me)/.test(q)) { const v = sum(incomeData().filter(x => monthKey(x.date) === mk), x => x.amt); return `This month: ${inr(v)} received (bank and cash).`; }
   if (/(spend|spent|expense)/.test(q)) { const l = D().expenses.filter(i => monthKey(i.date)===mk), by = {}; l.forEach(e => by[e.category || 'Other'] = (by[e.category || 'Other'] || 0) + Number(e.amount)); return l.length ? `You have spent ${inr(sum(l))} this month.\n` + Object.entries(by).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([k, v]) => `${k}: ${inr(v)}`).join('\n') : 'No expenses are entered for this month yet.'; }
   if (/(due|emi|bill|insurance|premium)/.test(q)) { const d = upcomingDue(/month/.test(q) ? 30 : 7); return d.length ? 'Due soon: ' + d.map(x => `${x.name} ${inr(x.amount)} on ${fmtDay(x.next)}`).join('; ') + '.' : 'Nothing is due in that time.'; }
   if (/(todo|to-do|task)/.test(q)) { const l = D().todos.filter(x => !x.done), hi = l.filter(x => priOf(x) === 'H'); return l.length ? `You have ${l.length} open to-do${l.length===1?'':'s'}${hi.length ? `, ${hi.length} high priority:\n` + hi.slice(0, 8).map(x => x.title).join('\n') : '.'}` : 'Your to-do list is empty.'; }
@@ -3182,12 +3215,11 @@ function pSecurity0(){
   const s = D().settings, p = meta.profiles[OWNER()];
   const li = (ok, t, sub) => `<div class="secure-li"><span class="s ${ok?'ok':'todo'}">${ic(ok?'check':'bell')}</span><div><div style="font-weight:500">${t}</div><div class="small muted">${sub}</div></div></div>`;
   const list = `<div class="card"><h2 style="font-size:15px;margin-bottom:6px">Security checklist</h2>
-    ${li(true,`This phone belongs to ${esc(NAME[OWNER()])}`, 'It opens with your own pattern. Switching between Me, ' + esc(NM[OWNER()==='me'?'husband':'me']) + ' and Together never asks again.')}
-    ${li(true, meta.askEvery ? `Asks for your pattern each time, and locks after ${s.autoLock} minute${s.autoLock===1?'':'s'}` : 'Remembers you on this phone', meta.askEvery ? 'It also locks if the app sits in the background for more than a minute.' : 'You drew your pattern once. Your phone lock (Face ID, fingerprint or passcode) protects the app after that.')}
-    ${li(CRYPTO_OK,'Your data is scrambled on this device', CRYPTO_OK?'Everything is encrypted (AES-256). The key comes from your pattern and stays in the phone\'s protected key store.':'This browser cannot encrypt. Use Safari or Chrome.')}
-    ${li(true,'Wrong tries are slowed down','After 5 wrong tries the app pauses before you can try again.')}
+    ${li(true,`This phone belongs to ${esc(NAME[OWNER()])}`, 'It opens straight away, with no pattern. Me, ' + esc(NM[OWNER()==='me'?'husband':'me']) + ' and Together are one tap apart.')}
+    ${li(true,'No pattern lock','You asked for no pattern. Your phone or computer lock (Face ID, fingerprint, passcode or Windows password) is what protects the app.')}
+    ${li(CRYPTO_OK,'Your data is scrambled on this device', CRYPTO_OK?'Everything is stored scrambled (AES-256) with a key kept on this device.':'This browser cannot encrypt. Use Safari or Chrome.')}
     ${li(true,'Bank numbers are masked','Only the bank name and last 4 digits are kept.')}
-    ${li(true,'ID documents have an extra lock','PAN, Aadhaar and other IDs open only after you draw your pattern again, and stay blurred until you tap Show.')}
+    ${li(true,'ID documents are blurred','Photos of PAN, Aadhaar and other IDs stay blurred until you tap Show.')}
     ${li(true,'No passwords or bank logins stored','Gmail is reached through Google sign-in with read-only permission. The app never asks for a bank or email password.')}
     ${li(true,'Patient names can be hidden','Tap the eye at the top to show initials only.')}
     ${li(location.protocol==='https:'||location.protocol==='file:','Secure connection only','The app opens only over HTTPS.')}
@@ -3195,16 +3227,13 @@ function pSecurity0(){
     ${li(false,'Use a phone screen lock','Face ID, fingerprint or a phone passcode adds a second wall.')}
     </div>`;
   const ctl = `<div class="card stack"><h2 style="font-size:15px">Lock settings</h2>
-    <div class="row between"><span>Ask for my pattern every time I open the app<div class="small muted">Off: this phone remembers you. ID documents still ask.</div></span><button class="toggle ${meta.askEvery?'on':''}" data-act="ask-every" aria-pressed="${!!meta.askEvery}" aria-label="Ask for my pattern every time"></button></div>
-    <div class="field" ${meta.askEvery?'':'hidden'}><label for="al">Auto-lock after</label><select class="input" id="al" data-act="autolock">${[1,3,5,10].map(m => `<option value="${m}" ${s.autoLock===m?'selected':''}>${m} minute${m===1?'':'s'}</option>`).join('')}</select></div>
     <div class="row between"><span>Hide patient names</span><button class="toggle ${s.hideNames?'on':''}" data-act="names" aria-pressed="${s.hideNames}" aria-label="Hide patient names"></button></div>
     <div class="card stack" style="padding:12px;border:1px solid #E3DED3"><b style="font-weight:500">Names</b>
       <p class="small muted" style="margin:0">This phone belongs to <b>${esc(OWNER()==='me'?'the wife':'the husband')}</b>, ${esc(NAME[OWNER()])}. Here you are "Me".</p>
       <form class="stack" data-form="names2">${fld('nm-me',"Wife's name",`<input class="input" id="nm-me" name="me" maxlength="30" value="${esc(NAME.me.startsWith('Profile ')?'':NAME.me)}">`)}${fld('nm-husband',"Husband's name",`<input class="input" id="nm-husband" name="husband" maxlength="30" value="${esc(NAME.husband.startsWith('Profile ')?'':NAME.husband)}">`)}
       <div class="row wrap" style="gap:8px"><button class="btn sm" type="submit">Save names</button><button type="button" class="btn sm ghost" data-act="names-swap">Swap the two names</button></div></form>
       <button type="button" class="link small" data-act="owner-reset" style="align-self:flex-start">Wrong owner for this phone? Start over</button></div>
-    <button class="btn block" data-act="lock-now">${ic('lock')} Lock now</button>
-    <button class="btn block ghost" data-act="change-lock">Change ${p.type==='pin'?'PIN':'pattern'}</button>
+
     <button class="btn block ghost" data-act="wipe">${ic('trash')} Erase everything on this phone</button>
     <p class="small muted" style="margin:0">If you forget your pattern, the data on this device cannot be opened by anyone, including us. Anything shared through family sharing can be brought back by joining again.</p></div>`;
   const banner = !store.ok ? `<div class="banner">This preview cannot save to the device, so entries disappear when you close it. The installed app saves them.</div>` : '';
@@ -3215,7 +3244,7 @@ function pSecurity0(){
 function pMore(){
   const items = [['calendar','Month calendar','il-calendar','The whole month at a glance'],['todos','All to-dos','il-clipboard','Filters and finished ones'],['docs','Documents','il-camera','Bills and IDs, locked'],['insights','Insights','il-chart','Round charts: cases, income, team fees'],['reports','Reports','il-chart','Weekly and monthly'],['security','Security','il-lock','Lock and privacy'],['bin','Recently deleted','il-folder','Restore within 30 days']];
   return `${header('More')}<div class="menu-grid">${items.map(([p,l,i,s]) => `<button data-act="go" data-p="${p}">${il(i)}<b style="font-weight:600">${l}</b><span class="small muted">${s}</span></button>`).join('')}</div>
-    <div class="card row" style="gap:12px">${il('il-family',90,72)}<div class="grow"><b style="font-weight:500">Whose entries to show</b><p class="small muted" style="margin:2px 0 8px">Me, ${esc(NM[OWNER()==='me'?'husband':'me'])} or Together. No extra pattern needed.</p><button class="btn sm" data-act="profiles">Change view</button></div></div>`;
+    <div class="card row" style="gap:12px">${il('il-family',90,72)}<div class="grow"><b style="font-weight:500">Whose entries to show</b><p class="small muted" style="margin:2px 0 8px">Me, ${esc(NM[OWNER()==='me'?'husband':'me'])} or Together.</p><button class="btn sm" data-act="profiles">Change view</button></div></div>`;
 }
 
 /* ================= desktop layout (laptop only) ================= */
@@ -3238,7 +3267,7 @@ function lpHeader(title, sub){
     <div class="row wrap" style="gap:8px;justify-content:flex-end">
       <div class="seg" role="group" aria-label="Profile">${seg}</div>
       <button class="tbtn" data-act="names">${ic(D().settings.hideNames?'eyeoff':'eye')} ${D().settings.hideNames?'Show names':'Hide names'}</button>
-      <button class="tbtn" data-act="lock-now">${ic('lock')} Lock</button>
+
     </div></div>
     <label class="search lp-search">${ic('search')}<input id="q" data-act="search" placeholder="Search tasks, cases, clinics, notes" value="${esc(S.query)}" autocomplete="off"></label>${searchResults()}`;
 }
@@ -3268,8 +3297,8 @@ function lpToday(){
     + `<div class="sub-h">Next 7 days <span>${tWeek.length}</span></div>` + (tWeek.length ? `<div class="list">${tWeek.map(todoRow).join('')}</div>` : `<p class="small muted" style="margin:0">Nothing dated this week.</p>`)
     + `<div class="sub-h">Notes <span>${notes.length}</span></div>` + (notes.length ? `<div class="list">${notes.slice(0,5).map(n => `<div class="item">${n.photo?`<img src="${n.photo}" alt="" style="width:36px;height:36px;border-radius:6px;object-fit:cover">`:''}<div class="grow t">${esc(n.text)}</div><button class="btn sm ghost" data-act="note-todo" data-id="${n.id}">Make to-do</button></div>`).join('')}</div>` : `<p class="small muted" style="margin:0">Voice and photo notes land here.</p>`));
 
-  const mIn = sum(D().income.filter(i => monthKey(i.date)===mk && i.status==='Paid'));
-  const pend = sum(D().income.filter(i => i.status!=='Paid'));
+  const mIn = sum(incomeData().filter(x => monthKey(x.date)===mk), x => x.amt);
+  const pend = sum(pendData(), h => h.pendAll);
   const mOut = sum(D().expenses.filter(i => monthKey(i.date)===mk));
   const due7 = upcomingDue(7);
   const drafts = mailNew().length;
@@ -3324,7 +3353,7 @@ function lpMoney(){
   const tab = ({hosp:'pending', check:'pending'})[S.sub.money] || S.sub.money || 'expenses';
   const t = today(), mk = monthKey(t);
   const inc = D().income, exp = D().expenses;
-  const mIn = sum(inc.filter(i => monthKey(i.date)===mk && i.status==='Paid')), pend = sum(inc.filter(i => i.status!=='Paid')), mOut = sum(exp.filter(i => monthKey(i.date)===mk));
+  const mIn = sum(incomeData().filter(x => monthKey(x.date)===mk), x => x.amt), pend = sum(pendData(), h => h.pendAll), mOut = sum(exp.filter(i => monthKey(i.date)===mk));
   const kpi = (k, v, c) => `<div class="kpi lp"><div class="k">${k}</div><div class="v num" ${c?`style="color:${c}"`:''}>${v}</div></div>`;
   const kpis = `<div class="lp-kpis">${kpi('Received this month', inr(mIn))}${kpi('Still to come', inr(pend))}${kpi('Spent this month', inr(mOut))}${kpi('Income minus spending', (mIn-mOut<0?'−':'')+inr(Math.abs(mIn-mOut)), mIn-mOut<0?'var(--bad)':'')}${kpi('Due in 7 days', inr(sum(upcomingDue(7))))}</div>`;
   const tabs = `<div class="seg">${MONEY_TABS.map(([k,l]) => `<button class="${tab===k?'on':''}" data-act="sub" data-s="money" data-v="${k}">${l}</button>`).join('')}</div>`;
@@ -3488,15 +3517,15 @@ function moneySheet(w, pre, editId){
   const forms = {
     income: ['Add a payment', `${fld('in-hosp','From',sel('in-hosp',[['','Other / not a hospital'],...D().hospitals.map(h=>[h.id,h.name])]))}
       ${fld('in-source','Or type who paid',`<input class="input" id="in-source" name="source" placeholder="Only if not in the list">`)}
-      <div class="row wrap">${fld('in-amount','Amount (₹)',`<input class="input" type="number" min="0" step="1" inputmode="numeric" id="in-amount" name="amount" required>`)}${fld('in-date','Date',`<input class="input" type="date" id="in-date" name="date" value="${d}" required>`)}</div>
+      <div class="row wrap">${fld('in-amount','Amount (₹)',`<input class="input" type="number" min="0" step="0.01" inputmode="decimal" id="in-amount" name="amount" required>`)}${fld('in-date','Date',`<input class="input" type="date" id="in-date" name="date" value="${d}" required>`)}</div>
       <div class="row wrap">${fld('in-mode','Paid by',sel('in-mode',PAY_MODES))}${fld('in-status','Status',sel('in-status',['Expected','Paid','Part paid','Overdue']))}</div>
       ${fld('in-acct','Into account',sel('in-acct',[['','Not chosen'],...D().accounts.map(a=>[a.id,acctLabel(a.id)])]))}`],
     expenses: ['Add an expense', `${fld('ex-note','What for?',`<input class="input" id="ex-note" name="note" required placeholder="For example: electricity bill" value="${esc(pre.note||'')}">`)}
-      <div class="row wrap">${fld('ex-amount','Amount (₹)',`<input class="input" type="number" min="0" step="1" inputmode="numeric" id="ex-amount" name="amount" required value="${pre.amount||''}">`)}${fld('ex-date','Date',`<input class="input" type="date" id="ex-date" name="date" value="${pre.date||d}" required>`)}</div>
+      <div class="row wrap">${fld('ex-amount','Amount (₹)',`<input class="input" type="number" min="0" step="0.01" inputmode="decimal" id="ex-amount" name="amount" required value="${pre.amount||''}">`)}${fld('ex-date','Date',`<input class="input" type="date" id="ex-date" name="date" value="${pre.date||d}" required>`)}</div>
       <div class="row wrap">${fld('ex-category','Category',sel('ex-category',CATS,pre.category))}${fld('ex-bucket','Bucket',sel('ex-bucket',BUCKETS,pre.bucket))}</div>
       <div class="row wrap">${fld('ex-mode','Paid by',sel('ex-mode',PAY_MODES,pre.mode))}${fld('ex-acct','Account',sel('ex-acct',[['','Not chosen'],...D().accounts.map(a=>[a.id,acctLabel(a.id)])],pre.acct))}</div>`],
     dues: ['Add an EMI, bill or premium', `${fld('du-name','Name',`<input class="input" id="du-name" name="name" required placeholder="For example: car loan EMI">`)}
-      <div class="row wrap">${fld('du-type','Type',sel('du-type',DUE_TYPES))}${fld('du-amount','Amount (₹)',`<input class="input" type="number" min="0" step="1" inputmode="numeric" id="du-amount" name="amount" required>`)}</div>
+      <div class="row wrap">${fld('du-type','Type',sel('du-type',DUE_TYPES))}${fld('du-amount','Amount (₹)',`<input class="input" type="number" min="0" step="0.01" inputmode="decimal" id="du-amount" name="amount" required>`)}</div>
       <div class="row wrap">${fld('du-repeat','Repeats',sel('du-repeat',['Monthly','Yearly','Once']))}${fld('du-day','Day of month (for monthly)',`<input class="input" type="number" min="1" max="31" id="du-day" name="day" placeholder="1 to 31">`)}</div>
       ${fld('du-date','Date (for yearly or once)',`<input class="input" type="date" id="du-date" name="date">`)}`],
     investments: ['Add an investment', `${fld('iv-name','Name',`<input class="input" id="iv-name" name="name" required placeholder="For example: SBI FD">`)}
@@ -3568,9 +3597,7 @@ function docSheet(){
       <button class="btn block" type="submit">Save</button></form>`);
 }
 function verifyThen(msg, ok){
-  S.sheet = null;
-  S.lock = {profile:OWNER(), mode:'unlock', type:'pattern', entry:'', first:'', msg, err:'', verify:true, onOk:ok};
-  render();
+  S.sheet = null; ok && ok(); render();
 }
 function pDocs(){
   let f = S.sub.docs || null;
@@ -3589,7 +3616,7 @@ function pDocs(){
   const body = list.length ? `<div class="grid2">${list.map(d => `<div class="folder" style="gap:8px"><div style="position:relative;border-radius:12px;overflow:hidden;background:var(--sage-l);aspect-ratio:4/3;max-width:100%">${d.photo?`<img src="${d.photo}" alt="${esc(d.title)}" style="width:100%;height:100%;object-fit:cover;${isId&&!show?'filter:blur(14px)':''}">`:''}</div><b>${esc(d.title)}</b><span class="small muted">${d.last4?(isId&&!show?'••••••'+esc(d.last4):'Ends in '+esc(d.last4)):fmtDay(d.date)}</span><div class="row" style="gap:12px"><button class="link small" data-act="doc-ren" data-id="${d.id}">Rename</button><button class="link small" data-act="doc-del" data-id="${d.id}">Delete</button></div></div>`).join('')}</div>`
     : `<div class="card">${empty(isId?'il-lock':'il-folder', 'Nothing saved here yet', isId?'Keep photos of your PAN, Aadhaar and other IDs here. They stay blurred until you tap Show.':'Tap the camera button to add the first one.')}</div>`;
   return `${header(meta_[1])}<div class="row between"><button class="pill" data-act="doc-folder" data-v="">${ic('back')} All folders</button><button class="btn sm" data-act="doc-new" data-f="${f}">${ic('camera')} Add</button></div>
-    ${isId?`<div class="banner row between"><span>${ic('lock')} Extra lock: opened with your pattern. Photos are blurred.</span><button class="btn sm" data-act="ids-show">${show?'Hide now':'Show for 30s'}</button></div>`:''}${body}${note}`;
+    ${isId?`<div class="banner row between"><span>${ic('lock')} Photos are blurred until you tap Show.</span><button class="btn sm" data-act="ids-show">${show?'Hide now':'Show for 30s'}</button></div>`:''}${body}${note}`;
 }
 function folderSheet(fid){
   const h = S.sub.hospCur; const f = (D().folders[h]||[]).find(x => x.id === fid); if (!f) return;
@@ -3617,7 +3644,7 @@ function lockScreen(){
       <div class="field" style="width:100%;text-align:left"><label for="lk-n-husband">Husband's name</label><input class="input" id="lk-n-husband" maxlength="30" value="${esc(kn('husband'))}" placeholder="For example: Dr. Name" autocomplete="off"></div>`;
     return `<div class="lock"><div class="lockbox">${il('il-family',150,120)}
       <h2 style="font-size:22px">Whose phone is this?</h2>
-      <p class="muted" style="margin:0">Choose once. This phone then opens as yours, with your own pattern.</p>
+      <p class="muted" style="margin:0">Choose once. This phone then opens as yours.</p>
       ${fields}
       <button class="btn block" data-act="lk-owner" data-o="me">${known ? 'I am ' + esc(kn('me')) + ' · wife' : "This is the wife's phone"}</button>
       <button class="btn block ghost" data-act="lk-owner" data-o="husband">${known ? 'I am ' + esc(kn('husband')) + ' · husband' : "This is the husband's phone"}</button>
@@ -3628,8 +3655,9 @@ function lockScreen(){
     return `<div class="lock"><div class="lockbox">${il('il-lock',120,96)}
       <h2 style="font-size:21px">Forgot your pattern?</h2>
       <p class="muted" style="margin:0;text-align:left">Your entries on this phone are scrambled with the old pattern, so nobody can open them without it, not even us.</p>
-      <div class="card" style="text-align:left;width:100%"><b style="font-weight:500">You can still get them back</b><p class="small muted" style="margin:4px 0 0">If sharing is set up, draw a new pattern, then paste the sharing link from your partner's phone (More, Security, Send link). Everything comes back from your Google Sheet.</p></div>
-      <button class="btn block" data-act="lk-forgot-yes">Set a new pattern</button>
+      <div class="card" style="text-align:left;width:100%"><b style="font-weight:500">You can still get them back</b><p class="small muted" style="margin:4px 0 0">If sharing is set up, start fresh, then paste the sharing link from your partner's phone (More, Security, Send link). Everything comes back from your Google Sheet.</p></div>
+      <button class="btn block ghost" data-act="lk-forgot-yes" style="color:var(--bad)">${L.sure ? 'Yes, erase this phone and start fresh' : 'Erase this phone and start fresh'}</button>
+      ${L.sure ? '<p class="small" style="margin:0;color:var(--bad)">This cannot be undone. Tap once more to erase.</p>' : ''}
       <button class="link" data-act="lk-forgot-no">Back, I remember it</button>
       <p class="small muted" style="margin:0">Without sharing, the old entries on this phone are cleared.</p></div></div>`;
   }
@@ -3642,10 +3670,11 @@ function lockScreen(){
       ${L.profile!=='me'||Object.keys(meta.profiles).length?`<button class="link" data-act="lk-cancel">Back</button>`:''}
       ${!store.ok?'<div class="banner">This preview cannot save to the device. Entries will clear when you close it.</div>':''}</div></div>`;
   }
-  const setup = L.mode.startsWith('setup');
-  const confirm = L.mode === 'setup-confirm';
+  if (L.mode.startsWith('setup')) { setTimeout(autoSetup, 0); return `<div class="lock"><div class="lockbox">${il('il-doctor')}<h2 style="font-size:20px">Getting ready…</h2></div></div>`; }
+  const setup = false;
+  const confirm = false;
   title = setup ? (confirm ? 'Draw it again' : `${pr.name}, draw your pattern`) : L.verify ? 'Confirm it is you' : `Unlock ${pr.name}`;
-  sub = setup ? (L.type==='pattern'?(confirm?'Tap the same dots again, then Done.':'You set this only once. Tap at least 4 dots in order, then Done.'):'Avoid easy ones like 123456 or your birthday.') : (L.msg || (L.type==='pin'?'Enter your PIN':'Tap your pattern, then Done'));
+  sub = setup ? (L.type==='pattern'?(confirm?'Tap the same dots again, then Done.':'You set this only once. Tap at least 4 dots in order, then Done.'):'Avoid easy ones like 123456 or your birthday.') : (L.msg || (L.type==='pin'?'Enter your PIN':'Tap your old pattern one last time, then Done. After this the app will never ask again.'));
   if (L.type === 'pin') {
     pad = `<div class="dots ${L.shake?'shake':''}">${Array.from({length:6}, (_, i) => `<i class="${i<L.entry.length?'f':''}"></i>`).join('')}</div>
       <div class="keys">${[1,2,3,4,5,6,7,8,9].map(n => `<button data-act="key" data-k="${n}">${n}</button>`).join('')}<button class="txt" data-act="lk-switch">${setup?'':'Profiles'}</button><button data-act="key" data-k="0">0</button><button class="txt" data-act="key" data-k="del" aria-label="Delete">${ic('back')}</button></div>`;
@@ -3693,7 +3722,7 @@ function render(){
     root.innerHTML = `<div class="app"><aside class="side"><div class="brand"><svg viewBox="0 0 40 40"><use href="#il-logo"/></svg>My Life</div>
       ${NAV_LAPTOP.map(([g, items]) => `<div class="grp">${g}</div>${items.map(([k,l,i]) => `<button class="nav ${page===k?'on':''}" data-act="go" data-p="${k}">${ic(i)}${l}</button>`).join('')}`).join('')}
       <div class="grp">Capture</div><div class="row" style="gap:6px;padding:0 6px"><button class="btn sm grow" data-act="cap-mode" data-v="voice">${ic('mic')} Voice</button><button class="btn sm ghost grow" data-act="cap-mode" data-v="camera">${ic('camera')} Photo</button></div>
-      <div style="flex:1"></div><div class="side-note">${ic('shield')}<span>Locked with a pattern. Data is encrypted on this computer.</span></div><button class="nav" data-act="lock-now">${ic('lock')}Lock</button></aside><main class="main">${content}</main></div>${sheetHtml}`;
+      <div style="flex:1"></div><div class="side-note">${ic('shield')}<span>Your data stays on this computer and in your own Google Sheet.</span></div></aside><main class="main">${content}</main></div>${sheetHtml}`;
   } else {
     const active = ['calendar','plan','todos','reports','security','docs','insights','bin'].includes(page) ? 'more' : page;
     root.innerHTML = `<div class="app">${content}</div>
@@ -3712,7 +3741,7 @@ function render(){
 function openLockQuiet(){ S.lock = newLock(); }
 
 /* ================= events ================= */
-document.addEventListener('change', ev => { const t = ev.target; if (t.id === 'xp-date' && S.xp && S.xp.f && t.value) { S.xp.f.date = t.value; expenseSheet(); return; } if (t.name === 'how' && t.closest('form[data-form=case-got]')) { const f = t.form, e = S.data.events.find(x => x.id === f.elements.id.value); f.elements.amount.value = t.value === 'full' && e ? (e.fee || '') : ''; if (t.value === 'part') f.elements.amount.focus(); } });
+document.addEventListener('change', ev => { const t = ev.target; if (t.id === 'xp-date' && S.xp && S.xp.f && t.value) { S.xp.f.date = t.value; expenseSheet(); return; } if (t.name === 'how' && t.closest('form[data-form=case-got]')) { const f = t.form, e = S.data.events.find(x => x.id === f.elements.id.value); f.elements.amount.value = t.value === 'full' && e ? (e.fee || '') : (e && e.paid && e.paid.amount && e.paid.amount < (e.fee || Infinity) ? e.paid.amount : ''); if (t.value === 'part') f.elements.amount.focus(); } });
 document.addEventListener('toggle', ev => { const t = ev.target; if (t.matches && t.matches('details[data-mk]') && S.hc) S.hc.open[t.dataset.mk] = t.open; }, true);
 document.addEventListener('click', async ev => {
   const el = ev.target.closest('[data-act]'); if (!el) return;
@@ -3732,7 +3761,7 @@ document.addEventListener('click', async ev => {
     else if (a === 'lk-edit-names') { L.editNames = true; render(); }
     else if (a === 'lk-forgot') { L.mode = 'forgot'; render(); }
     else if (a === 'lk-forgot-no') { S.lock = newLock(); render(); }
-    else if (a === 'lk-forgot-yes') { const o = OWNER(); store.del(dataK(o)); delete meta.profiles[o]; saveMeta(); kdb.del(o); S.afterReset = true; S.lock = newLock(); render(); }
+    else if (a === 'lk-forgot-yes') { if (!L.sure) { L.sure = true; render(); return; } const o = OWNER(); if (meta.auto) delete meta.auto[o]; store.del(dataK(o)); delete meta.profiles[o]; saveMeta(); kdb.del(o); S.afterReset = true; S.lock = newLock(); render(); }
     else if (a === 'lk-cancel') { const back = meta.last && meta.profiles[meta.last] ? meta.last : null; if (L.change) { S.lock = null; render(); } else if (back && back !== L.profile) { S.profile = back; openLock(back); } else render(); }
     else if (a === 'lk-switch') { if (!L.mode.startsWith('setup')) { const order = ['me','husband','together']; const nx = order[(order.indexOf(L.profile)+1)%3]; S.profile = nx; openLock(nx); } }
     else if (a === 'key') { if (el.dataset.k === 'del') L.entry = L.entry.slice(0,-1); else if (L.entry.length < 6) L.entry += el.dataset.k; L.err=''; L.shake=false; render(); if (L.entry.length === 6) lockInput(L.entry); }
@@ -3772,12 +3801,12 @@ document.addEventListener('click', async ev => {
     case 'sync-off': delete d.settings.sync; delete d._sync; persist(); render(); toast('Sharing stopped on this phone. Your entries stay here.'); break;
     case 'names-swap': { const w = NAME.me, h = NAME.husband; meta.names = Object.assign({}, meta.names, {me:h, husband:w}); saveMeta(); namesToData(); persist(); render(); toast('Names swapped'); break; }
     case 'owner-reset': confirmSheet('Start over on this phone?', 'This clears the entries saved on this phone and asks again whose phone it is. If sharing is on, you can bring everything back with the sharing link.', 'owner-reset-yes', '', 'Start over'); break;
-    case 'owner-reset-yes': { const o = OWNER(); store.del(dataK(o)); delete meta.profiles[o]; kdb.del(o); delete meta.owner; delete meta.names; meta.last = 'together'; saveMeta(); S.key=null; S.data=null; S.unlocked=false; S.sheet=null; S.afterReset = true; openLock(); break; }
+    case 'owner-reset-yes': { const o = OWNER(); if (meta.auto) delete meta.auto[o]; store.del(dataK(o)); delete meta.profiles[o]; kdb.del(o); delete meta.owner; delete meta.names; meta.last = 'together'; saveMeta(); S.key=null; S.data=null; S.unlocked=false; S.sheet=null; S.afterReset = true; openLock(); break; }
     case 'ask-every': meta.askEvery = !meta.askEvery; saveMeta(); if (meta.askEvery) kdb.del(OWNER()); else kdb.set(OWNER(), S.key); render(); toast(meta.askEvery ? 'The app will ask for your pattern each time' : 'This phone remembers you now'); break;
     case 'lock-now': await saveNow(); lockNow('Locked. Draw your pattern to open.'); break;
     case 'change-lock': verifyThen('Draw your current pattern first', () => { S.lock = {profile:OWNER(), mode:'setup-enter', type:'pattern', entry:'', first:'', change:true, msg:'', err:''}; }); break;
     case 'wipe': confirmSheet('Erase everything on this phone?', 'This removes every entry saved on this device. It cannot be undone.', 'wipe-yes', '', 'Erase'); break;
-    case 'wipe-yes': store.del(dataK(OWNER())); delete meta.profiles[OWNER()]; kdb.del(OWNER()); saveMeta(); S.key=null; S.data=null; S.unlocked=false; S.sheet=null; openLock(); break;
+    case 'wipe-yes': if (meta.auto) delete meta.auto[OWNER()]; store.del(dataK(OWNER())); delete meta.profiles[OWNER()]; kdb.del(OWNER()); saveMeta(); S.key=null; S.data=null; S.unlocked=false; S.sheet=null; openLock(); break;
     case 'close': closeSheet(); break;
     case 'scrim': closeSheet(); break;
     case 'voice': S.capMode = 'voice'; S.xp = null; voiceSheet(); { const tb = document.getElementById('vc-text'); if (tb) tb.focus(); } break;
@@ -3833,7 +3862,7 @@ document.addEventListener('click', async ev => {
       const pb = f.querySelector(`[data-ct="${id0}"]`); if (pb) pb.remove(); f.querySelector('#ct-box').hidden = true; f.querySelector('[data-act=ev-kind][data-k=event]:not([data-ct])').click(); toast('Type deleted. Past entries keep their name.'); break; }
     case 'ev-allday': { const f = el.closest('form'); const on = f.elements.allday.value !== '1'; f.elements.allday.value = on ? '1' : ''; el.classList.toggle('on', on); el.setAttribute('aria-pressed', on); evApply(f); break; }
     case 'event-edit': { const e0 = d.events.find(x => x.id === el.dataset.id); if (e0) eventSheet({id:e0.id, kind:e0.kind, title:e0.title, date:e0.date, time:e0.time, hosp:e0.hosp}); break; }
-    case 'event-del': { const e0 = d.events.find(x => x.id === el.dataset.id); if (!e0) break; const pt = []; if (e0.todo) { const t = d.todos.find(x => x.id === e0.todo); if (t) { pt.push(['todos', t.id, {ev:t.ev, time:t.time}]); delete t.ev; t.time = ''; } } d.events = d.events.filter(x => x.id !== el.dataset.id); persist(); render(); undoable(e0.todo ? 'Removed from calendar. The task is still in your to-dos.' : e0.repeat ? 'Removed, with all its repeats' : 'Removed from calendar', [['events', e0]], pt); break; }
+    case 'event-del': { const e0 = d.events.find(x => x.id === el.dataset.id); if (!e0) break; const pt = []; if (e0.todo) { const t = d.todos.find(x => x.id === e0.todo); if (t) { pt.push(['todos', t.id, {ev:t.ev, time:t.time}]); delete t.ev; t.time = ''; } } d.events = d.events.filter(x => x.id !== el.dataset.id); const txp = d.expenses.filter(x => String(x.id).startsWith('tf-' + e0.id + '-')); if (txp.length) d.expenses = d.expenses.filter(x => !txp.includes(x)); persist(); render(); undoable(e0.todo ? 'Removed from calendar. The task is still in your to-dos.' : e0.repeat ? 'Removed, with all its repeats' : 'Removed from calendar', [['events', e0], ...txp.map(x => ['expenses', x])], pt); break; }
     case 'todo-toggle': { const t = d.todos.find(x => x.id === el.dataset.id); if (t) { t.done = !t.done; t.doneOn = t.done ? today() : null; const e = t.ev && d.events.find(x => x.id === t.ev); if (e) { e.title = (t.done ? '✓ ' : '') + t.title; e.done = t.done; } persist(); render(); if (t.done) toast(e ? 'Done. Ticked in the calendar too.' : 'Done'); } break; }
     case 'todo-del': { const t = d.todos.find(x => x.id === el.dataset.id); if (!t) break; const rm = [['todos', t]]; const e1 = t.ev && d.events.find(x => x.id === t.ev); if (e1) { rm.push(['events', e1]); d.events = d.events.filter(x => x !== e1); } d.todos = d.todos.filter(x => x.id !== el.dataset.id); S.sheet = null; persist(); render(); undoable(e1 ? 'Deleted from to-dos and calendar' : 'Deleted', rm); break; }
     case 'todo-edit': { const t = S.data.todos.find(x => x.id === el.dataset.id); if (t) sheet('Edit to-do', todoForm(t)); break; }
@@ -3877,6 +3906,7 @@ document.addEventListener('click', async ev => {
     case 'hc-part': paySheet(el.dataset.id, true); break;
     case 'ref-add': refSheet(); break;
     case 'pi-team': S.sub.money = 'team'; render(); scrollTo(0, 0); break;
+    case 'join-yes': { const j = S.joinAsk; S.joinAsk = null; closeSheet(); if (j) syncConnect(j.url, j.code); break; }
     case 'tf-f': S.tf = el.dataset.v; render(); break;
     case 'pi-checked': case 'pi-cancel': { const e = d.events.find(x => x.id === el.dataset.id); if (!e) break; const prev = {checked: e.checked, cancelled: e.cancelled, paid: e.paid};
       if (a === 'pi-cancel') { e.cancelled = true; persist(); render(); undoable('Removed from Pending. The case stays in your calendar.', [], [['events', e.id, prev]]); break; }
@@ -3903,12 +3933,13 @@ document.addEventListener('click', async ev => {
     case 'yr-csv': { const f = el.dataset.from, to = el.dataset.to, q = x => '"' + String(x == null ? '' : x).replace(/"/g, '""') + '"', L = [['Type', 'Date', 'Hospital or source', 'Patient', 'Procedure', 'Expected', 'Received', 'Received on', 'Pending', 'Amount', 'Category', 'Bucket', 'Note'].map(q).join(',')];
       hcData().forEach(h => h.l.filter(x => x.e.date >= f && x.e.date <= to).forEach(x => L.push(['Case', x.e.date, h.name, x.e.patient, x.e.title, x.fee, x.got, x.on, x.pend, '', '', '', x.e.notes].map(q).join(','))));
       (D().income || []).filter(i => isCash(i) && i.date >= f && i.date <= to).forEach(i => L.push(['Cash income', i.date, hospName(i.hosp), '', i.type, '', '', '', '', i.amount, '', '', i.note].map(q).join(',')));
+      incomeData().filter(x => x.kind === 'free' && x.date >= f && x.date <= to).forEach(x => { const i = (D().income || []).find(y => y.id === (x.c.inc || x.c.id)); L.push(['Bank income', x.date, i ? (hospName(i.hosp) || i.source || '') : (x.c.party || ''), '', '', '', '', '', '', x.amt, '', '', x.c.label || ''].map(q).join(',')); });
       D().expenses.filter(x => x.date >= f && x.date <= to).forEach(x => L.push(['Expense', x.date, '', '', '', '', '', '', '', x.amount, x.category, x.bucket, x.note].map(q).join(',')));
       const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + L.join('\n')], {type: 'text/csv'})); a.download = 'my-life-' + f.slice(0, 4) + '-' + to.slice(2, 4) + '.csv'; document.body.appendChild(a); a.click(); a.remove(); toast('Excel file downloaded'); break; }
     case 'ins-p': S.insP = el.dataset.v; render(); break;
     case 'tm-pick': teamPickSheet(); break;
     case 'tm-edit': teamSheet(el.dataset.id, el.dataset.t); break;
-    case 'tm-del': { const e = d.events.find(x => x.id === el.dataset.id); if (!e) break; const t = teamOf(e).find(x => x.id === el.dataset.t); e.team = teamOf(e).filter(x => x.id !== el.dataset.t); persist(); if (S.sheet) feeSheet(e.id); else render(); if (t) toast('Removed ' + (t.name || t.role), () => { e.team = teamOf(e).concat([t]); persist(); render(); }); break; }
+    case 'tm-del': { const e = d.events.find(x => x.id === el.dataset.id); if (!e) break; const t = teamOf(e).find(x => x.id === el.dataset.t); e.team = teamOf(e).filter(x => x.id !== el.dataset.t); const xid = 'tf-' + e.id + '-' + el.dataset.t, xp = d.expenses.find(x => x.id === xid); if (xp) d.expenses = d.expenses.filter(x => x.id !== xid); persist(); if (S.sheet) feeSheet(e.id); else render(); if (t) toast('Removed ' + (t.name || t.role), () => { e.team = teamOf(e).concat([t]); if (xp && !d.expenses.some(x => x.id === xid)) d.expenses.push(xp); persist(); render(); }); break; }
     case 'chk-unpaid': { const e = d.events.find(x => x.id === el.dataset.id); if (e) { delete e.paid; persist(); render(); toast('Marked as not received'); } break; }
     case 'hosp-edit': { const h = d.hospitals.find(x => x.id === el.dataset.id); textSheet('Rename', 'Name', h.name, 'hosp-rename', `data-id="${h.id}"`); break; }
     case 'hosp-del': { const h = d.hospitals.find(x => x.id === el.dataset.id); confirmSheet('Remove '+h.name+'?', 'Its folders are removed too. Calendar entries and payments stay, without the hospital name.', 'hosp-del-yes', h.id, 'Remove'); break; }
@@ -4082,6 +4113,9 @@ document.addEventListener('submit', ev => {
     const o = {role: v('role') || 'Other', name: v('name'), amount: a, status: paid ? 'paid' : 'pending', paidOn: paid ? (v('paidon') || today()) : '', payer: v('payer') === 'hospital' ? 'hospital' : 'me', route: paid ? v('route') : '', note: v('note')};
     e.team = teamOf(e).slice(); const old = e.team.find(x => x.id === v('tid'));
     if (old) Object.assign(old, o); else e.team.push(Object.assign({id: uid('tm')}, o));
+    { const tm = old || e.team[e.team.length - 1], xid = 'tf-' + e.id + '-' + tm.id, xp = d.expenses.find(x => x.id === xid);
+      if (tm.status === 'paid' && tm.payer !== 'hospital') { const f = {note: 'Team fee · ' + (tm.name || tm.role) + (e.patient ? ' · ' + e.patient : ''), amount: a, date: tm.paidOn, mode: tm.route || (xp && xp.mode) || ''}; if (xp) Object.assign(xp, f); else d.expenses.push(Object.assign({id: xid, category: 'Others', bucket: 'Clinic', acct: '', owner: e.owner || 'me', src: 'team'}, f)); }
+      else if (xp) d.expenses = d.expenses.filter(x => x.id !== xid); }
     persist(); if (S.page === 'money' && ['team', 'pending', 'income'].includes(S.sub.money)) closeSheet(); else feeSheet(e.id); toast(old ? 'Saved' : 'Added ' + (o.name || o.role));
   }
   else if (name === 'case-fee') { const e = d.events.find(x => x.id === v('id')); if (!e) return; e.fee = Number(String(v('fee')).replace(/[^\d.]/g, '')) || 0; persist(); feeSheet(e.id); toast(e.fee ? 'Expected amount saved' : 'Expected amount removed'); }
@@ -4103,7 +4137,7 @@ document.addEventListener('submit', ev => {
     const st = v('st'), got = Number(String(v('got')).replace(/[^\d.]/g, '')) || 0;
     if (st === 'pend') delete e.paid;
     else if (st === 'part') { if (!got) { toast('Type how much was received'); return; } e.paid = {amount: got, date: v('on') || today()}; }
-    else e.paid = {amount: got || e.fee, date: v('on') || today()};
+    else e.paid = {amount: Math.max(got, e.fee) || got, date: v('on') || today()};
     persist(); closeSheet(); toast('Saved'); }
   else if (name === 'ref') { let h = v('hosp'); if (h === '__new' || (!h && v('newname'))) h = addHosp(v('newname'), v('newkind')); if (!h) { toast('Choose who pays, or type a new name'); return; }
     d.events.push({id: uid('rf'), kind: 'ref', title: v('title') || 'Referral', type: 'Referral', date: v('date') || today(), time: '', endTime: '', endDate: '', owner: v('owner') || 'me', hosp: h, patient: v('patient'), fee: Number(String(v('fee')).replace(/[^\d.]/g, '')) || 0});
@@ -4170,8 +4204,10 @@ if ('serviceWorker' in navigator && location.protocol === 'https:' && /practice-
 }
 (async () => {
   const o = meta.owner;
-  if (o && meta.profiles[o] && !meta.askEvery && CRYPTO_OK) {
-    try { const key = await kdb.get(o), blob = store.get(dataK(o)); if (key && blob) { enter(o, key, normData(await unseal(key, blob))); return; } } catch(e){}
+  if (o && meta.profiles[o] && CRYPTO_OK) {
+    const blob = store.get(dataK(o));
+    if (!meta.askEvery || autoSecret(o)) { try { const key = await kdb.get(o); if (key && blob) { enter(o, key, normData(await unseal(key, blob))); return; } } catch(e){} }
+    if (autoSecret(o) && blob) { try { const key = await deriveKey(o + ':' + autoSecret(o), unb64(meta.profiles[o].salt)); const data = normData(await unseal(key, blob)); kdb.set(o, key); enter(o, key, data); return; } catch(e){} }
   }
   render();
 })();
